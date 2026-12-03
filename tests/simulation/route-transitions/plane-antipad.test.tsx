@@ -3,40 +3,15 @@ import assert from "node:assert/strict"
 import { cju } from "@tscircuit/circuit-json-util"
 import { extractCopperGeometry } from "../../../src/board"
 import { routeTransitions } from "../../../src/simulation"
-import {
-  CopperTrace,
-  getCopperGeometryExtractionInput,
-} from "../../fixtures/copper-geometry-board"
-import { renderCoreBoard } from "../../support/core-render"
+import { getCopperGeometryExtractionInput } from "../../fixtures/copper-geometry-board"
+import { renderViaAntipadCoupon } from "../../fixtures/via-antipad-coupon"
 
 test("compares DDR3-sized via capacitance at two plane clearances", async () => {
   const results = []
   for (const clearanceMm of [0.3, 0.6]) {
-    const circuit = await renderCoreBoard({
-      tree: (
-        <board
-          width={12}
-          height={8}
-          layers={6}
-          thickness={1}
-          fabricatorPreset="jlcpcb_standard"
-          pcbStyle={{ viaPadDiameter: 0.2, viaHoleDiameter: 0.1 }}
-          routeRemaining={false}
-          schematicDisabled
-        >
-          <net name="GND" />
-          <net name="SIGNAL" />
-          <CopperTrace
-            name="DDR"
-            endLayer="bottom"
-            width={0.1}
-            points={[{ x: 4, y: 0, via: true, toLayer: "bottom" }]}
-          />
-          <copperpour connectsTo="net.GND" layer="inner1" unbroken />
-          <copperpour connectsTo="net.GND" layer="inner4" unbroken />
-          <cutout shape="circle" radius={clearanceMm / 2} />
-        </board>
-      ),
+    const circuit = await renderViaAntipadCoupon({
+      topAntipadMm: clearanceMm,
+      bottomAntipadMm: clearanceMm,
     })
     const db = cju([...circuit])
     const { copperScope } = getCopperGeometryExtractionInput({ circuit })
@@ -51,6 +26,12 @@ test("compares DDR3-sized via capacitance at two plane clearances", async () => 
       [2, 2],
       "both planes have a cutout",
     )
+    for (const { polygon } of geometry.pours) {
+      const radialExtentMm = Math.max(
+        ...polygon[1].map(([x, y]) => Math.hypot(x - via.x, y - via.y)),
+      )
+      assert.ok(Math.abs(2 * radialExtentMm - clearanceMm) < 0.002)
+    }
     const { records } = routeTransitions({
       circuit,
       scope: copperScope,
