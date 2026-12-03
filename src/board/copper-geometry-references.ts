@@ -17,8 +17,9 @@ import type {
   TraceWire,
 } from "./copper-geometry-types"
 import { getWirePoint } from "./copper-geometry-wire"
-import { polygonContains } from "./geometry/polygon"
+import { polygonContains, polygonCutoutContains } from "./geometry/polygon"
 import type { CopperPoint } from "./geometry/types"
+import type { LayerRef } from "./schema"
 import type { CopperLayer } from "./stackup"
 
 /** One micrometre limits the polygonal approximation of curved pour boundaries. */
@@ -179,6 +180,34 @@ function findEdgeReference({
 
 /** Stackup and pours used to locate reference surfaces. */
 type ReferenceGeometry = Snapshot<Pick<ExtractedCopper, "stackup" | "pours">>
+
+/** Twice the distance to copper on each layer with an enclosed opening at the via. */
+export function findViaAntipads({
+  point,
+  pours,
+}: {
+  point: CopperPoint
+  pours: ReferenceGeometry["pours"]
+}): ReadonlyMap<LayerRef, number> {
+  const aperturedLayers = new Set(
+    pours
+      .filter(({ polygon }) => polygonCutoutContains({ point, polygon }))
+      .map(({ layer }) => layer),
+  )
+  const diameters = new Map<LayerRef, number>()
+  for (const layer of aperturedLayers) {
+    const layerPours = pours.filter((pour) => pour.layer === layer)
+    if (layerPours.some(({ polygon }) => polygonContains({ point, polygon })))
+      continue
+    let radiusMm = Infinity
+    for (const pour of layerPours) {
+      if (measurePourBoundsGapMm({ point, pour }) >= radiusMm) continue
+      radiusMm = Math.min(radiusMm, measurePourGapMm({ point, pour }))
+    }
+    diameters.set(layer, 2 * radiusMm)
+  }
+  return diameters
+}
 
 /** A wire's copper layer and the available reference surfaces on other layers. */
 interface WireReferenceSurfaces {

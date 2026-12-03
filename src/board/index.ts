@@ -28,7 +28,10 @@ export {
   stepCopperGeometryExtraction,
 } from "./copper-geometry-extraction-steps"
 export { findPadContactWire } from "./copper-geometry-pad-contact"
-export { findWireReferences } from "./copper-geometry-references"
+export {
+  findViaAntipads,
+  findWireReferences,
+} from "./copper-geometry-references"
 export type {
   ExtractedCopper,
   ReferenceSurface,

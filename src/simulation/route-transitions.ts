@@ -19,6 +19,7 @@ import {
 import { type Matrix, validateMatrix } from "../extraction"
 import { hypotenuse, type Snapshot } from "../kernel"
 import type { RouteEndpoint } from "./channel-network-assembly"
+import { spanAntipad, viaPlaneAntipads } from "./via-antipads"
 
 /** Vacuum permittivity in farads per metre. */
 const VACUUM_PERMITTIVITY = 8.8541878128e-12
@@ -150,7 +151,7 @@ export function barrelInductance({
   )
 }
 
-/** Coaxial short open stub, with explicit assumed clearance diameter when aperture data are absent. */
+/** Coaxial capacitance of a barrel or short open stub. */
 export function barrelCapacitance({
   height,
   diameter,
@@ -332,10 +333,25 @@ export function routeTransitions({
       })
       const fromLayerHeight = layerHeight({ layers, name: via.from_layer })
       const toLayerHeight = layerHeight({ layers, name: via.to_layer })
-      const h = Math.abs(fromLayerHeight - toLayerHeight)
+      const lo = Math.min(fromLayerHeight, toLayerHeight)
+      const hi = Math.max(fromLayerHeight, toLayerHeight)
+      const h = hi - lo
       const diameter =
         physical.hole_diameter + 2 * geometry.stackup.viaPlatingMm!
-      const antipad = physical.outer_diameter + ANTIPAD_ALLOWANCE_MM
+      const assumedMm = physical.outer_diameter + ANTIPAD_ALLOWANCE_MM
+      const spans = physical.layers.map((name) => layerHeight({ layers, name }))
+      const bottomMm = Math.min(lo, ...spans)
+      const topMm = Math.max(hi, ...spans)
+      const planes = viaPlaneAntipads({
+        geometry,
+        point: [physical.x, physical.y],
+        connectedLayers: [via.from_layer, via.to_layer],
+        lowMm: bottomMm,
+        highMm: topMm,
+        diameterMm: diameter,
+      })
+      const clearance = { planes, diameterMm: diameter, assumedMm }
+      const antipad = spanAntipad({ ...clearance, lowMm: lo, highMm: hi })
       const er = geometry.stackup.relativePermittivity!
       const inductanceH = barrelInductance({ height: h, diameter })
       const capacitanceF = barrelCapacitance({
@@ -425,13 +441,11 @@ export function routeTransitions({
         `C${tag}a ${a} 0 ${capacitanceF / 2 + padCapacitanceF[0]}`,
         `C${tag}b ${b} 0 ${capacitanceF / 2 + padCapacitanceF[1]}`,
       )
-      const lo = Math.min(fromLayerHeight, toLayerHeight)
-      const hi = Math.max(fromLayerHeight, toLayerHeight)
-      const spans = physical.layers.map((name) => layerHeight({ layers, name }))
-      const stubs = [
-        Math.max(0, lo - Math.min(...spans)),
-        Math.max(0, Math.max(...spans) - hi),
+      const stubSpans = [
+        { lowMm: bottomMm, highMm: lo },
+        { lowMm: hi, highMm: topMm },
       ]
+      const stubs = stubSpans.map(({ lowMm, highMm }) => highMm - lowMm)
       for (const [i, stub] of stubs.entries()) {
         if (!(stub > LAYER_HEIGHT_TOLERANCE)) continue
         const stubStart = [lo, hi][i]
@@ -442,7 +456,7 @@ export function routeTransitions({
         const capacitance = barrelCapacitance({
           height: stub,
           diameter,
-          antipad,
+          antipad: spanAntipad({ ...clearance, ...stubSpans[i] }),
           er,
         })
         output.lines.push(
@@ -450,7 +464,7 @@ export function routeTransitions({
           `C${tag}s${i} ${tag}s${i} 0 ${capacitance}`,
         )
       }
-      output.records.push({
+      const record: RouteTransition = {
         kind: "via",
         id: physical.pcb_via_id,
         inductanceH,
@@ -464,7 +478,9 @@ export function routeTransitions({
         resistanceOhm: resistance,
         padAreaMm2,
         padCapacitanceF,
-      })
+      }
+      if (planes.length) record.planeAntipads = planes
+      output.records.push(record)
       if (!nearest && returnInductanceH) {
         const estimate = `return-loop estimate uses explicit ${GROUND_VIA_DISTANCE_MM} mm spreading distance`
         output.warnings.push(
@@ -538,8 +554,8 @@ export function routeTransitions({
       "nonfunctional internal pads are unspecified and omitted. Antipad edge fringing is not resolved.",
     ].join(" "),
     [
-      "Via antipads: outer pad diameter + 0.20 mm assumed;",
-      "barrel coaxial C and short-open-stub LC are estimates, not 3D discontinuity extraction.",
+      "Via capacitance uses enclosed reference-plane openings as coaxial clearances.",
+      "A barrel span without a usable opening assumes outer pad diameter + 0.20 mm.",
     ].join(" "),
     [
       "Return-loop L is signal-referred at the via;",

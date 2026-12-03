@@ -52,9 +52,12 @@ test("compares DDR3-sized via capacitance at two plane clearances", async () => 
     const coaxFemtofarads =
       (2 * Math.PI * 8.8541878128 * relativePermittivity! * heightMm) /
       Math.log(clearanceMm / barrelDiameterMm)
+    const stampedFemtofarads = transition.capacitanceF * 1e15
+    // The extracted pour uses chordal arcs with up to 1 µm radial error.
+    assert.ok(Math.abs(stampedFemtofarads / coaxFemtofarads - 1) < 0.01)
     results.push({
       clearanceMm,
-      stampedFemtofarads: transition.capacitanceF * 1e15,
+      stampedFemtofarads,
       coaxFemtofarads,
     })
   }
@@ -65,8 +68,8 @@ test("compares DDR3-sized via capacitance at two plane clearances", async () => 
     ),
   ).toMatchInlineSnapshot(`
     [
-      "0.3 mm: 218.1 fF stamped, 297.4 fF coax",
-      "0.6 mm: 218.1 fF stamped, 158.5 fF coax",
+      "0.3 mm: 299.2 fF stamped, 297.4 fF coax",
+      "0.6 mm: 159.0 fF stamped, 158.5 fF coax",
     ]
   `)
 })
