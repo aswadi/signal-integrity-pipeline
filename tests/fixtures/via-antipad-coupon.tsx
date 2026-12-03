@@ -1,0 +1,51 @@
+import type { CircuitJson } from "../../src/board"
+import { renderCoreBoard } from "../support/core-render"
+import { CopperTrace } from "./copper-geometry-board"
+
+/** A six-layer, 1 mm coupon with one 0.20 mm pad / 0.10 mm drill through via. */
+export function renderViaAntipadCoupon({
+  topAntipadMm,
+  bottomAntipadMm,
+}: {
+  topAntipadMm: number
+  bottomAntipadMm: number
+}): Promise<CircuitJson> {
+  const padMm = 0.2
+  return renderCoreBoard({
+    tree: (
+      <board
+        width={12}
+        height={8}
+        layers={6}
+        thickness={1}
+        fabricatorPreset="jlcpcb_standard"
+        pcbStyle={{ viaPadDiameter: padMm, viaHoleDiameter: 0.1 }}
+        routeRemaining={false}
+        schematicDisabled
+      >
+        <net name="GND" />
+        <net name="SIGNAL" />
+        <CopperTrace
+          name="DDR"
+          endLayer="bottom"
+          width={0.1}
+          points={[{ x: 4, y: 0, via: true, toLayer: "bottom" }]}
+        />
+        <copperpour
+          connectsTo="net.GND"
+          layer="inner1"
+          clearance={(topAntipadMm - padMm) / 2}
+          boardEdgeMargin={0.25}
+          unbroken
+        />
+        <copperpour
+          connectsTo="net.GND"
+          layer="inner4"
+          clearance={(bottomAntipadMm - padMm) / 2}
+          boardEdgeMargin={0.25}
+          unbroken
+        />
+      </board>
+    ),
+  })
+}

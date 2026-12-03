@@ -111,3 +111,17 @@ export function polygonContains({
   if (!inRing({ point, ring: polygon[0] })) return false
   return !polygon.slice(1).some((ring) => inRing({ point, ring }))
 }
+
+/** Point in an enclosed opening, rather than outside the pour outline. */
+export function polygonCutoutContains({
+  point,
+  polygon,
+}: {
+  point: Snapshot<Point>
+  polygon: Snapshot<Polygon>
+}): boolean {
+  return (
+    inRing({ point, ring: polygon[0] }) &&
+    polygon.slice(1).some((ring) => inRing({ point, ring }))
+  )
+}
