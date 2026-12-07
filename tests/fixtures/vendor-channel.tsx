@@ -96,11 +96,7 @@ function VendorChip({
       pcbX={pcbX}
       pinLabels={pinLabels}
       ibisModel={{
-        ibisModelAsset: {
-          project_relative_path: device.file,
-          url: device.url,
-          mimetype: "text/plain",
-        },
+        ibisModelUrl: device.file,
         ibisComponentName: device.component,
         ibisPinNameToPortLabel: pinPorts,
         ibisPinNameToReferencePortLabels: referenceLabels,

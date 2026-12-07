@@ -6,18 +6,14 @@ import { routedVisualIbis } from "./routed-visual-fixture"
 import { Reference } from "./signal-parts"
 import { prepareChannelSimulations, renderSignals } from "./signal-render"
 
-const asset = {
-  project_relative_path: "fixture-parallel-bus.ibs",
-  url: "./fixture-parallel-bus.ibs",
-  mimetype: "text/plain",
-}
+const modelFile = "fixture-parallel-bus.ibs"
 const pins = { 1: "DQ0", 2: "DQ1", 3: "OE_N", 4: "GND", 5: "VCC" }
 const output = routedVisualIbis
   .split("[Model] LVC1G04_OUT_33")[1]
   .split("[Model] LVC1G04_IN_33")[0]
 
-export const parallelBusSources = {
-  [asset.project_relative_path]: routedVisualIbis
+export const parallelBusSources: Record<string, string> = {
+  [modelFile]: routedVisualIbis
     .replace("LVC1G04_DCK", "ParallelBus")
     .replace(
       "2 A LVC1G04_IN_33\n3 GND GND\n4 Y LVC1G04_OUT_33\n5 VCC POWER",
@@ -37,9 +33,10 @@ LVC1G04_IN_33 Bus input
 }
 
 export const threeStateParallelBusSources = {
-  [asset.project_relative_path]: parallelBusSources[
-    asset.project_relative_path
-  ].replace("Model_type Output", "Model_type 3-state"),
+  [modelFile]: parallelBusSources[modelFile].replace(
+    "Model_type Output",
+    "Model_type 3-state",
+  ),
 }
 
 const padPositions = [
@@ -103,7 +100,7 @@ function BusPart({
       />
       <simulation.ibismodel
         componentRef={`.${name}`}
-        ibisModelAsset={asset}
+        ibisModelUrl={`./${modelFile}`}
         ibisComponentName="ParallelBus"
         ibisPinNameToPortLabel={pins}
         ibisPinNameToModelName={{ 1: "Bidirectional", 2: dataModel }}

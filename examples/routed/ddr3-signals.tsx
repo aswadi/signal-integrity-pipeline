@@ -220,11 +220,7 @@ function chipDeclarations({
       <trace from={`.${name} > .${ground}`} to="net.GND" />
       <simulation.ibismodel
         componentRef={`.${name}`}
-        ibisModelAsset={{
-          project_relative_path: `models/${file}`,
-          url: `./models/${file}`,
-          mimetype: "text/plain",
-        }}
+        ibisModelUrl={`./models/${file}`}
         ibisComponentName={component}
         ibisPinNameToPortLabel={pinLabels}
         ibisPinNameToModelName={models}

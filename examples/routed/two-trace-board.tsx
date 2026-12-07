@@ -106,11 +106,7 @@ export function TwoTraceBoard({
                 />
                 <simulation.ibismodel
                   componentRef={`.${name}`}
-                  ibisModelAsset={{
-                    project_relative_path: "models/sn74lvc1g04.ibs",
-                    url: "./models/sn74lvc1g04.ibs",
-                    mimetype: "text/plain",
-                  }}
+                  ibisModelUrl="./models/sn74lvc1g04.ibs"
                   ibisComponentName="LVC1G04_DCK"
                   ibisPinNameToPortLabel={{
                     [pin]: label,

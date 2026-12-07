@@ -24,11 +24,7 @@ export const Inverter = (props: {
     />
     <simulation.ibismodel
       componentRef={`.${props.name}`}
-      ibisModelAsset={{
-        project_relative_path: "models/sn74lvc1g04.ibs",
-        url: "./models/sn74lvc1g04.ibs",
-        mimetype: "text/plain",
-      }}
+      ibisModelUrl="./models/sn74lvc1g04.ibs"
       ibisComponentName="LVC1G04_DBV"
       ibisPinNameToPortLabel={{
         "2": "A",
@@ -58,11 +54,7 @@ export const Inverter = (props: {
 )
 
 export const sn65hvd72 = {
-  ibisModelAsset: {
-    project_relative_path: "models/sn65hvd72.ibs",
-    url: "./models/sn65hvd72.ibs",
-    mimetype: "text/plain",
-  },
+  ibisModelUrl: "./models/sn65hvd72.ibs",
   ibisComponentName: "SN65HVD72D",
   ibisPinNameToPortLabel: {
     "1": "R",

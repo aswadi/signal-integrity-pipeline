@@ -2,12 +2,6 @@ import { Circuit, simulation } from "@tscircuit/core"
 import { Fragment } from "react"
 import type { SimulationPcbDriverReceiverChannel } from "../../src/board"
 
-const DEVICE_ASSET = {
-  project_relative_path: "device.ibs",
-  url: "https://example.com/device.ibs",
-  mimetype: "text/plain",
-}
-
 type DriverReceiverChannelOptions = {
   pattern: string
   bitRateBps: number
@@ -64,7 +58,7 @@ export async function driverReceiverChannels(
           />
           <simulation.ibismodel
             componentRef={`.${name}`}
-            ibisModelAsset={DEVICE_ASSET}
+            ibisModelUrl="device.ibs"
             ibisComponentName="Device"
             ibisPinNameToPortLabel={{ 1: "SIG" }}
           />

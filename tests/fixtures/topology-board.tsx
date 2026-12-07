@@ -46,18 +46,12 @@ export function SignalPin({
   )
 }
 
-const signalModelAsset = {
-  project_relative_path: "device.ibs",
-  url: "https://example.com/device.ibs",
-  mimetype: "text/plain",
-}
-
 /** Declare a synthetic model so core can bind the channel endpoints. */
 export function SignalModel({ name }: { name: string }): JSX.Element {
   return (
     <simulation.ibismodel
       componentRef={`.${name}`}
-      ibisModelAsset={signalModelAsset}
+      ibisModelUrl="device.ibs"
       ibisComponentName="Device"
       ibisPinNameToPortLabel={{ 1: "SIG" }}
     />

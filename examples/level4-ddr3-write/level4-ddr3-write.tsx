@@ -118,11 +118,7 @@ export default (): React.JSX.Element => (
     />
     <simulation.ibismodel
       componentRef=".CPU"
-      ibisModelAsset={{
-        project_relative_path: "models/sprm552c.ibs",
-        url: "./models/sprm552c.ibs",
-        mimetype: "text/plain",
-      }}
+      ibisModelUrl="./models/sprm552c.ibs"
       ibisComponentName="am335x_zcz"
       ibisPinNameToPortLabel={cpuPins}
       ibisPinNameToModelName={Object.fromEntries(
@@ -136,11 +132,7 @@ export default (): React.JSX.Element => (
     />
     <simulation.ibismodel
       componentRef=".DRAM"
-      ibisModelAsset={{
-        project_relative_path: "models/W631GG6MB-12.ibs",
-        url: "./models/W631GG6MB-12.ibs",
-        mimetype: "text/plain",
-      }}
+      ibisModelUrl="./models/W631GG6MB-12.ibs"
       ibisComponentName="W631GG6MB-12"
       ibisPinNameToPortLabel={dramPins}
       ibisPinNameToModelName={Object.fromEntries(
