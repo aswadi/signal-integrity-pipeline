@@ -1,7 +1,7 @@
 import { test } from "bun:test"
 import {
-  ScopeNeighborsBoard,
   renderScopeBoard,
+  ScopeNeighborsBoard,
 } from "../../../fixtures/copper-scope-board"
 import { expectCopperScopeSnapshot } from "../../../fixtures/copper-scope-snapshot"
 
