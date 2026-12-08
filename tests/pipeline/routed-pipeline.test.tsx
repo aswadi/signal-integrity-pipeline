@@ -352,6 +352,7 @@ test("actual two-channel simulation TSX advances every flat stage and runs both 
   const root = new RoutedPipelineSolver({
     input: fixture.inputProblem,
     context: {
+      maxConcurrentRuns: 2,
       progress: (): void => undefined,
       runSolver: async (request) => {
         calls++
