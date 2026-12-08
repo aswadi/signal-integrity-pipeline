@@ -8,7 +8,7 @@ import { assertPlanDrawingSnapshot } from "../../fixtures/plan-drawing-snapshot"
 import { routedVisualIbis } from "../../fixtures/routed-visual-fixture"
 import { renderSignals } from "../../fixtures/signal-render"
 
-test.failing(
+test(
   "a declared nearby copper inclusion distance scopes the plan",
   async () => {
     const circuitJson = await renderSignals({
