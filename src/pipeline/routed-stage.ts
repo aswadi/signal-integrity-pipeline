@@ -7,8 +7,14 @@ type ItemSolver<I, O> = BaseSolver & {
   getOutput(): Produced<O>
   getConstructorParams(): ConstructorParameters<ItemClass<I, O>>
 }
-/** The constructor of a single-channel simulation solver. */
-type ItemClass<I, O> = new (input: I) => ItemSolver<I, O>
+/** Build an item solver with any resources owned by its stage. */
+type ItemFactory<I, O> = (input: I) => ItemSolver<I, O>
+
+/** The constructor and optional stage-scoped factory for a single-channel solver. */
+type ItemClass<I, O> = {
+  new (input: I): ItemSolver<I, O>
+  createStageItemFactory?: () => ItemFactory<I, O>
+}
 
 /** A flat stage constructor with its domain solver already bound. */
 type RoutedStageClass<I, O> = new (inputs: I[]) => RoutedStageSolver<I, O>
@@ -34,12 +40,16 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
   private readonly completedStats: Record<string, number> = {}
   private readonly inputs: I[]
   private readonly solverClass: ItemClass<I, O>
+  private createItem?: ItemFactory<I, O>
   /** The stage definition owns the algorithm; downloads contain only its ordered input values. */
   constructor({ inputs, solverClass }: RoutedStageInput<I, O>) {
     super()
     this.inputs = inputs
     this.solverClass = solverClass
-    if (inputs.length) this.current = new solverClass(inputs[0])
+    this.createItem =
+      solverClass.createStageItemFactory?.() ??
+      ((input) => new solverClass(input))
+    if (inputs.length) this.current = this.createItem(inputs[0])
   }
   /** Use the domain name in debugger breadcrumbs, without creating nested pipeline rows. */
   override getSolverName(): string {
@@ -66,11 +76,12 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
         channelSimulations: this.inputs.length,
         completedChannelSimulations: this.outputs.length,
       }
+      this.createItem = undefined
       this.progress = 1
       this.solved = true
       return
     }
-    this.current ??= new this.solverClass(this.inputs[this.outputs.length])
+    this.current ??= this.createItem!(this.inputs[this.outputs.length])
     return this.current
   }
   /** Include the current channel simulation in stage stats even when its step throws. */
