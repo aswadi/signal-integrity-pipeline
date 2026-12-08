@@ -97,7 +97,6 @@ function outlinesTouch({
 interface AssociatedVia {
   via: CopperVia
   members: SourceConnectionGroup
-  outline: Polygon
 }
 
 /** Look for a physical pad or via connection to a compatible planar conductor. */
@@ -105,11 +104,13 @@ function findPadWire({
   pad,
   wireOutlines,
   vias,
+  viaOutlines,
   netMembers,
 }: {
   pad: PadOutline
   wireOutlines: WireOutline[]
   vias: AssociatedVia[]
+  viaOutlines: Map<CopperVia, Polygon | null>
   netMembers: ReadonlySet<SourceConnectionGroup[number]>
 }): TraceWire | undefined {
   if (!wireOutlines.length) return undefined
@@ -119,12 +120,18 @@ function findPadWire({
       outlinesTouch({ first: pad.outline, second: outline }),
   )
   if (direct) return direct.modeledWire
-  for (const { via, members, outline } of vias) {
+  for (const { via, members } of vias) {
     if (
       !members.every((memberId) => netMembers.has(memberId)) ||
-      !via.layers.includes(pad.layer) ||
-      !outlinesTouch({ first: pad.outline, second: outline })
+      !via.layers.includes(pad.layer)
     )
+      continue
+    let outline = viaOutlines.get(via)
+    if (outline === undefined) {
+      outline = getViaOutline(via) ?? null
+      viaOutlines.set(via, outline)
+    }
+    if (!outline || !outlinesTouch({ first: pad.outline, second: outline }))
       continue
     const connected = wireOutlines.find(
       ({ modeledWire, outline: wireOutline }) =>
@@ -162,10 +169,9 @@ export function resolvePadContacts({
   const associatedVias = vias.flatMap((via): AssociatedVia[] => {
     const members = getViaMembers({ db, via, traceMembers })
     if (!members.length) return []
-    const outline = getViaOutline(via)
-    if (!outline) return []
-    return [{ via, members, outline }]
+    return [{ via, members }]
   })
+  const viaOutlines = new Map<CopperVia, Polygon | null>()
   const padContacts: PadContact[] = []
   const startContactWireIndices = new Set<number>()
   const endContactWireIndices = new Set<number>()
@@ -190,6 +196,7 @@ export function resolvePadContacts({
       pad,
       wireOutlines: compatibleWires,
       vias: associatedVias,
+      viaOutlines,
       netMembers,
     })
     if (wire)
