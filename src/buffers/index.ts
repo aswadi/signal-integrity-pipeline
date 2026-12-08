@@ -23,6 +23,7 @@ export {
   referenceVoltages,
 } from "./inspect"
 export { captureIbisSources, loadModelSource, relativeFile } from "./source"
+export { validateIbisSwitchingCoefficientTolerance } from "./switching-breakpoints"
 export type {
   AssemblyEntry,
   BufferModeling,

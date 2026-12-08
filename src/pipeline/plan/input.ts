@@ -4,7 +4,11 @@ import {
   type SourcePortId,
   validateCircuitRecords,
 } from "../../board"
-import { captureIbisSources, type IbisSources } from "../../buffers"
+import {
+  captureIbisSources,
+  type IbisSources,
+  validateIbisSwitchingCoefficientTolerance,
+} from "../../buffers"
 import { type SafeId, safeId, snapshot } from "../../kernel"
 import type { DielectricMaterials } from "../../rlgc"
 import { listChannelSimulations, validateNearbyGapMm } from "../signals"
@@ -33,12 +37,14 @@ export interface ValidatedBoard {
   channelSimulations: ValidatedChannelSimulation[]
 }
 
-/** Check the board and radius once for all channel simulations, including empty boards. */
+/** Check the board and simulation settings once, including for empty boards. */
 export function validatePlanningBoard({
   circuitJson,
+  ibisSwitchingCoefficientTolerance,
   nearbyGapMm,
 }: TransientChannelSimulationPlanInput): ValidatedBoard {
   validateCircuitRecords(circuitJson)
+  validateIbisSwitchingCoefficientTolerance(ibisSwitchingCoefficientTolerance)
   const channelSimulations = listChannelSimulations(circuitJson).map(
     (channelSimulation) => ({
       channelSimulation,
