@@ -45,6 +45,7 @@ import { routeOblique } from "./route-oblique"
 import { routeTransitions } from "./route-transitions"
 import { routedControl } from "./routed-control"
 import { spiceSubcircuitHeader, spiceWords } from "./spice-header"
+import { lowestStimulusFrequencyHz } from "./stimulus"
 import { findClosestWirePoints } from "./wire-proximity"
 
 /** Small series resistance joins aliases without creating an ideal-voltage loop (ohms). */
@@ -140,10 +141,18 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
           )
       }
     }
+    // The IBIS edge estimate does not cover independently switched voltage sources.
+    const hasSquareWave = db.simulation_voltage_source
+      .list()
+      .some((source) => !source.is_dc_source && source.wave_shape === "square")
+    let lowestFrequency = 0
+    if (!hasSquareWave)
+      lowestFrequency = lowestStimulusFrequencyHz(plan.stimuli)
     const steps = routeLadderSteps({
       extracted,
       endpoint,
       riseSeconds: options.fastestEdgeSeconds,
+      lowestStimulusFrequencyHz: lowestFrequency,
       refinement: options.refinement,
       cellsPerRise: options.cellsPerRise,
     })

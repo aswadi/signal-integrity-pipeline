@@ -5,6 +5,7 @@ import type { SolvedWireSection, TransmissionLineRlgc } from "../rlgc"
 import { projectAcGroundedSeries } from "./ac-grounded-series"
 import type { RouteEndpoint } from "./channel-network-assembly"
 import {
+  maximumSkinCrossoverRate,
   RouteEnergy,
   seriesEnergy,
   shuntEnergy,
@@ -177,6 +178,7 @@ interface RouteLadderInput {
   extracted: TransmissionLineRlgc
   endpoint: RouteEndpoint
   riseSeconds: number
+  lowestStimulusFrequencyHz?: number
   refinement?: number
   cellsPerRise?: number
 }
@@ -186,6 +188,7 @@ export function* routeLadderSteps({
   extracted,
   endpoint,
   riseSeconds,
+  lowestStimulusFrequencyHz = 0,
   refinement = 1,
   cellsPerRise = DEFAULT_CELLS_PER_RISE,
 }: RouteLadderInput): Generator<RouteLadder, RouteLadder> {
@@ -466,7 +469,11 @@ export function* routeLadderSteps({
     kind: "R",
   }))
     lines.push(line)
-  const poles = causalLossPoles(riseSeconds)
+  const poles = causalLossPoles({
+    riseSeconds,
+    lowestStimulusFrequencyHz,
+    maximumCrossoverRate: maximumSkinCrossoverRate({ matrix: skin, dc, strip }),
+  })
   const stages = poles.map((_, p) => cells.map((_, i) => `ARCp${p}n${i}`))
   const stripStages = poles.map((_, p) => cells.map((_, i) => `ARCq${p}n${i}`))
   const { lines: skinLines, cappedSkinCells } = skinEnergy({

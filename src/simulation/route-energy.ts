@@ -154,6 +154,47 @@ export function seriesEnergy({
   return lines
 }
 
+/** Cap the conductor share so the remaining skin matrix stays diagonally dominant. */
+function conductorSkinShare({
+  strip,
+  diagonal,
+  coupling,
+}: {
+  strip: number
+  diagonal: number
+  coupling: number
+}): number {
+  return Math.max(0, Math.min(strip, diagonal - coupling))
+}
+
+/** Bound the crossover by retaining even the couplings too small to stamp. */
+export function maximumSkinCrossoverRate({
+  matrix,
+  dc,
+  strip,
+}: {
+  matrix: RouteEnergy
+  dc: number[]
+  strip: number[]
+}): number {
+  let maximum = 0
+  for (const [i, row] of matrix.rows.entries()) {
+    const diagonal = row.get(i) ?? 0
+    if (strip[i] <= 0 || diagonal <= 0) continue
+    let coupling = 0
+    for (const [j, coefficient] of matrix.entries(i)) {
+      if (i !== j) coupling += Math.abs(coefficient)
+    }
+    const own = conductorSkinShare({ strip: strip[i], diagonal, coupling })
+    if (own === 0) return Infinity
+    maximum = Math.max(
+      maximum,
+      skinCrossover({ dcResistance: dc[i], skinResistance: own }),
+    )
+  }
+  return maximum
+}
+
 /** SPICE lines for skin loss and the count of rows reduced by the passivity cap. */
 interface SkinEnergy {
   lines: string[]
@@ -202,10 +243,13 @@ export function skinEnergy({
   const couplingPerRow = terms.map((row) =>
     row.reduce((sum, [, coefficient]) => sum + Math.abs(coefficient), 0),
   )
-  const own = before.map((_, i) => {
-    const diagonal = matrix.rows[i].get(i) ?? 0
-    return Math.max(0, Math.min(strip[i], diagonal - couplingPerRow[i]))
-  })
+  const own = before.map((_, i) =>
+    conductorSkinShare({
+      strip: strip[i],
+      diagonal: matrix.rows[i].get(i) ?? 0,
+      coupling: couplingPerRow[i],
+    }),
+  )
   const rest = own.map(
     (coefficient, i) => (matrix.rows[i].get(i) ?? 0) - coefficient,
   )

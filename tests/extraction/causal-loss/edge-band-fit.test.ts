@@ -7,9 +7,9 @@ const COVERED_RISE_SECONDS = 300e-12
 /** Twice the edge bandwidth exceeds 2.5 GHz at this rise time. */
 const FASTER_RISE_SECONDS = 250e-12
 
-/** The five-pole fit starts at 10 MHz and spans a frequency ratio of 250. */
-const BAND_START_HZ = 10e6
-const BAND_RATIO = 250
+/** The five-pole fit starts at 20 MHz and spans a frequency ratio of 125. */
+const BAND_START_HZ = 20e6
+const BAND_RATIO = 125
 /** Resolve errors between the fit samples and estimate dC/d ln(f). */
 const BAND_STEPS = 200
 const SLOPE_FREQUENCY_RATIO = 1.01
@@ -17,9 +17,17 @@ const SLOPE_FREQUENCY_RATIO = 1.01
 const RELATIVE_TOLERANCE = 0.05
 
 test("uses a passive five-pole fit when the edge fits within its band", () => {
-  const poles = causalLossPoles(COVERED_RISE_SECONDS)
+  const band = {
+    riseSeconds: COVERED_RISE_SECONDS,
+    lowestStimulusFrequencyHz: BAND_START_HZ,
+    maximumCrossoverRate: 0,
+  }
+  const poles = causalLossPoles(band)
   assert.equal(poles.length, 5)
-  assert.deepEqual(causalLossPoles(FASTER_RISE_SECONDS), causalLossPoles())
+  assert.deepEqual(
+    causalLossPoles({ ...band, riseSeconds: FASTER_RISE_SECONDS }),
+    causalLossPoles(),
+  )
   assert.ok(
     poles.every(
       ({ rate, skin, dielectric }) =>

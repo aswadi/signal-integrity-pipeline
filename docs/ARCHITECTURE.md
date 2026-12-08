@@ -188,12 +188,14 @@ iteration, and the default `1e-3` lets the first time point fail. The profiling 
 found this is in PR #84.
 
 The ladder uses one pole set for both skin and dielectric loss. The five-pole
-fit spans 10 MHz to 2.5 GHz and is used when twice the estimated edge bandwidth
-(`0.35 / fastest rise time`) is at most 2.5 GHz. Faster edges use the
-nine-pole fit over 10 MHz to 5 GHz. Both sets have positive Foster branch
-weights and negative real poles. The dielectric capacitance correction uses
-the selected set so each fit matches the field capacitance at 1 GHz. Selecting
-the five-pole fit changes the routed deck bytes and their pinned hashes.
+fit spans 20 MHz to 2.5 GHz. It covers edges whose doubled bandwidth estimate
+(`2 × 0.35 / fastest rise time`) is at most 2.5 GHz, switching IBIS patterns
+whose longest bit run estimates a half-cycle of at most 25 ns, and conductor
+skin crossovers of at most 25 MHz. Repeating patterns count runs across the
+pattern boundary. The existing nine-pole fit is used outside these bounds and
+for independent square-wave sources. Both sets have positive Foster branch
+weights and negative real poles. The dielectric correction uses the selected
+set so each fit matches the field capacitance at 1 GHz.
 
 Completed domain values are copied and frozen. Only the root folds the six stages'
 `Produced` artifacts into `ArtifactLedger`; runtime timings stay in `stats`.
