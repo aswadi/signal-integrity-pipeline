@@ -114,19 +114,18 @@ function buildPourShapes({
     let fill: string = planPourFills.gray
     if (net?.is_power === true && net.is_ground !== true)
       fill = planPourFills.pink
-    for (const island of getPourPolygon(pour).splitToIslands()) {
-      const [outer, ...holes] = island.faces as Iterable<Face>
-      if (!outer) continue
-      shapes.push({
-        points: sampleFacePoints(outer),
-        holes: holes.map(sampleFacePoints),
-        fill,
-        stroke: "#cbd5e1",
-        strokeWidth: unitMm * 0.26,
-        layer: "pours",
-        label,
-      })
-    }
+    // A pour record already describes one island, with its outer ring first.
+    const [outer, ...holes] = getPourPolygon(pour).faces as Iterable<Face>
+    if (!outer) continue
+    shapes.push({
+      points: sampleFacePoints(outer),
+      holes: holes.sort((a, b) => b.area() - a.area()).map(sampleFacePoints),
+      fill,
+      stroke: "#cbd5e1",
+      strokeWidth: unitMm * 0.26,
+      layer: "pours",
+      label,
+    })
   }
   return shapes
 }
