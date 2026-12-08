@@ -27,8 +27,33 @@ const FIRST_POLE_LOG_FREQUENCY = 6.25
 /** Log10 span of the full pole range in Hz. */
 const POLE_LOG_FREQUENCY_RANGE = 4.25
 
-/** Nine negative real poles, log-uniform from 10^6.25 to 10^10.5 Hz, each with positive branch weights. */
-export function causalLossPoles(): LossPole[] {
+/** Upper frequency of the five-pole fit in Hz. */
+const EDGE_LOSS_BAND_HZ = 2.5e9
+/** Cover twice the estimated edge bandwidth (0.35 / rise time). */
+const MINIMUM_EDGE_RISE_SECONDS = (2 * 0.35) / EDGE_LOSS_BAND_HZ
+
+/** Frequency in Hz, skin weight divided by sqrt(rate), and dielectric weight.
+ * Fit over 10 MHz–2.5 GHz with positive weights and free pole frequencies.
+ * Constraints bound skin resistance, reactance and their ratio, dielectric
+ * conductance, and dispersion slope within 5%. The objective minimizes the
+ * maximum shifted skin and dielectric dispersion errors against the wide fit.
+ */
+const edgeLossCoefficients = [
+  [4585697.54, 0.63366925, 1.65030302],
+  [30952825.5, 0.23359006, 1.07454609],
+  [161597220, 0.34083346, 1.0588085],
+  [843493173, 0.21327084, 1.07178975],
+  [5690558130, 0.67556798, 1.64063325],
+] as const
+
+/** Choose five negative real poles for covered edges and nine for the wider band. */
+export function causalLossPoles(riseSeconds?: number): LossPole[] {
+  if (riseSeconds !== undefined && riseSeconds >= MINIMUM_EDGE_RISE_SECONDS) {
+    return edgeLossCoefficients.map(([frequency, skin, dielectric]) => {
+      const rate = 2 * Math.PI * frequency
+      return { rate, skin: skin * Math.sqrt(rate), dielectric }
+    })
+  }
   return skinWeights.map((skin, i) => {
     const logFrequency =
       FIRST_POLE_LOG_FREQUENCY +
@@ -85,12 +110,13 @@ type CausalLossResponse = {
 export function causalLossResponse({
   frequency,
   shift = DEFAULT_CAUSAL_LOSS_SHIFT,
+  poles = causalLossPoles(),
 }: {
   frequency: number
   shift?: number
+  poles?: LossPole[]
 }): CausalLossResponse {
   const omega = 2 * Math.PI * frequency
-  const poles = causalLossPoles()
   const skin = crossoverPoles({ poles, shift })
   return {
     skinReal: skin.reduce(

@@ -176,7 +176,7 @@ at near-zero Foster voltages on large, weakly anchored neighbour networks.
 Replacing that realization deliberately changes routed deck bytes and their
 pins; field coefficients, loss poles, topology and solver tolerances stay fixed.
 
-Causal skin loss is one coupled layer, not nine. Every Foster pole scales the
+Causal skin loss uses one coupled layer. Every Foster pole scales the
 same matrix, so `Z(s) = z(s) S`. Rows without mutual terms keep scalar R || L pole
 stages. Coupled rows share one normalized multiport: a series VCCS carries
 `I = x / sqrt(Sii)`, the auxiliary KCL is `sum_j Sn_ij u_j = V / sqrt(Sii)`, and a
@@ -186,6 +186,14 @@ on the DDR3 deck. Those auxiliary rows have no diagonal, so routed decks set
 `pivrel=0.1`. `klu_refactor` reuses the pivots chosen on the first transient
 iteration, and the default `1e-3` lets the first time point fail. The profiling that
 found this is in PR #84.
+
+The ladder uses one pole set for both skin and dielectric loss. The five-pole
+fit spans 10 MHz to 2.5 GHz and is used when twice the estimated edge bandwidth
+(`0.35 / fastest rise time`) is at most 2.5 GHz. Faster edges use the
+nine-pole fit over 10 MHz to 5 GHz. Both sets have positive Foster branch
+weights and negative real poles. The dielectric capacitance correction uses
+the selected set so each fit matches the field capacitance at 1 GHz. Selecting
+the five-pole fit changes the routed deck bytes and their pinned hashes.
 
 Completed domain values are copied and frozen. Only the root folds the six stages'
 `Produced` artifacts into `ArtifactLedger`; runtime timings stay in `stats`.

@@ -466,19 +466,16 @@ export function* routeLadderSteps({
     kind: "R",
   }))
     lines.push(line)
-  const stages = causalLossPoles().map((_, p) =>
-    cells.map((_, i) => `ARCp${p}n${i}`),
-  )
-  const stripStages = causalLossPoles().map((_, p) =>
-    cells.map((_, i) => `ARCq${p}n${i}`),
-  )
+  const poles = causalLossPoles(riseSeconds)
+  const stages = poles.map((_, p) => cells.map((_, i) => `ARCp${p}n${i}`))
+  const stripStages = poles.map((_, p) => cells.map((_, i) => `ARCq${p}n${i}`))
   const { lines: skinLines, cappedSkinCells } = skinEnergy({
     tag: "ARC",
     before: current,
     stripStages,
     stages,
     matrix: skin,
-    poles: causalLossPoles(),
+    poles,
     dc,
     strip,
   })
@@ -493,6 +490,7 @@ export function* routeLadderSteps({
     lines.push(line)
   const dielectricAtReference = causalLossResponse({
     frequency: DIELECTRIC_REFERENCE_HZ,
+    poles,
   }).dielectricCapacitance
   const capacitance = C.scaled(1)
   for (const [i, row] of D.rows.entries()) {
@@ -507,7 +505,7 @@ export function* routeLadderSteps({
     matrix: capacitance,
   }))
     lines.push(line)
-  for (const [p, pole] of causalLossPoles().entries())
+  for (const [p, pole] of poles.entries())
     for (const line of shuntEnergy({
       tag: `ARCG${p}`,
       nodes: nodeNames,
