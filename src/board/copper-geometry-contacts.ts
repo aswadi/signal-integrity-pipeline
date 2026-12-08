@@ -64,14 +64,8 @@ function getPadOutlines(db: ReturnType<typeof cju>): PadOutline[] {
   return [...smtPads, ...platedHoles]
 }
 
-/** Check contact against measured via copper, including the drill bore. */
-function touchesVia({
-  outline,
-  via,
-}: {
-  outline: Polygon
-  via: CopperVia
-}): boolean {
+/** Build the measured via copper, including the drill bore. */
+function getViaOutline(via: CopperVia): Polygon | undefined {
   const { outerDiameterMm, holeDiameterMm } = via
   if (
     !Number.isFinite(outerDiameterMm) ||
@@ -80,10 +74,9 @@ function touchesVia({
     holeDiameterMm <= 0 ||
     holeDiameterMm >= outerDiameterMm
   )
-    return false
+    return undefined
   const [x, y] = via.point
-  const barrel = getViaPolygon({ x, y }, outerDiameterMm, holeDiameterMm)
-  return outlinesTouch({ first: outline, second: barrel })
+  return getViaPolygon({ x, y }, outerDiameterMm, holeDiameterMm)
 }
 
 /** Test coplanar contact with the same occupied outlines used by topology. */
@@ -104,6 +97,7 @@ function outlinesTouch({
 interface AssociatedVia {
   via: CopperVia
   members: SourceConnectionGroup
+  outline: Polygon
 }
 
 /** Look for a physical pad or via connection to a compatible planar conductor. */
@@ -118,23 +112,24 @@ function findPadWire({
   vias: AssociatedVia[]
   netMembers: ReadonlySet<SourceConnectionGroup[number]>
 }): TraceWire | undefined {
+  if (!wireOutlines.length) return undefined
   const direct = wireOutlines.find(
     ({ modeledWire, outline }) =>
       modeledWire.layer === pad.layer &&
       outlinesTouch({ first: pad.outline, second: outline }),
   )
   if (direct) return direct.modeledWire
-  for (const { via, members } of vias) {
+  for (const { via, members, outline } of vias) {
     if (
-      !members.length ||
       !members.every((memberId) => netMembers.has(memberId)) ||
       !via.layers.includes(pad.layer) ||
-      !touchesVia({ outline: pad.outline, via })
+      !outlinesTouch({ first: pad.outline, second: outline })
     )
       continue
     const connected = wireOutlines.find(
-      ({ modeledWire, outline }) =>
-        via.layers.includes(modeledWire.layer) && touchesVia({ outline, via }),
+      ({ modeledWire, outline: wireOutline }) =>
+        via.layers.includes(modeledWire.layer) &&
+        outlinesTouch({ first: wireOutline, second: outline }),
     )
     if (connected) return connected.modeledWire
   }
@@ -164,10 +159,13 @@ export function resolvePadContacts({
       .list()
       .map((trace) => [trace.source_trace_id, getTraceMembers(trace)]),
   )
-  const associatedVias = vias.map((via) => ({
-    via,
-    members: getViaMembers({ db, via, traceMembers }),
-  }))
+  const associatedVias = vias.flatMap((via): AssociatedVia[] => {
+    const members = getViaMembers({ db, via, traceMembers })
+    if (!members.length) return []
+    const outline = getViaOutline(via)
+    if (!outline) return []
+    return [{ via, members, outline }]
+  })
   const padContacts: PadContact[] = []
   const startContactWireIndices = new Set<number>()
   const endContactWireIndices = new Set<number>()
