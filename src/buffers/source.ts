@@ -69,8 +69,19 @@ const capturedIbisSources = new WeakMap<
   Map<string, string>
 >()
 
-/** Hash an asset, using its already loaded bytes when available. */
+/** Hash the IBIS entry for this path. */
 export function hashIbisSource({
+  sources,
+  path,
+}: {
+  sources: Readonly<IbisSources>
+  path: string
+}): string {
+  return hashLoadedIbisSource({ sources, path })
+}
+
+/** Reuse the loader's private copy of the source bytes when available. */
+function hashLoadedIbisSource({
   sources,
   path,
   bytes,
@@ -156,7 +167,7 @@ export function loadModelSource({
   if (containsHtmlOpening(text))
     fail("ibis_asset", "IBIS asset contains HTML instead of model data")
   const id = model.pipelineId
-  const sourceSha256 = hashIbisSource({ sources, path, bytes })
+  const sourceSha256 = hashLoadedIbisSource({ sources, path, bytes })
   const ibsFile = `inputs/ibis/${id}.ibs`
   return {
     text,
