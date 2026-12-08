@@ -7,8 +7,11 @@ type ItemSolver<I, O> = BaseSolver & {
   getOutput(): Produced<O>
   getConstructorParams(): ConstructorParameters<ItemClass<I, O>>
 }
-/** Build an item solver with any resources owned by its stage. */
-type ItemFactory<I, O> = (input: I) => ItemSolver<I, O>
+/** Build item solvers and release resources shared across the stage. */
+interface ItemFactory<I, O> {
+  create(input: I): ItemSolver<I, O>
+  clear(): void
+}
 
 /** The constructor and optional stage-scoped factory for a single-channel solver. */
 type ItemClass<I, O> = {
@@ -40,15 +43,13 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
   private readonly completedStats: Record<string, number> = {}
   private readonly inputs: I[]
   private readonly solverClass: ItemClass<I, O>
-  private createItem?: ItemFactory<I, O>
+  private itemFactory?: ItemFactory<I, O>
   /** The stage definition owns the algorithm; downloads contain only its ordered input values. */
   constructor({ inputs, solverClass }: RoutedStageInput<I, O>) {
     super()
     this.inputs = inputs
     this.solverClass = solverClass
-    this.createItem =
-      solverClass.createStageItemFactory?.() ??
-      ((input) => new solverClass(input))
+    this.itemFactory = solverClass.createStageItemFactory?.()
     if (inputs.length) this.current = this.createItem(inputs[0])
   }
   /** Use the domain name in debugger breadcrumbs, without creating nested pipeline rows. */
@@ -64,6 +65,16 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
       super.assertCanStepSynchronously()
     }
   }
+  /** Construct the supplied solver with its stage resources when available. */
+  private createItem(input: I): ItemSolver<I, O> {
+    return this.itemFactory?.create(input) ?? new this.solverClass(input)
+  }
+  /** Release shared resources and outputs already published or discarded. */
+  private releaseItems(): void {
+    this.itemFactory?.clear()
+    this.itemFactory = undefined
+    this.outputs.length = 0
+  }
   /** Start the next channel simulation only after the previous channel simulation has completed successfully. */
   private prepare(): ItemSolver<I, O> | undefined {
     if (this.outputs.length === this.inputs.length) {
@@ -76,12 +87,12 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
         channelSimulations: this.inputs.length,
         completedChannelSimulations: this.outputs.length,
       }
-      this.createItem = undefined
+      this.releaseItems()
       this.progress = 1
       this.solved = true
       return
     }
-    this.current ??= this.createItem!(this.inputs[this.outputs.length])
+    this.current ??= this.createItem(this.inputs[this.outputs.length])
     return this.current
   }
   /** Include the current channel simulation in stage stats even when its step throws. */
@@ -124,26 +135,36 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
   /** Preserve synchronous compile-only stepping through all five non-native stages. */
   override _step(): void {
     if (this.current?.solved) this.current = undefined
-    const current = this.prepare()
-    if (!current) return
     try {
-      current.step()
-    } finally {
-      this.recordStats()
+      const current = this.prepare()
+      if (!current) return
+      try {
+        current.step()
+      } finally {
+        this.recordStats()
+      }
+      this.finish()
+    } catch (error) {
+      this.releaseItems()
+      throw error
     }
-    this.finish()
   }
   /** Await one item, so ngspice calls remain strictly sequential across channel simulations. */
   override async _stepAsync(): Promise<void> {
     if (this.current?.solved) this.current = undefined
-    const current = this.prepare()
-    if (!current) return
     try {
-      await current.stepAsync()
-    } finally {
-      this.recordStats()
+      const current = this.prepare()
+      if (!current) return
+      try {
+        await current.stepAsync()
+      } finally {
+        this.recordStats()
+      }
+      this.finish()
+    } catch (error) {
+      this.releaseItems()
+      throw error
     }
-    this.finish()
   }
   /** The immutable stage boundary is an array in planning order. */
   override getOutput(): RoutedStageOutput<O> {
