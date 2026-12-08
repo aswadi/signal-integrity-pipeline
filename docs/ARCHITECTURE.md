@@ -187,6 +187,13 @@ on the DDR3 deck. Those auxiliary rows have no diagonal, so routed decks set
 iteration, and the default `1e-3` lets the first time point fail. The profiling that
 found this is in PR #84.
 
+Each dielectric relaxation pole for a diagonally dominant shunt uses one
+series RC branch per terminal. The resistor voltage is the terminal voltage
+filtered by `s / (s + rate)`. The branch carries the self current, and
+voltage-controlled current sources apply the signed mutual coefficients
+to the filtered voltages. Together they realize the pole admittance
+`rate * D * s / (s + rate)` with one state per terminal.
+
 Completed domain values are copied and frozen. Only the root folds the six stages'
 `Produced` artifacts into `ArtifactLedger`; runtime timings stay in `stats`.
 Original assumptions, coupling decisions, reference omissions, external ports,

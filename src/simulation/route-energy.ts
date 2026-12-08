@@ -329,6 +329,7 @@ export function shuntEnergy({
   ) {
     return modalShunt({ tag, nodes, matrix, rate })
   }
+  if (rate) return dielectricShunt({ tag, nodes, matrix, remainder, rate })
   const terms: {
     a: string
     b: string
@@ -365,16 +366,57 @@ export function shuntEnergy({
         `V${name} ${name}a ${name}b 0`,
       )
     }
-    let end = reference
-    if (rate) end = `${name}c`
-    lines.push(`C${name} ${node} ${end} ${spiceCoefficient(term.c)}`)
+    lines.push(`C${name} ${node} ${reference} ${spiceCoefficient(term.c)}`)
     if (term.sum) lines.push(`F${name}b ${term.b} 0 V${name} 1`)
-    if (rate)
-      lines.push(
-        `R${name} ${name}c ${reference} ${spiceCoefficient(1 / (rate * term.c))}`,
-      )
   }
   return lines
+}
+
+/** Use each terminal's high-pass RC voltage for both self current and mutual currents. */
+function dielectricShunt({
+  tag,
+  nodes,
+  matrix,
+  remainder,
+  rate,
+}: {
+  tag: string
+  nodes: string[]
+  matrix: RouteEnergy
+  remainder: number[]
+  rate: number
+}): string[] {
+  const diagonal = remainder.map((coefficient) => {
+    if (coefficient > MIN_SHUNT_CAPACITANCE) return coefficient
+    return 0
+  })
+  const mutual: string[] = []
+  for (const [i, node] of nodes.entries()) {
+    for (const [j, coefficient] of matrix.entries(i)) {
+      const coupling = Math.abs(coefficient)
+      if (j <= i || coupling <= MIN_SHUNT_CAPACITANCE) continue
+      diagonal[i] += coupling
+      diagonal[j] += coupling
+      if (node === "0" || nodes[j] === "0") continue
+      const gain = spiceCoefficient(rate * coefficient)
+      mutual.push(
+        `G${tag}S${i}_${j} ${node} 0 ${tag}S${j}c 0 ${gain}`,
+        `G${tag}S${j}_${i} ${nodes[j]} 0 ${tag}S${i}c 0 ${gain}`,
+      )
+    }
+  }
+  const lines: string[] = []
+  for (const [i, node] of nodes.entries()) {
+    const capacitance = diagonal[i]
+    if (node === "0" || capacitance === 0) continue
+    const name = `${tag}S${i}`
+    const state = `${name}c`
+    lines.push(
+      `C${name} ${node} ${state} ${spiceCoefficient(capacitance)}`,
+      `R${name} ${state} 0 ${spiceCoefficient(1 / (rate * capacitance))}`,
+    )
+  }
+  return [...lines, ...mutual]
 }
 
 /** LDL energy factors realize a PSD dielectric-loss matrix even when it is not a Maxwell matrix. */
