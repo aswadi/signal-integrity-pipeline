@@ -66,8 +66,9 @@ Install ngspice before running a solve. `createNativeSolver({ tools: { ngspice }
 accepts an executable path. Native processes use `OMP_NUM_THREADS=1` and share a
 default limit of four concurrent runs, leaving one logical CPU free when possible.
 Set `createNativeSolver({ maxConcurrentRuns: 2 })` for a separate adapter queue.
-Set `context.maxConcurrentRuns` on `RoutedPipelineSolver` to change the default of
-four submissions per transient step. A limit of one runs transients sequentially.
+The built-in native and HTTP adapters opt into up to four submissions per
+transient step by default. Injected runners run sequentially unless configured otherwise. Set
+`context.maxConcurrentRuns` on `RoutedPipelineSolver` to override the runner's limit.
 Vendor IBIS files and user-supplied board JSON stay in local, gitignored paths.
 
 ### Local fixture site
@@ -112,12 +113,15 @@ flowchart LR
   debugger --> transient["ChannelTransientAnalysisSolver · stepAsync"]
   transient <-->|"POST /api/run-solver · HTTP RunSolver"| queue["Vite middleware · bounded queue"]
   queue <-->|"isolated temp dir · OMP_NUM_THREADS=1"| native["Local ngspice on PATH"]
+  disconnect["HTTP client disconnects"] --> queue
+  queue --> cancelled["Withdraw queued run or terminate active ngspice"]
   transient --> capture["Actual waveform samples"]
 ```
 
 The backend validates JSON bodies, checks same-origin loopback
 requests, rejects other solvers and executable/cwd options, and caps concurrent
-native runs and version probes. Set `maxConcurrentRuns` in the middleware options
+native runs and version probes. A disconnected client releases a queued request
+or terminates its active ngspice process. Set `maxConcurrentRuns` in the middleware options
 to give the server its own limit. `GET http://127.0.0.1:5050/api/solvers` reports ngspice
 availability and version. A missing binary shows `ngspice not found on PATH`.
 
@@ -210,7 +214,7 @@ stateDiagram-v2
   TransmissionLineRlgcSolver --> failed
   ChannelNetlistSolver --> failed
   ChannelNetworkAssemblySolver --> failed
-  ChannelTransientAnalysisSolver --> failed: first planned error in the settled batch
+  ChannelTransientAnalysisSolver --> failed: first planned error, cancel later runs
   failed --> [*]
 ```
 <!-- routed-stages:end -->

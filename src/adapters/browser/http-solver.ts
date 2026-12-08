@@ -1,4 +1,9 @@
-import type { RunSolver, SolverResult } from "../../solver"
+import {
+  DEFAULT_MAX_CONCURRENT_RUNS,
+  type RunSolver,
+  type SolverRequest,
+  type SolverResult,
+} from "../../solver"
 import { fail } from "../diagnostics"
 
 /** Browser transport and cancellation options for a solver run. */
@@ -12,12 +17,19 @@ export function createHttpSolver({
   fetch = globalThis.fetch,
   signal,
 }: HttpSolverOptions = {}): RunSolver {
-  return async (request) => {
+  /** The request can be cancelled by the transient stage or by the browser caller. */
+  const run = async (
+    request: SolverRequest,
+    requestSignal?: AbortSignal,
+  ): Promise<SolverResult> => {
+    let fetchSignal = signal ?? requestSignal
+    if (signal && requestSignal)
+      fetchSignal = AbortSignal.any([signal, requestSignal])
     const response = await fetch("/api/run-solver", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
-      signal,
+      signal: fetchSignal,
     })
     const result = (await response.json()) as SolverResult & { error?: string }
     if (!response.ok) {
@@ -42,4 +54,5 @@ export function createHttpSolver({
     }
     return result
   }
+  return Object.assign(run, { maxConcurrentRuns: DEFAULT_MAX_CONCURRENT_RUNS })
 }

@@ -105,11 +105,12 @@ Stage classes live with their domain knowledge. The plan solver calls
 channel simulation is passed through the same six static top-level stages. The entire
 `pipelineDef` exists before planning starts; no step creates stages at runtime.
 `RoutedStageSolver` steps each compile-only algorithm one domain item at a time.
-The transient stage starts up to four independent simulations per async step.
-`SolverContext.maxConcurrentRuns` overrides the batch size. The stage announces
-starts in planning order and records results, artifacts, and completed counts in
-that order once the batch settles. It publishes an immutable array when all
-items succeed. The stage is a `BaseSolver` with flat debugger rows.
+The transient stage starts up to four independent simulations per async step
+by default with the built-in adapters. Injected runners default to one. The pipeline's
+`SolverContext.maxConcurrentRuns` can override either limit. The stage announces
+starts and accepts results in planning order. It counts every started invocation
+and publishes an immutable array when all items succeed. The stage is a
+`BaseSolver` with flat debugger rows.
 The single `routedStages` tuple supplies the debugger order, tests, artifact
 manifest and generated docs below.
 Regenerate with `bun scripts/document-routed-stages.ts`.
@@ -154,7 +155,7 @@ stateDiagram-v2
   TransmissionLineRlgcSolver --> failed
   ChannelNetlistSolver --> failed
   ChannelNetworkAssemblySolver --> failed
-  ChannelTransientAnalysisSolver --> failed: first planned error in the settled batch
+  ChannelTransientAnalysisSolver --> failed: first planned error, cancel later runs
   failed --> [*]
 ```
 <!-- routed-stages:end -->
@@ -249,11 +250,14 @@ numerical inputs and native samples remain complete.
 self-contained `.save` + `.tran` deck keeps KLU and Gear in native batch ngspice.
 Native batch emits ASCII raw vectors (`SPICE_ASCIIRAWFILE=1`). Diagnostics, finite
 samples, start and final simulated time are checked before publishing a capture.
-If a batch fails, all its started runs settle and the stage stops at the first
-error in planning order. The built-in native runner and middleware share a process
-queue with `max(1, min(4, availableParallelism() - 1))` slots. An explicit
-`maxConcurrentRuns` gives an adapter or middleware its own queue. Each native
-run has an isolated workdir and sets `OMP_NUM_THREADS=1`. Large DDR3 transients remain
+If a batch fails, the stage stops at the first error in planning order and signals
+cancellation to later runs. Built-in adapters honor the optional `RunSolver` abort
+signal. The native runner and middleware share a process queue with
+`max(1, min(4, availableParallelism() - 1))` slots when the middleware uses the
+built-in runner. An explicit `maxConcurrentRuns` gives an adapter or middleware
+its own queue. A browser disconnect withdraws queued work or terminates the
+active ngspice process. Each native run has an isolated workdir and sets
+`OMP_NUM_THREADS=1`. Large DDR3 transients remain
 unverified. Completion is candidate evidence without independent convergence
 qualification.
 
@@ -304,7 +308,7 @@ stateDiagram-v2
   NetworkReady --> DeckReady: ChannelNetworkAssemblySolver
   NetworkReady --> Failed: invalid network inputs
   DeckReady --> CaptureReady: ChannelTransientAnalysisSolver completes ngspice and reads the raw vectors
-  DeckReady --> Failed: ngspice or capture parsing failed
+  DeckReady --> Failed: first planned run or capture error cancels later runs
   CaptureReady --> [*]
   Failed --> [*]
 ```

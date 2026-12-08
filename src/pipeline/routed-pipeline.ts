@@ -35,7 +35,7 @@ import {
   type RoutedDeck,
   receiverThreshold,
 } from "../simulation"
-import { DEFAULT_MAX_CONCURRENT_RUNS, type SolverContext } from "../solver"
+import type { SolverContext } from "../solver"
 import {
   capturePlanInput,
   type TransientChannelSimulationPlanInput,
@@ -63,7 +63,8 @@ class RoutedTransientStage extends RoutedStageSolver<
       inputs,
       solverClass: ChannelTransientAnalysisSolver,
       maxConcurrentRuns:
-        inputs[0]?.context.maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS,
+        inputs[0]?.context.maxConcurrentRuns ??
+        inputs[0]?.context.runSolver.maxConcurrentRuns,
     })
   }
 }

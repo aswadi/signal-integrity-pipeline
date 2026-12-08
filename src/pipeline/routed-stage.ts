@@ -6,6 +6,7 @@ import { validateMaxConcurrentRuns } from "../solver"
 /** A solver that produces one channel simulation’s output and artifacts. */
 type ItemSolver<I, O> = BaseSolver & {
   getOutput(): Produced<O>
+  abort?(): void
   getConstructorParams(): ConstructorParameters<ItemClass<I, O>>
 }
 /** The constructor of a single-channel simulation solver. */
@@ -148,17 +149,34 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
         .slice(start + 1, start + this.maxConcurrentRuns)
         .map((input) => new this.solverClass(input)),
     ]
-    const results = await Promise.allSettled(
-      items.map((item) => {
-        if (items.length === 1) return item.stepAsync()
-        return item.solveAsync()
-      }),
+    const results = items.map(
+      async (item): Promise<PromiseSettledResult<void>> => {
+        try {
+          if (items.length === 1) await item.stepAsync()
+          else await item.solveAsync()
+          return { status: "fulfilled", value: undefined }
+        } catch (reason) {
+          return { status: "rejected", reason }
+        }
+      },
     )
-    for (const [index, result] of results.entries()) {
+    for (const [index, pending] of results.entries()) {
+      const result = await pending
       this.current = items[index]
       this.recordStats()
-      if (result.status === "rejected") throw result.reason
-      this.finish()
+      try {
+        if (result.status === "rejected") throw result.reason
+        this.finish()
+      } catch (error) {
+        for (const later of items.slice(index + 1)) {
+          const invocations = later.stats.invocations
+          if (typeof invocations === "number")
+            this.stats.invocations =
+              Number(this.stats.invocations ?? 0) + invocations
+          if (!later.solved && !later.failed) later.abort?.()
+        }
+        throw error
+      }
     }
   }
   /** The immutable stage boundary is an array in planning order. */

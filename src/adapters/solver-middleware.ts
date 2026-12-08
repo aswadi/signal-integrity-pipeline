@@ -217,6 +217,7 @@ function writeJsonResponse({
   status: number
   body: unknown
 }): void {
+  if (response.destroyed) return
   response.writeHead(status, {
     "Content-Type": "application/json",
     "Cache-Control": "no-store",
@@ -300,8 +301,12 @@ async function runSolverRequest({
       message: "Expected application/json",
     })
   const input = solverRequest(await readRequestBody(request))
+  if (response.destroyed) return
+  const controller = new AbortController()
+  const disconnect = controller.abort.bind(controller)
+  response.once("close", disconnect)
   try {
-    const result = await runSolver(input)
+    const result = await runSolver(input, controller.signal)
     writeJsonResponse({ response, status: 200, body: result })
   } catch (error) {
     const failure = error as HttpError
@@ -310,6 +315,8 @@ async function runSolverRequest({
       status: failure.status ?? 502,
       message: failure.message,
     })
+  } finally {
+    response.off("close", disconnect)
   }
 }
 
@@ -414,12 +421,12 @@ export function createSolverMiddleware({
 }: SolverMiddlewareOptions = {}): Middleware {
   const queue = solverQueue({
     maxConcurrentRuns,
-    shared: runSolver === undefined && detectSolvers === detectLocalSolvers,
+    shared: runSolver === undefined,
   })
   const run: RunSolver =
-    runSolver ?? ((request) => runNativeRequest({ request }))
+    runSolver ?? ((request, signal) => runNativeRequest({ request, signal }))
   const context: SolverMiddlewareContext = {
-    runSolver: (request) => queue(() => run(request)),
+    runSolver: (request, signal) => queue(() => run(request, signal), signal),
     modelDirectory,
     boardFile,
     localBoardFile,

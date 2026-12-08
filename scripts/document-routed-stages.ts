@@ -29,7 +29,7 @@ export function routedStageDocumentation(): string {
     if (i === 0)
       return `  ${name} --> failed: invalid channel simulation input, including undeclared aggressors`
     if (name === "ChannelTransientAnalysisSolver")
-      return `  ${name} --> failed: first planned error in the settled batch`
+      return `  ${name} --> failed: first planned error, cancel later runs`
     return `  ${name} --> failed`
   })
   const states = [

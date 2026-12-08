@@ -42,15 +42,19 @@ export class ChannelTransientAnalysisSolver extends BaseSolver {
   override MAX_ITERATIONS = Infinity
   private output?: Produced<RoutedCapture>
   private running = false
+  private readonly controller = new AbortController()
   /** Execution is an injected capability, separate from the immutable deck input. */
   constructor(private readonly input: RouteTransientInput) {
     super()
+  }
+  /** Cancel a transient whose result will no longer be used. */
+  abort(): void {
+    this.controller.abort()
   }
   /** Await the engine, then validate diagnostics and full coverage before publishing samples. */
   override async _stepAsync(): Promise<void> {
     const { compiled } = this.input
     const started = performance.now()
-    this.stats = { invocations: 1, samples: 0, probes: 0 }
     this.input.context.progress(
       `Simulate ${compiled.name} (${compiled.probes.length} probes)`,
     )
@@ -58,10 +62,12 @@ export class ChannelTransientAnalysisSolver extends BaseSolver {
     this.running = true
     try {
       const solverScope = scope.child("solver").handTo("solver")
+      this.stats = { invocations: 1, samples: 0, probes: 0 }
       const execution = await invoke({
         context: this.input.context,
         scope: solverScope,
         request: routedRequest(compiled),
+        signal: this.controller.signal,
       })
       const run = execution.value
       const logs = `${run.stdout}\n${run.stderr}`

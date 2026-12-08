@@ -7,7 +7,7 @@ import {
 } from "../../../src/simulation"
 import { routedVisualFixture } from "../../fixtures/routed-visual"
 
-test("reports the first planned transient failure after the batch settles", async () => {
+test("reports the first planned transient failure when a later transient rejects first", async () => {
   const { root } = await routedVisualFixture(3)
   type Input = ConstructorParameters<typeof ChannelTransientAnalysisSolver>[0]
   const [inputs] = root
@@ -38,7 +38,7 @@ test("reports the first planned transient failure after the batch settles", asyn
   first.resolve()
   await failure
   assert.deepEqual(failures, [1, 0])
-  assert.equal(stage.stats.invocations, 1)
+  assert.equal(stage.stats.invocations, 2)
   assert.equal(stage.stats.completedChannelSimulations, 0)
   assert.throws(() => stage.getOutput(), /incomplete/)
 })

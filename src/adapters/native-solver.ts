@@ -10,7 +10,13 @@ import {
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { promisify } from "node:util"
-import type { RunSolver, Solver, SolverRequest, SolverResult } from "../solver"
+import {
+  DEFAULT_MAX_CONCURRENT_RUNS,
+  type RunSolver,
+  type Solver,
+  type SolverRequest,
+  type SolverResult,
+} from "../solver"
 import { fail } from "./diagnostics"
 import { contained, relativeFile } from "./paths"
 import { solverQueue } from "./solver-queue"
@@ -32,15 +38,21 @@ export function createNativeSolver({
   maxConcurrentRuns,
 }: NativeSolverOptions = {}): RunSolver {
   const queue = solverQueue({ maxConcurrentRuns })
-  return (request) => queue(() => runNativeRequest({ request, tools }))
+  return Object.assign(
+    (request: SolverRequest, signal?: AbortSignal) =>
+      queue(() => runNativeRequest({ request, tools, signal }), signal),
+    { maxConcurrentRuns: maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS },
+  )
 }
 
 /** Execute one request in an isolated directory after admission by an adapter. */
 export async function runNativeRequest({
   request,
   tools = {},
+  signal,
 }: Pick<NativeSolverOptions, "tools"> & {
   request: SolverRequest
+  signal?: AbortSignal
 }): Promise<SolverResult> {
   if (request.solver !== "ngspice") fail("native_solver", "Unknown solver")
   for (const path of [...Object.keys(request.files), ...request.outputFiles])
@@ -50,31 +62,43 @@ export async function runNativeRequest({
     for (const [path, body] of Object.entries(request.files)) {
       const target = join(directory, path)
       await mkdir(dirname(target), { recursive: true })
-      await writeFile(target, body)
+      await writeFile(target, body, { signal })
     }
+    signal?.throwIfAborted()
+    const pending = exec(tools.ngspice ?? "ngspice", request.args, {
+      cwd: directory,
+      maxBuffer: Infinity,
+      signal,
+      killSignal: "SIGKILL",
+      env: {
+        ...process.env,
+        OMP_NUM_THREADS: "1",
+        SPICE_ASCIIRAWFILE: "1",
+      },
+    })
+    // execFile can reject on abort before the process has exited.
+    const closed = new Promise<void>((resolve) =>
+      pending.child.once("close", resolve),
+    )
     let run: Pick<SolverResult, "stdout" | "stderr">
     try {
-      run = await exec(tools.ngspice ?? "ngspice", request.args, {
-        cwd: directory,
-        maxBuffer: Infinity,
-        env: {
-          ...process.env,
-          OMP_NUM_THREADS: "1",
-          SPICE_ASCIIRAWFILE: "1",
-        },
-      })
+      run = await pending
     } catch (error) {
+      signal?.throwIfAborted()
       const detail = error as ExecFileException
       const logs = `\n${detail.stdout ?? ""}\n${detail.stderr ?? ""}`
       fail("native_solver", `${request.solver}: ${detail.message}${logs}`)
+    } finally {
+      await closed
     }
+    signal?.throwIfAborted()
     const files: Record<string, string> = Object.create(null)
     const root = await realpath(directory)
     for (const path of request.outputFiles) {
       try {
         files[path] = await readFile(
           contained({ root, path: await realpath(join(directory, path)) }),
-          "utf8",
+          { encoding: "utf8", signal },
         )
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
