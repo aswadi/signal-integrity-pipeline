@@ -63,6 +63,35 @@ function getFacePolygons(polygon: CopperPolygon): FacePolygons {
   })
 }
 
+/** Keep the declared island when its clearances fit within the remaining copper. */
+function getPourIslands(polygon: CopperPolygon): CopperPolygon[] {
+  const [outer, ...holes] = polygon.faces as Iterable<Face>
+  if (!outer) return []
+  if (holes.length === 0) return [polygon]
+
+  const outerArea = outer.area()
+  const holeOrientation = -outer.orientation()
+  const island = outer.toPolygon()
+  holes.sort((a, b) => b.area() - a.area())
+  for (const hole of holes) {
+    if (
+      hole.area() >= outerArea ||
+      hole.orientation() !== holeOrientation ||
+      !outer.box.contains(hole.box) ||
+      !island.contains(hole.first.start)
+    )
+      return polygon.splitToIslands()
+    // The first point can be inside even if the ring crosses another boundary.
+    if (
+      island.edges.search(hole.box).length > 0 &&
+      island.intersect(hole.toPolygon()).length > 0
+    )
+      return polygon.splitToIslands()
+    island.addFace(hole.shapes)
+  }
+  return [island]
+}
+
 /** Keep fills subtle since the SVG renderer draws all polygons above trace lines. */
 export function buildBoardShapes({
   db,
@@ -114,18 +143,18 @@ function buildPourShapes({
     let fill: string = planPourFills.gray
     if (net?.is_power === true && net.is_ground !== true)
       fill = planPourFills.pink
-    // A pour record already describes one island, with its outer ring first.
-    const [outer, ...holes] = getPourPolygon(pour).faces as Iterable<Face>
-    if (!outer) continue
-    shapes.push({
-      points: sampleFacePoints(outer),
-      holes: holes.sort((a, b) => b.area() - a.area()).map(sampleFacePoints),
-      fill,
-      stroke: "#cbd5e1",
-      strokeWidth: unitMm * 0.26,
-      layer: "pours",
-      label,
-    })
+    for (const island of getPourIslands(getPourPolygon(pour))) {
+      const [outer, ...holes] = island.faces as Iterable<Face>
+      shapes.push({
+        points: sampleFacePoints(outer),
+        holes: holes.map(sampleFacePoints),
+        fill,
+        stroke: "#cbd5e1",
+        strokeWidth: unitMm * 0.26,
+        layer: "pours",
+        label,
+      })
+    }
   }
   return shapes
 }
