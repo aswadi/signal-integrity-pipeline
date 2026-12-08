@@ -344,17 +344,18 @@ test("all six static stage definitions exist before the first step", () => {
   )
 })
 
-test("actual two-channel simulation TSX advances every flat stage and invokes transients sequentially", async () => {
+test("actual two-channel simulation TSX advances every flat stage and runs both transients together", async () => {
   const { root: fixture } = await routedVisualFixture(2)
   let active = 0
   let calls = 0
+  let peak = 0
   const root = new RoutedPipelineSolver({
     input: fixture.inputProblem,
     context: {
       progress: (): void => undefined,
       runSolver: async (request) => {
         calls++
-        assert.equal(++active, 1, "at most one transient can be in flight")
+        peak = Math.max(peak, ++active)
         await new Promise<void>((resolve) => setImmediate(resolve))
         const result = await synthetic.runSolver(request)
         active--
@@ -384,6 +385,7 @@ test("actual two-channel simulation TSX advances every flat stage and invokes tr
   )
   await root.solveAsync()
   assert.equal(calls, 2)
+  assert.equal(peak, 2)
   assert.equal(root.getOutput().channelSimulations.length, 2)
   const retainedSections = root
     .getSolver("CopperGeometryExtractionSolver")!
@@ -400,7 +402,7 @@ test("actual two-channel simulation TSX advances every flat stage and invokes tr
   for (const stage of root.pipelineDef.slice(1)) {
     const child = root.getSolver(stage.solverName)!
     assert.equal(child.stats.completedChannelSimulations, 2)
-    assert.ok(child.iterations >= 2)
+    assert.ok(child.iterations > 0)
     assert.ok(root.timeSpentOnStage[stage.solverName] >= 0)
   }
 })

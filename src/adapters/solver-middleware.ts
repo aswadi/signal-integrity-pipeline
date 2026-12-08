@@ -7,8 +7,9 @@ import { promisify } from "node:util"
 import { z } from "zod"
 import type { RunSolver, SolverRequest } from "../solver"
 import { streamLocalBoard } from "./local-board"
-import { createNativeSolver } from "./native-solver"
+import { runNativeRequest } from "./native-solver"
 import { relativeFile } from "./paths"
+import { solverQueue } from "./solver-queue"
 
 const exec = promisify(execFile)
 
@@ -34,6 +35,8 @@ export type LocalSolvers = Record<"ngspice", LocalSolver>
 /** Configuration for the local solver routes and their injectable adapters. */
 export interface SolverMiddlewareOptions {
   runSolver?: RunSolver
+  /** Give this middleware a separate queue for simulations and version probes. */
+  maxConcurrentRuns?: number
   detectSolvers?: () => Promise<LocalSolvers>
   modelDirectory?: string
   boardFile?: string
@@ -45,15 +48,11 @@ type Middleware = (
   response: ServerResponse,
   next: () => void,
 ) => void
-/** Submit a probe or simulation to the shared one-at-a-time queue. */
-type SolverQueue = <T>(run: () => Promise<T>) => Promise<T>
-
 type SolverMiddlewareContext = Omit<
   Required<SolverMiddlewareOptions>,
-  "detectSolvers" | "localBoardFile"
+  "detectSolvers" | "localBoardFile" | "maxConcurrentRuns"
 > & {
   localBoardFile?: string
-  queue: SolverQueue
   solvers: () => Promise<LocalSolvers>
 }
 type HttpError = Error & {
@@ -288,7 +287,7 @@ async function writeLocalAssetResponse({
 async function runSolverRequest({
   request,
   response,
-  context: { queue, runSolver },
+  context: { runSolver },
 }: {
   request: IncomingMessage
   response: ServerResponse
@@ -302,7 +301,7 @@ async function runSolverRequest({
     })
   const input = solverRequest(await readRequestBody(request))
   try {
-    const result = await queue(() => runSolver(input))
+    const result = await runSolver(input)
     writeJsonResponse({ response, status: 200, body: result })
   } catch (error) {
     const failure = error as HttpError
@@ -390,27 +389,13 @@ async function routeHttpRequest({
   })
 }
 
-/** Serialize requests even when a solver fails. */
-function createSolverQueue(): SolverQueue {
-  let tail: Promise<unknown> = Promise.resolve()
-  return (run) => {
-    const next = tail.then(run)
-    tail = next.catch(() => undefined)
-    return next
-  }
-}
-
 /** Cache a successful version probe and allow retry after a rejected probe. */
-function createSolverLookup({
-  queue,
-  detectSolvers,
-}: {
-  queue: SolverQueue
-  detectSolvers: () => Promise<LocalSolvers>
-}): () => Promise<LocalSolvers> {
+function createSolverLookup(
+  detectSolvers: () => Promise<LocalSolvers>,
+): () => Promise<LocalSolvers> {
   let solvers: Promise<LocalSolvers> | undefined
   return () => {
-    solvers ??= queue(detectSolvers).catch((error) => {
+    solvers ??= detectSolvers().catch((error) => {
       solvers = undefined
       throw error
     })
@@ -418,22 +403,27 @@ function createSolverLookup({
   }
 }
 
-/** Same-origin local API. Native runs and version probes share one queue and one CPU thread. */
+/** Same-origin local API with a shared limit for native runs and version probes. */
 export function createSolverMiddleware({
-  runSolver = createNativeSolver(),
+  runSolver,
+  maxConcurrentRuns,
   detectSolvers = detectLocalSolvers,
   modelDirectory = process.env.IBIS_MODEL_DIR ?? "models",
   boardFile = process.env.SI_DDR3_BOARD ?? join(modelDirectory, boardAsset),
   localBoardFile,
 }: SolverMiddlewareOptions = {}): Middleware {
-  const queue = createSolverQueue()
-  const context = {
-    runSolver,
+  const queue = solverQueue({
+    maxConcurrentRuns,
+    shared: runSolver === undefined && detectSolvers === detectLocalSolvers,
+  })
+  const run: RunSolver =
+    runSolver ?? ((request) => runNativeRequest({ request }))
+  const context: SolverMiddlewareContext = {
+    runSolver: (request) => queue(() => run(request)),
     modelDirectory,
     boardFile,
     localBoardFile,
-    queue,
-    solvers: createSolverLookup({ queue, detectSolvers }),
+    solvers: createSolverLookup(() => queue(detectSolvers)),
   }
   return (request, response, next) => {
     const path = request.url?.split("?")[0] ?? ""

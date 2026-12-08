@@ -72,6 +72,7 @@ domain:
   clamp: a protection circuit that conducts when a signal crosses its reference voltage
   coefficient: a dimensionless multiplier on an IBIS pullup or pulldown current
   component: a part on the board, such as a chip, resistor or capacitor
+  concurrent: solver runs whose execution overlaps in time
   conductivity: how easily a material carries current, in siemens per meter
   conductor: one piece of copper treated as a single electrical body in a cross-section
   constant: a bit pattern that repeats one level, so its driver never switches

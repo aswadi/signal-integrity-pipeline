@@ -24,10 +24,22 @@ export interface SolverResult {
 /** Reject on an unsuccessful exit. The library also validates diagnostics and outputs. */
 export type RunSolver = (request: SolverRequest) => Promise<SolverResult>
 
+/** Cap default concurrent runs to limit solver CPU and memory use. */
+export const DEFAULT_MAX_CONCURRENT_RUNS = 4
+
+/** Reject invalid limits before a stage or process queue can start work. */
+export function validateMaxConcurrentRuns(limit: number): number {
+  if (!Number.isSafeInteger(limit) || limit < 1)
+    throw new RangeError("maxConcurrentRuns must be a positive safe integer")
+  return limit
+}
+
 /** What a solver-spending operation is handed. Only post-validation pipeline stages can build one. */
 export interface SolverContext {
   readonly runSolver: RunSolver
   readonly progress: (message: string) => void
+  /** Maximum concurrent transients submitted by one routed pipeline. */
+  readonly maxConcurrentRuns?: number
 }
 
 /** A result that passed the protocol checks: required outputs are present strings, exit was 0. */
