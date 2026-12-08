@@ -63,8 +63,29 @@ class IbisModelBytes extends Uint8Array {
   }
 }
 
-/** Frozen maps whose byte getters already return isolated copies. */
-const capturedIbisSources = new WeakSet<Readonly<IbisSources>>()
+/** Reuse hashes only for captured maps whose byte getters return isolated copies. */
+const capturedIbisSources = new WeakMap<
+  Readonly<IbisSources>,
+  Map<string, string>
+>()
+
+/** Hash an asset, using its already loaded bytes when available. */
+export function hashIbisSource({
+  sources,
+  path,
+  bytes,
+}: {
+  sources: Readonly<IbisSources>
+  path: string
+  bytes?: Uint8Array
+}): string {
+  const hashes = capturedIbisSources.get(sources)
+  const cached = hashes?.get(path)
+  if (cached !== undefined) return cached
+  const hash = sha256(bytes ?? sources[path])
+  hashes?.set(path, hash)
+  return hash
+}
 
 /** Capture original bytes without decoding and give readers copies of byte views. */
 export function captureIbisSources(
@@ -94,7 +115,7 @@ export function captureIbisSources(
       },
     })
   }
-  capturedIbisSources.add(ibisSources)
+  capturedIbisSources.set(ibisSources, new Map())
   return Object.freeze(ibisSources)
 }
 
@@ -135,7 +156,7 @@ export function loadModelSource({
   if (containsHtmlOpening(text))
     fail("ibis_asset", "IBIS asset contains HTML instead of model data")
   const id = model.pipelineId
-  const sourceSha256 = sha256(bytes)
+  const sourceSha256 = hashIbisSource({ sources, path, bytes })
   const ibsFile = `inputs/ibis/${id}.ibs`
   return {
     text,
