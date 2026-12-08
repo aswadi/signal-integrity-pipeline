@@ -308,8 +308,22 @@ testWithInverter("driver lead-in fits the default capture", async () => {
   const deck = solver.stageOutput("ChannelNetworkAssemblySolver").value[0]
   assert.equal(
     sha256(withPinnedPackageText(deck.deck)),
+    "1850d7b35a10eac062a34a5619efef47b5be4bc2b0077303ffbfe30c3343f60a",
+    "default two-trace deck pins switching thinning and the skin multiport",
+  )
+  const unthinned = new RoutedPipelineSolver({
+    input: { ...input, ibisSwitchingCoefficientTolerance: 0 },
+    context: synthetic,
+  })
+  unthinned.solveUntilStage("ChannelTransientAnalysisSolver")
+  assert.equal(
+    sha256(
+      withPinnedPackageText(
+        unthinned.stageOutput("ChannelNetworkAssemblySolver").value[0].deck,
+      ),
+    ),
     "1d0ce357b6a997ba24ccc3afc7ba2e3d9fe6904b04777cdb3856868e85248d9b",
-    "default two-trace deck pins the single skin multiport realization",
+    "zero tolerance reproduces the original two-trace deck",
   )
   const values = driverWeights(deck.deck)
   const weights = values

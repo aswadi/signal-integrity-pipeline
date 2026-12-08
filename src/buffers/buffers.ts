@@ -7,6 +7,7 @@ import {
 } from "../kernel"
 import { fail } from "./diagnostics"
 import { loadModelSource } from "./source"
+import { thinIbisSwitchingBreakpoints } from "./switching-breakpoints"
 
 /** SHA-256 hashes are written as 64 hexadecimal digits. */
 const SHA256_HEX_LENGTH = 64
@@ -127,9 +128,11 @@ export function compileBuffers<
   validated,
   plans,
   define,
+  ibisSwitchingCoefficientTolerance,
 }: {
   validated: ValidatedIbisSources
   plans: readonly P[]
+  ibisSwitchingCoefficientTolerance?: number
   define: (input: { model: M; plan: P }) => ModelRunDefinition
 }): CompiledIbisComponentsByPlan {
   return plans.map((plan) =>
@@ -157,6 +160,10 @@ export function compileBuffers<
       )
       return {
         ...result,
+        source: thinIbisSwitchingBreakpoints({
+          source: result.source,
+          tolerance: ibisSwitchingCoefficientTolerance,
+        }),
         name: model.ibis_component_name,
         pipelineId: model.pipelineId,
         input,

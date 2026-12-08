@@ -54,6 +54,7 @@ export interface ChannelNetlistInput {
   readonly modeling: Snapshot<SimulationModeling>
   readonly controls: Snapshot<Record<string, RunControls>>
   readonly ibisSources: Readonly<IbisSources>
+  readonly ibisSwitchingCoefficientTolerance?: number
   readonly artifactPrefix: string
 }
 
@@ -108,6 +109,8 @@ export class ChannelNetlistSolver extends BaseSolver {
         receiverPaths: input.receiverPaths,
         traceContacts: input.traceContacts,
         modeling: input.modeling,
+        ibisSwitchingCoefficientTolerance:
+          input.ibisSwitchingCoefficientTolerance,
         controls: input.controls,
         artifactPrefix: input.artifactPrefix,
       }),
@@ -162,6 +165,8 @@ export class ChannelNetlistSolver extends BaseSolver {
       validated: sources.value,
       plans: [{ ...plan, models: [model] }],
       define: modelRunDefinition,
+      ibisSwitchingCoefficientTolerance:
+        this.input.ibisSwitchingCoefficientTolerance,
     })
     this.models.push(compiled)
     this.stats = { models: this.models.length }
