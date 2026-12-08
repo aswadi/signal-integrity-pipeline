@@ -190,9 +190,13 @@ found this is in PR #84.
 Each dielectric relaxation pole for a diagonally dominant shunt uses one
 series RC branch per terminal. The resistor voltage is the terminal voltage
 filtered by `s / (s + rate)`. The branch carries the self current, and
-voltage-controlled current sources apply the signed mutual coefficients
-to the filtered voltages. Together they realize the pole admittance
-`rate * D * s / (s + rate)` with one state per terminal.
+voltage-controlled current sources apply the signed mutual coefficients to
+the filtered voltages. In exact arithmetic the admittance is
+`rate * D * s / (s + rate)`. For coupled terminals, the deck writes the
+resistance and capacitance as expressions using a shared time constant and a
+diagonal conductance equal to the sum of the serialized coupling magnitudes
+and nonnegative ground conductance. This preserves diagonal dominance and
+the common time constant in the serialized model.
 
 Completed domain values are copied and frozen. Only the root folds the six stages'
 `Produced` artifacts into `ArtifactLedger`; runtime timings stay in `stats`.

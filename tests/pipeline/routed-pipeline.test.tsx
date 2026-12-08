@@ -73,10 +73,10 @@ test.skipIf(!process.env.IBIS_MODEL_DIR)(pinnedDeck, async () => {
   const result = network.getOutput().value
   assert.equal(result.evidence.geometry_wires, 2)
   assert.equal(result.evidence.sections, 1)
-  assert.equal(Buffer.byteLength(result.deck), 22474)
+  assert.equal(Buffer.byteLength(result.deck), 24926)
   assert.equal(
     sha256(withPinnedPackageText(result.deck)),
-    "3df88f2c8b646cbefb04c5140576cde7a27512e37d49fe231c54cc3504bf7d83",
+    "e9795c41578c1db84e6a3f364dd22846f9afa4bdf9cb9ab32f0e85abc1a12a62",
     "pins vendor compilation and coupling",
   )
 })
@@ -308,7 +308,7 @@ testWithInverter("driver lead-in fits the default capture", async () => {
   const deck = solver.stageOutput("ChannelNetworkAssemblySolver").value[0]
   assert.equal(
     sha256(withPinnedPackageText(deck.deck)),
-    "bc1ff065882441674ceeaba358083a1a68e28536e17662bb65a67fd0eec4ecf3",
+    "1450dbcd945841dbc0f6840c35587c8917edd222d49e0fd2bd231ce66c987846",
     "default two-trace deck pins the skin and dielectric loss realization",
   )
   const values = driverWeights(deck.deck)

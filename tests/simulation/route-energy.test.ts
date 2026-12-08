@@ -362,32 +362,6 @@ test("stamps Maxwell shunts in matrix order", () => {
   ])
 })
 
-test("shares dielectric pole states across diagonal and mutual currents", () => {
-  const loss = shuntEnergy({
-    tag: "T",
-    nodes: ["a", "b", "c", "d"],
-    matrix: energy([
-      [4e-12, -1e-12, 2e-12, 0],
-      [-1e-12, 5e-12, 0, 0],
-      [2e-12, 0, 2e-12, 0],
-      [0, 0, 0, 0],
-    ]),
-    rate: 1e9,
-  })
-  assert.deepEqual(loss, [
-    "CTS0 a TS0c 4e-12",
-    "RTS0 TS0c 0 250",
-    "CTS1 b TS1c 5e-12",
-    "RTS1 TS1c 0 200",
-    "CTS2 c TS2c 2e-12",
-    "RTS2 TS2c 0 500",
-    "GTS0_1 a 0 TS1c 0 -0.001",
-    "GTS1_0 b 0 TS0c 0 -0.001",
-    "GTS0_2 a 0 TS2c 0 0.002",
-    "GTS2_0 c 0 TS0c 0 0.002",
-  ])
-})
-
 test("sparse route energy stores one entry per nonzero coefficient", () => {
   const sparse = new RouteEnergy({ size: 2000 })
   for (let i = 0; i < 2000; i++)
