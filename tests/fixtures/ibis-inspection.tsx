@@ -52,7 +52,10 @@ type InspectionChipProps = {
   name: string
   pcbX?: number
   pinLabels: Record<string, string>
-  ibisModel: Omit<SimulationIbisModelProps, "componentRef">
+  ibisModel: Omit<
+    Extract<SimulationIbisModelProps, { ibisModelUrl: string }>,
+    "componentRef"
+  >
 }
 
 /** Render a chip and its Circuit JSON IBIS declaration. */
@@ -119,11 +122,7 @@ function FixtureChip({
       name={name}
       pinLabels={fixturePinLabels}
       ibisModel={{
-        ibisModelAsset: {
-          project_relative_path: asset,
-          url: `https://example.com/${asset}`,
-          mimetype: "text/plain",
-        },
+        ibisModelUrl: asset,
         ibisComponentName: componentName,
         ibisPinNameToModelName,
         ibisPinNameToPortLabel,

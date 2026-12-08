@@ -98,11 +98,7 @@ export function Board({
       />
       <simulation.ibismodel
         componentRef=".U1"
-        ibisModelAsset={{
-          project_relative_path: "fixture.ibs",
-          url: "./fixture.ibs",
-          mimetype: "text/plain",
-        }}
+        ibisModelUrl="./fixture.ibs"
         ibisComponentName="fixture"
         ibisPinNameToPortLabel={pinLabels}
       />

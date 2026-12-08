@@ -20,7 +20,7 @@ test("keeps four physical traces and maps only the two declared differential rec
   const [{ bindings }] = solver.getOutput().value
   assert.deepEqual(
     bindings.traceContacts.map((contacts) => contacts.sourceTraceId),
-    ["source_trace_6", "source_trace_8", "source_trace_9", "source_trace_7"],
+    ["source_trace_6", "source_trace_9", "source_trace_8", "source_trace_7"],
   )
   const nodes = circuitNodes({
     ...bindings,
@@ -35,8 +35,8 @@ test("keeps four physical traces and maps only the two declared differential rec
       ],
     ),
     [
-      ["source_trace_6", "n1", "n6"],
-      ["source_trace_7", "n2", "n7"],
+      ["source_trace_6", "n1", "n8"],
+      ["source_trace_7", "n2", "n9"],
     ],
   )
 })

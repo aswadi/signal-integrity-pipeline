@@ -233,8 +233,10 @@ function withPreparedChannelControls({
 export function prepareChannelSimulation(
   options: ChannelSimulationOptions,
 ): PreparedChannelSimulation {
-  const { sources, nearbyGapMm, captureDrivers, disabledAggressorPorts } =
+  const { sources, channelSimulation, captureDrivers, disabledAggressorPorts } =
     options
+  const nearbyGapMm =
+    channelSimulation.nearby_copper_inclusion_distance ?? options.nearbyGapMm
   const { circuit, ...selection } = selectChannelSimulation(options)
   const inspection = { ...selection, circuit, sources, nearbyGapMm }
   const signalPins = inspectSignalPins(inspection)

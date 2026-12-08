@@ -4,3 +4,5 @@ root = "./tests"
 [install]
 # Keep new resolutions at least 24 hours behind publication.
 minimumReleaseAge = 86400
+# tscircuit's own packages land together with pipeline changes, so skip the delay.
+minimumReleaseAgeExcludes = ["@tscircuit/core", "@tscircuit/props", "circuit-json"]

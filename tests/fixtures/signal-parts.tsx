@@ -17,19 +17,9 @@ interface InverterProps {
   modelFile?: string
 }
 
-type IbisAsset = SimulationIbisModelProps["ibisModelAsset"]
 type ReferenceLabels = NonNullable<
   SimulationIbisModelProps["ibisPinNameToReferencePortLabels"]
 >[string]
-
-/** Describe the local vendor asset used to render the IBIS record. */
-function asset(file: string): IbisAsset {
-  return {
-    project_relative_path: `models/${file}`,
-    url: `./models/${file}`,
-    mimetype: "text/plain",
-  }
-}
 
 /** Map each of the four IBIS reference roles to its fixture rail. */
 function referenceLabels(): ReferenceLabels {
@@ -137,7 +127,7 @@ export function Inverter({
       />
       <simulation.ibismodel
         componentRef={`.${name}`}
-        ibisModelAsset={asset(modelFile)}
+        ibisModelUrl={`./models/${modelFile}`}
         ibisComponentName="LVC1G04_DCK"
         ibisPinNameToPortLabel={ibisPinNameToPortLabel}
         ibisPinNameToModelName={{ [pin]: model }}
@@ -219,7 +209,7 @@ export function Transceiver({
       />
       <simulation.ibismodel
         componentRef={`.${name}`}
-        ibisModelAsset={asset("sn65hvd72.ibs")}
+        ibisModelUrl="./models/sn65hvd72.ibs"
         ibisComponentName="SN65HVD72D"
         ibisPinNameToPortLabel={{
           "5": "GND",

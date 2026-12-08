@@ -33,8 +33,8 @@ test("maps both declarations of the same receiver to one routed trace and SPICE 
       ],
     ),
     [
-      ["source_trace_6", "n2", "n6"],
-      ["source_trace_6", "n2", "n6"],
+      ["source_trace_6", "n2", "n8"],
+      ["source_trace_6", "n2", "n8"],
     ],
   )
 })

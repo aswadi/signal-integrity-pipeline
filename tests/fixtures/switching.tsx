@@ -122,11 +122,7 @@ export async function switchingInput({
       />
       <simulation.ibismodel
         componentRef=".U1"
-        ibisModelAsset={{
-          project_relative_path: "fixture.ibs",
-          url: "./fixture.ibs",
-          mimetype: "text/plain",
-        }}
+        ibisModelUrl="./fixture.ibs"
         ibisComponentName="fixture"
         ibisPinNameToPortLabel={{ 1: "DQ", 2: "VDD", 3: "VSS" }}
       />

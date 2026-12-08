@@ -81,7 +81,9 @@ Core#5286 emits JLC preset plating (0.018 mm), preserving explicit imported stac
 
 ## Routed coupling
 
-`board` admits candidate nets within the requested scope radius, which defaults to 32 mm.
+`board` admits candidate nets within the scope radius. A simulation's
+`nearby_copper_inclusion_distance` sets it; otherwise the caller's
+`nearbyGapMm` does, which defaults to 32 mm.
 `extraction/route-coupling.ts` solves parallel pairs before assembling final
 cross-sections; either normalized mutual C or L at least 0.5% retains the pair.
 The selected scope and omitted pairs are recorded.

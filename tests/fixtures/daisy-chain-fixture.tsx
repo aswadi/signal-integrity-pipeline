@@ -13,6 +13,7 @@ export function DaisyChainFixture({
   idealMiddleLeg = false,
   branched = false,
   placedLoad = false,
+  nearbyCopperInclusionDistance,
   children,
 }: {
   routeFinalLeg: boolean
@@ -23,6 +24,7 @@ export function DaisyChainFixture({
   idealMiddleLeg?: boolean
   branched?: boolean
   placedLoad?: boolean | "mapped"
+  nearbyCopperInclusionDistance?: string | number
   children?: ReactNode
 }): JSX.Element {
   const driver = ".TX > .Y"
@@ -166,6 +168,7 @@ export function DaisyChainFixture({
         name="DAISY"
         bitRate="20Mbps"
         allowUnroutedTraces={!routeFinalLeg || idealMiddleLeg || bypassFinalLeg}
+        nearbyCopperInclusionDistance={nearbyCopperInclusionDistance}
       >
         <simulation.pcbdriverreceiverchannel
           name="DATA"
