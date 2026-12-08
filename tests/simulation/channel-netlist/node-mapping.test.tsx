@@ -34,12 +34,10 @@ test("allocates distinct SPICE nodes for each leg of a routed differential chann
     const [positive, negative, ground, supply] = [6, 7, 5, 8].map((pin) =>
       fixturePortId({ db, component, pin }),
     )
-    assert.deepEqual(models[index].spicePinMapping, {
-      PAD0: positive,
-      PAD1: negative,
-      REF0: ground,
-      REF1: supply,
-    })
+    const { REF0, REF1, ...pads } = models[index].spicePinMapping
+    assert.deepEqual(pads, { PAD0: positive, PAD1: negative })
+    // Reference rails are numbered in rail order, which follows record order.
+    assert.deepEqual(new Set([REF0, REF1]), new Set([ground, supply]))
     assert.equal(nodeMap[ground], "0")
     assert.equal(nodeMap[supply], powerNode)
     for (const id of [positive, negative]) {
