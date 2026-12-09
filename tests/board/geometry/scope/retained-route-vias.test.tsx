@@ -3,8 +3,8 @@ import assert from "node:assert/strict"
 import { Fragment } from "react"
 import {
   renderScopeBoard,
-  scopeFor,
   ScopeNeighborsBoard,
+  scopeFor,
   scopeTrace,
 } from "../../../fixtures/copper-scope-board"
 
