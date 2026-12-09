@@ -1,13 +1,12 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import { RoutedStageSolver } from "../../../src/pipeline"
+import { routedStage } from "../../../src/pipeline"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
-import { renderTransmissionLineRlgcInput } from "../../fixtures/transmission-line-rlgc"
+import { renderTransmissionLineExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("later channels evict the oldest matrices at the stage-wide cache limit", async () => {
-  const input = await renderTransmissionLineRlgcInput()
-  const { copperGeometry } = input
-  const { geometry } = copperGeometry
+  const input = await renderTransmissionLineExperiment()
+  const geometry = input.copper!
   const [section] = geometry.sections
   const [wire] = section.wires
   const limit = 256
@@ -18,23 +17,15 @@ test("later channels evict the oldest matrices at the stage-wide cache limit", a
   }))
   const first = {
     ...input,
-    copperGeometry: {
-      ...copperGeometry,
-      geometry: { ...geometry, sections: [firstSection] },
-    },
+    copper: { ...geometry, sections: [firstSection] },
   }
   const second = {
     ...input,
     panelsPerEdge: 6,
-    copperGeometry: {
-      ...copperGeometry,
-      geometry: { ...geometry, sections },
-    },
+    copper: { ...geometry, sections },
   }
-  const stage = new RoutedStageSolver({
-    inputs: [first, second, first],
-    solverClass: TransmissionLineRlgcSolver,
-  })
+  const Stage = routedStage(TransmissionLineRlgcSolver)
+  const stage = new Stage({ experiments: [first, second, first] })
   const current = stage["current"]
   assert.ok(current instanceof TransmissionLineRlgcSolver)
   const sharedCache = current["cache"]
@@ -44,5 +35,5 @@ test("later channels evict the oldest matrices at the stage-wide cache limit", a
   stage.solve()
   assert.equal(stage.stats.uniqueSolveCount, limit + 2)
   assert.equal(sharedCache.size, 0)
-  assert.deepEqual(stage.getOutput().value[2], stage.getOutput().value[0])
+  assert.deepEqual(stage.getOutput()[2], stage.getOutput()[0])
 }, 20_000)

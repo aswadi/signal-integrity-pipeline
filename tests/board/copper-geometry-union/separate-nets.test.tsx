@@ -4,7 +4,7 @@ import { cju } from "@tscircuit/circuit-json-util"
 import { extractCopperGeometry } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -22,7 +22,7 @@ test("touching wires on separate nets remain separate conductors", async () => {
   assert.equal(db.pcb_trace.list().length, 2)
   const { wires } = extractCopperGeometry({
     circuit,
-    copperScope: getCopperGeometryExtractionInput({ circuit }).copperScope,
+    copperScope: copperExperiment({ circuit }).scope,
   })
   assert.deepEqual(
     wires.map(({ pcbTraceId, widthMm }) => [pcbTraceId, widthMm]),

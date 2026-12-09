@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
-import { RouteEnergy, shuntEnergy } from "../../src/simulation/route-energy"
+import { shuntEnergy } from "../../src/simulation/energy/shunt-energy"
+import { RouteEnergy } from "../../src/simulation/route-energy"
 
 /** Compile the dielectric pole directly from its energy coefficients. */
 export function dielectricPole({

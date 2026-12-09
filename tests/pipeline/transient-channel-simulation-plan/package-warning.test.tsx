@@ -48,10 +48,8 @@ test("records the corrected package model and source hash in the plan manifest",
     ibisSources: { [inverterModelPath]: ibis },
   })
   solver.solve()
-  const {
-    value: [plan],
-    artifacts,
-  } = solver.getOutput()
+  const [plan] = solver.getOutput().experiments!
+  const artifacts = solver.getArtifacts()
   assert.ok(plan.warnings.length > 0)
   for (const warning of plan.warnings) {
     assert.ok(warning.includes(inverterModelPath))

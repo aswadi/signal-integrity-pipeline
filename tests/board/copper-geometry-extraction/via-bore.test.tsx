@@ -4,7 +4,7 @@ import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperPad,
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -27,7 +27,7 @@ test("rejects a required pad entirely within a via drill bore", async () => {
     ),
   })
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({ circuit, required: ["Bore"] }),
+    copperExperiment({ circuit, required: ["Bore"] }),
   )
   assert.throws(
     () => solver.solve(),

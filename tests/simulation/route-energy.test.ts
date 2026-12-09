@@ -1,12 +1,10 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { causalLossPoles } from "../../src/extraction"
-import {
-  RouteEnergy,
-  seriesEnergy,
-  shuntEnergy,
-  skinEnergy,
-} from "../../src/simulation/route-energy"
+import { seriesEnergy } from "../../src/simulation/energy/series-energy"
+import { shuntEnergy } from "../../src/simulation/energy/shunt-energy"
+import { skinEnergy } from "../../src/simulation/energy/skin-energy"
+import { RouteEnergy } from "../../src/simulation/route-energy"
 
 /** Assemble in reverse order to verify dense-compatible column ordering. */
 function energy(values: number[][]): RouteEnergy {

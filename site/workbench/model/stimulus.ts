@@ -4,13 +4,10 @@ import type {
   SimulationPcbDriverReceiverChannel,
   SimulationPcbTransientChannelSimulation,
 } from "../../../src/board"
-import type { Snapshot } from "../../../src/kernel"
-import {
-  channelSimulationDurationSeconds,
-  signalBits,
-} from "../../../src/pipeline/signal-controls"
-import { validateNearbyGapMm } from "../../../src/pipeline/signals"
+import { channelSimulationDurationSeconds } from "../../../src/pipeline/channel-simulation-duration-seconds"
+import { signalBits } from "../../../src/pipeline/signal-bits"
 import { prbsPatterns } from "../../../src/pipeline/timing"
+import { validateNearbyGapMm } from "../../../src/pipeline/validate-nearby-gap-mm"
 
 export type ChannelEdit = Pick<
   SimulationPcbDriverReceiverChannel,
@@ -40,7 +37,7 @@ export function stimulusRadius({
   defaultMm: number
 }): number {
   return (
-    (simulation as Snapshot<TransientWithRadius> | undefined)
+    (simulation as Readonly<TransientWithRadius> | undefined)
       ?.workbench_scope_distance_mm ?? defaultMm
   )
 }

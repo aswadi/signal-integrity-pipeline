@@ -1,11 +1,8 @@
 import type { GraphicsObject, Text } from "graphics-debug"
-import {
-  estimateTextWidthEms,
-  PLAN_BAND_GAP,
-  PLAN_LINE_STEP,
-  wrapPlanText,
-} from "../../src/board/plan-header"
-import { getPointBounds } from "../../src/board/plan-view"
+import { estimateTextWidthEms } from "../../src/board/plan/estimate-text-width-ems"
+import { getPointBounds } from "../../src/board/plan/get-point-bounds"
+import { wrapPlanText } from "../../src/board/plan/wrap-plan-text"
+import { PLAN_BAND_GAP, PLAN_LINE_STEP } from "../../src/board/plan-header"
 
 /** Balance a two-line caption around its midpoint without breaking words. */
 function captionLines({

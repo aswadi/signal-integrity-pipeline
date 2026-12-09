@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import type { Matrix } from "../../src/kernel"
-import type { CrossSection } from "../../src/rlgc"
+import type { CrossSection } from "../../src/model"
 
 const DEFAULT_CONDUCTOR_COUNT = 1
 
@@ -80,7 +80,9 @@ export function microstripFixture({
 }
 
 /** Independent Cholesky test of strict positive definiteness, scaled to matrix magnitude. */
-export function assertPositiveDefinite(matrix: Matrix): void {
+export function assertPositiveDefinite(
+  matrix: readonly (readonly number[])[],
+): void {
   const a = matrix.map((row) => [...row])
   for (let i = 0; i < a.length; i++) {
     for (let j = 0; j <= i; j++) {

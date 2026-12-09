@@ -19,10 +19,10 @@ test("a named net reports its bypassed traces as a short", async () => {
         ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
       })
       solver.solve()
-      const [{ bindings }] = solver.getOutput().value
+      const [plan] = solver.getOutput().experiments!
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       })
     },
     { code: "channel_short" },

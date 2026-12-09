@@ -17,18 +17,17 @@ test("rejects a grounded driver beyond the first physical trace", async () => {
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
-  const [receiverPath] = bindings.receiverPaths
-  assert.equal(bindings.traceContacts.length, 1)
+  const [plan] = solver.getOutput().experiments!
+  const [receiverPath] = plan.receiverPaths
+  assert.equal(plan.traceContacts.length, 1)
   assert.ok(receiverPath)
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
         modeling: {
-          ...bindings.modeling,
+          ...plan.modeling,
           channelReference: { sourcePortId: receiverPath.fromSourcePortId },
         },
       }),

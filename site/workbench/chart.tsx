@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react"
-import { roundTicks } from "../../src/simulation/waveform-visual"
+import { roundTicks } from "../../src/simulation/waveform/round-ticks"
 import "./chart.css"
 
 export type Datum = [x: number, y: number]

@@ -17,15 +17,15 @@ test("receiver paths without explicit trace contacts require the selected model 
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
+  const [plan] = solver.getOutput().experiments!
   const {
     traceContacts,
     circuitJson: plannedCircuitJson,
     receiverPaths,
     controls,
-  } = bindings
+  } = plan
   const circuit = cloneCircuitJson(plannedCircuitJson)
-  const modeling = { ...bindings.modeling, passiveComponents: [] }
+  const modeling = { ...plan.modeling, passiveComponents: [] }
   const error = {
     domain: "simulation",
     code: "channel_model",

@@ -1,78 +1,22 @@
 import { cju } from "@tscircuit/circuit-json-util"
 import {
   type IbisBuffer,
-  type IbisComponent,
   type IbisDocument,
-  IbisError,
-  type IbisPackagePin,
   IbisReferenceError,
-  type IbisReferenceVoltages,
   parseIbis,
-  type ResolvedIbisReferencePorts,
   resolveIbisReferences,
-  resolveIbisReferenceVoltages,
 } from "@tscircuit/ibis-to-spice"
 import type { CircuitJson, SimulationIbisModel, SourcePortId } from "../board"
-import type { Snapshot } from "../kernel"
 import { fail } from "./diagnostics"
+import { failReferenceVoltage } from "./fail-reference-voltage"
+import type { InspectedIbisSource } from "./inspected-ibis-source"
+import type { InspectedPin } from "./inspected-pin"
+import type { ReferencePorts } from "./reference-ports"
 import { loadModelSource } from "./source"
 import type { IbisSources } from "./types"
 
-/** One inspected IBIS source and the digest of its original bytes. */
-interface InspectedIbisSource {
-  document: IbisDocument
-  sourceSha256: string
-}
-
-/** The selected IBIS model, pin binding and rails for one source port. */
-export type InspectedPin = {
-  /** Circuit JSON source port bound to this pin. */
-  port: SourcePortId
-  /** Physical pin name in the IBIS component. */
-  pin: IbisPackagePin["name"]
-  /** Circuit JSON model declaration for the chip. */
-  model: Snapshot<SimulationIbisModel>
-  /** Parsed IBIS component that owns the physical pin. */
-  component: IbisComponent
-  ibisSource: InspectedIbisSource
-  /** Selected IBIS buffer model for the physical pin. */
-  buffer: IbisBuffer
-  /** Source ports of the separate IBIS reference rails. */
-  references: ReferencePorts
-}
-/** Typical IBIS reference voltages for the pullup, pulldown and clamp tables. */
-export type ReferenceVoltages = IbisReferenceVoltages
-
-/** Selected ideal reference voltages, including the vendor's explicit overrides. */
-export function referenceVoltages(
-  pin: Pick<InspectedPin, "buffer">,
-): ReferenceVoltages {
-  const { buffer } = pin
-  try {
-    return resolveIbisReferenceVoltages({ buffer, corner: "typical" })
-  } catch (error) {
-    failReferenceVoltage({ buffer, error })
-  }
-}
-
-/** Translate a missing typical voltage into the pipeline diagnostic. */
-function failReferenceVoltage({
-  buffer,
-  error,
-}: {
-  buffer: IbisBuffer
-  error: unknown
-}): never {
-  if (!(error instanceof IbisError) || error.code !== "missing_corner")
-    throw error
-  fail("ibis_reference_voltage_missing", `${buffer.name}: ${error.message}`)
-}
-
 /** A physical IBIS pin and the Circuit JSON port that uses it. */
 type PinBinding = Pick<InspectedPin, "port" | "pin" | "model" | "component">
-
-/** Converter role names mapped to their source port IDs. */
-export type ReferencePorts = ResolvedIbisReferencePorts
 
 /** Resolve converter rail ports from the Circuit JSON binding. */
 function referenceRails({
@@ -209,30 +153,4 @@ export function inspectPins({
     }
   }
   return pins
-}
-
-/** Whether an IBIS pin model can drive, receive or be disabled. */
-export type PinCapabilities = {
-  drive: boolean
-  receive: boolean
-  disable: boolean
-}
-
-/** Drive, receive and disable capabilities for the pinned converter’s supported IBIS model types. */
-export function pinCapabilities(pin: InspectedPin): PinCapabilities {
-  switch (pin.buffer.type) {
-    case "input":
-      return { drive: false, receive: true, disable: false }
-    case "output":
-      return { drive: true, receive: false, disable: false }
-    case "i/o":
-      return { drive: true, receive: true, disable: true }
-    case "3-state":
-      return { drive: true, receive: false, disable: true }
-    default:
-      fail(
-        "ibis_capability_unsupported",
-        `${pin.port}: unsupported IBIS model capability ${pin.buffer.type}`,
-      )
-  }
 }

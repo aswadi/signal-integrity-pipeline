@@ -5,9 +5,9 @@ import { createServer, get } from "node:http"
 import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { detectLocalSolvers } from "../../src/adapters/detect-local-solvers"
 import {
   createSolverMiddleware,
-  detectLocalSolvers,
   type SolverMiddlewareOptions,
 } from "../../src/adapters/solver-middleware"
 

@@ -1,9 +1,7 @@
 import { defaultCopperConductivitySm } from "../board"
+import type { CrossSection } from "../model"
 import { DIELECTRIC_BOUNDARY_TOLERANCE_MM } from "./cross-section-regions"
-import type {
-  CrossSection,
-  CrossSectionDielectricLayer,
-} from "./cross-section-types"
+import type { CrossSectionDielectricLayer } from "./cross-section-types"
 import { fail } from "./diagnostics"
 
 /** Bound the dense conductor matrices assembled across all shielded regions. */

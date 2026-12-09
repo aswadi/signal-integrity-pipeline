@@ -5,7 +5,7 @@ import { ChannelNetlistSolver } from "../../../src/simulation"
 import { ChannelFixture } from "../../fixtures/channel-fixture"
 import { fixturePortId } from "../../fixtures/channel-netlist"
 import { separateClampIbis } from "../../fixtures/routed-visual-fixture"
-import { plannedBindings, renderSignals } from "../../fixtures/signal-render"
+import { plannedExperiment, renderSignals } from "../../fixtures/signal-render"
 import { inverterModelPath } from "../../fixtures/two-trace-plan-input"
 
 // IBIS uses rail minus pad voltage. The clamp only conducts into the rail.
@@ -25,14 +25,14 @@ test("binds package parasitics and a separate power clamp bias", async () => {
     .replace("R_pkg 0 0 0", "R_pkg 0.2 0.2 0.2")
     .replace("L_pkg 0 0 0", "L_pkg 2n 2n 2n")
     .replace("C_pkg 0 0 0", "C_pkg 0.4p 0.4p 0.4p")
-  const bindings = plannedBindings({
+  const bindings = plannedExperiment({
     circuitJson,
     ibisSources: { [inverterModelPath]: ibisText },
   })
   const solver = new ChannelNetlistSolver(bindings)
   solver.solve()
 
-  const { electricalLines, models, nodeMap } = solver.getOutput().value
+  const { electricalLines, models, nodeMap } = solver.getOutput().netlist!
   const db = cju(circuitJson)
   const clamp = db.source_net.getWhere({ name: "PC" })
   const power = db.source_net.getWhere({ name: "VCC" })

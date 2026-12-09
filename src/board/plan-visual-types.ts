@@ -1,10 +1,10 @@
 import type { CircuitJsonUtilObjects } from "@tscircuit/circuit-json-util"
 import type { Line, Point, Polygon } from "graphics-debug"
-import type { Snapshot } from "../kernel"
-import type { CopperScope } from "./geometry/scope"
+import type { Scope } from "../model"
+
 import type { SourcePortId, SourceTraceId } from "./ids"
+import type { PlanPorts } from "./plan/index-plan-ports"
 import type { PlanHeaderRow } from "./plan-header"
-import type { PlanPorts } from "./plan-view"
 
 /** Colors distinguish secondary copper and topology on a light canvas. */
 export const planColors = {
@@ -96,7 +96,7 @@ export interface PlanVisualScene {
   ports: PlanPorts
   title: string
   diagnostic?: PlanVisualDiagnostic
-  copperScope?: Snapshot<CopperScope>
+  copperScope?: Scope
   traces: readonly PlanTrace[]
   endpoints: readonly PlanVisualEndpoint[]
   overlays: readonly PlanOverlay[]

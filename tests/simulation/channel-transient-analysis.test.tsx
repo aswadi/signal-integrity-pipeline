@@ -1,14 +1,13 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
+import type { Deck } from "../../src/model"
 import { formatSpiceVectors } from "../../src/observation"
-import {
-  ChannelTransientAnalysisSolver,
-  type RoutedDeck,
-} from "../../src/simulation"
-import { routedRequest } from "../../src/simulation/channel-transient-analysis"
+import { ChannelTransientAnalysisSolver } from "../../src/simulation"
+import { routedRequest } from "../../src/simulation/routed-request"
 import type { RunSolver, SolverResult } from "../../src/solver"
+import { fixtureExperiment } from "../fixtures/routed-copper"
 
-const compiled: RoutedDeck = {
+const compiled: Deck = {
   simulationPcbTransientChannelSimulationId: "test",
   name: "test",
   deck: "test",
@@ -51,8 +50,21 @@ function response({
 /** Inject one synthetic response for parser and lifecycle checks. */
 function solver(runSolver: RunSolver): ChannelTransientAnalysisSolver {
   return new ChannelTransientAnalysisSolver({
-    compiled,
-    artifactPrefix: "test",
+    experiment: {
+      ...fixtureExperiment({
+        circuitJson: [],
+        copperScope: {
+          nearbyGapMm: 1,
+          channelPcbTraceIds: [],
+          extractedPcbTraceIds: [],
+          extractedPcbViaIds: [],
+          referencePcbCopperPourIds: [],
+          nearbyRailPcbTraceIds: [],
+          extractedSourceIds: [],
+        },
+      }),
+      deck: compiled,
+    },
     context: { runSolver, progress: (): void => undefined },
   })
 }
@@ -85,14 +97,17 @@ test("preserves adaptive timestamps and voltages", async () => {
   const stage = solver(async () => response())
   await stage.stepAsync()
   const output = stage.getOutput()
-  assert.deepEqual(output.value.timestampsSeconds, [0, 2e-10, 1e-9])
-  assert.deepEqual(output.value.probes[0].voltageLevels, [0, 0.3, 0.1])
+  assert.deepEqual(output.capture!.timestampsSeconds, [0, 2e-10, 1e-9])
+  assert.deepEqual(output.capture!.probes[0].voltageLevels, [0, 0.3, 0.1])
 })
 
 test("marks complete captures as candidates", async () => {
   const stage = solver(async () => response())
   await stage.stepAsync()
-  assert.equal(stage.getOutput().value.qualification, "candidate-unqualified")
+  assert.equal(
+    stage.getOutput().capture!.qualification,
+    "candidate-unqualified",
+  )
 })
 
 test("keeps the solver request artifact", async () => {
@@ -100,8 +115,8 @@ test("keeps the solver request artifact", async () => {
   await stage.stepAsync()
   assert.ok(
     stage
-      .getOutput()
-      .artifacts.some(
+      .getArtifacts()
+      .some(
         (artifact) =>
           artifact.owner === "solver" &&
           artifact.path.endsWith("ngspice.request.json"),
@@ -219,8 +234,8 @@ test("live stage uses the shared waveform atlas for completed samples and failur
   )
   assert.deepEqual(
     root
-      .stageOutput("ChannelTransientAnalysisSolver")
-      .value[0].probes.map((probe) => probe.name),
+      .experimentsAfter("ChannelTransientAnalysisSolver")[0]
+      .capture!.probes.map((probe) => probe.name),
     ["DATA_0", "VICTIM_0", "VICTIM_1"],
   )
   const pending = solver(async () => response())

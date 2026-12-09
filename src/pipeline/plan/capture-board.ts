@@ -1,0 +1,16 @@
+import { captureIbisSources } from "../../buffers"
+import { snapshot } from "../../kernel"
+import type { Board } from "../../model"
+
+/** Isolate the board while leaving IBIS validation to the referenced model loader. */
+export function captureBoard(input: Board): Board {
+  return Object.freeze({
+    circuitJson: structuredClone(input.circuitJson),
+    nearbyGapMm: input.nearbyGapMm,
+    ibisSwitchingCoefficientTolerance: input.ibisSwitchingCoefficientTolerance,
+    captureDrivers: input.captureDrivers,
+    disabledAggressorPorts: snapshot(input.disabledAggressorPorts),
+    materials: snapshot(input.materials),
+    ibisSources: captureIbisSources(input.ibisSources),
+  })
+}

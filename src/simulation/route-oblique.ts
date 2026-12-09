@@ -1,17 +1,7 @@
 import { Box } from "@flatten-js/core"
-import type {
-  CopperPoint,
-  CopperScope,
-  ExtractedCopper,
-  TraceWire,
-} from "../board"
-import type { Snapshot } from "../kernel"
-import {
-  buildCrossSection,
-  calculateCapacitanceMatrix,
-  type DielectricMaterials,
-  type TransmissionLineRlgc,
-} from "../rlgc"
+import type { CopperPoint, TraceWire } from "../board"
+import type { Copper, Dielectric, Rlgc, Scope } from "../model"
+import { buildCrossSection, calculateCapacitanceMatrix } from "../rlgc"
 import type { RouteLadder } from "./route-ladder"
 import { findClosestWirePoints } from "./wire-proximity"
 
@@ -47,8 +37,8 @@ function nearestRouteNode({
   point,
   wireNodes,
 }: {
-  wire: Snapshot<TraceWire>
-  point: Snapshot<CopperPoint>
+  wire: TraceWire
+  point: Readonly<CopperPoint>
   wireNodes: RouteLadder["wireNodes"]
 }): NearestRouteNode {
   const position = point[0] * wire.direction[0] + point[1] * wire.direction[1]
@@ -64,7 +54,7 @@ interface ObliqueEncounter {
   wires: [TraceWire["wireIndex"], TraceWire["wireIndex"]]
   policy: string
   distanceMm: number
-  references?: TransmissionLineRlgc["solvedWireSections"][number]["references"]
+  references?: Rlgc["solvedWireSections"][number]["references"]
   angleSine?: number
   lengthMm?: number
   capacitanceF?: number
@@ -88,11 +78,11 @@ export function routeOblique({
   materials,
   panels = DEFAULT_OBLIQUE_PANELS,
 }: {
-  geometry: Snapshot<ExtractedCopper>
-  extracted: TransmissionLineRlgc
+  geometry: Copper
+  extracted: Rlgc
   ladder: RouteLadder
-  scope: Snapshot<CopperScope>
-  materials: DielectricMaterials
+  scope: Scope
+  materials: Dielectric
   panels?: number
 }): ObliqueRouteCorrection {
   const lines: string[] = []

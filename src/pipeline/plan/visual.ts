@@ -10,11 +10,12 @@ import {
   type SourceTraceId,
 } from "../../board"
 import { Diagnostic } from "../../kernel"
-import type { TransientChannelSimulationPlan } from "../transient-channel-simulation-plan"
+import type { Experiment } from "../../model"
+import { buildSceneDiagnostic } from "./build-scene-diagnostic"
 import { buildEndpoints } from "./endpoints"
 import { resolvePlanFault } from "./fault"
 import { buildPathRows } from "./rows"
-import { buildSceneDiagnostic, summarizePlan } from "./summary"
+import { summarizePlan } from "./summary"
 import { type PlanTopology, resolvePlanTopology } from "./visual-topology"
 
 /** The declaration and original diagnostic captured before the solver reports a failure. */
@@ -64,7 +65,7 @@ function listDeclaredPaths(
 
 /** Identity of the simulation shown, suppressing the default generated name. */
 interface PlanAttemptSelection {
-  simulationPcbTransientChannelSimulationId?: TransientChannelSimulationPlan["simulationPcbTransientChannelSimulationId"]
+  simulationPcbTransientChannelSimulationId?: Experiment["id"]
   simulationName?: string
 }
 
@@ -73,11 +74,10 @@ function selectPlanAttempt({
   plan,
   failed,
 }: {
-  plan?: TransientChannelSimulationPlan
+  plan?: Experiment
   failed?: FailedPlanAttempt
 }): PlanAttemptSelection {
-  let simulationPcbTransientChannelSimulationId =
-    plan?.simulationPcbTransientChannelSimulationId
+  let simulationPcbTransientChannelSimulationId = plan?.id
   let name = plan?.name
   if (failed) {
     simulationPcbTransientChannelSimulationId =
@@ -159,7 +159,7 @@ export function buildPlanVisualScene({
   solved,
 }: {
   circuitJson: CircuitJson
-  plan?: TransientChannelSimulationPlan
+  plan?: Experiment
   failed?: FailedPlanAttempt
   error: string | null
   solved: boolean
@@ -207,7 +207,7 @@ export function buildPlanVisualScene({
     db,
   })
   const endpoints = buildEndpoints({ paths, topology, labels })
-  const copperScope = topology && plan?.sections.copperScope
+  const copperScope = topology && plan?.scope
   let summary: PlanVisualScene["summary"]
   if (!diagnostic && topology)
     summary = summarizePlan({

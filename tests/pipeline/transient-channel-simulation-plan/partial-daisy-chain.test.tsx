@@ -19,17 +19,16 @@ test("a partially routed daisy chain keeps its ideal receiver connection", async
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings, sections } = plan
-  assert.equal(sections.copperScope.channelPcbTraceIds.length, 1)
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.scope.channelPcbTraceIds.length, 1)
   const [driverReceiverChannel] =
     cju(circuitJson).simulation_pcb_driver_receiver_channel.list()
   const [driverSourcePortId] = endpointPorts(driverReceiverChannel.driver)
   const [middleSourcePortId, finalSourcePortId] =
     driverReceiverChannel.receivers.flatMap(endpointPorts)
   const { node } = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
   assert.notEqual(node(driverSourcePortId), node(middleSourcePortId))
   assert.equal(node(middleSourcePortId), node(finalSourcePortId))

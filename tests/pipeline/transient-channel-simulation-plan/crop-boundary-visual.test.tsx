@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { Box } from "@flatten-js/core"
 import { cju } from "@tscircuit/circuit-json-util"
 import { TwoTraceBoard } from "../../../examples/routed/two-trace-board"
-import { clipPlanLines } from "../../../src/board/plan-view"
+import { clipPlanLines } from "../../../src/board/plan/clip-plan-lines"
 import { assertPlanDrawingSnapshot } from "../../fixtures/plan-drawing-snapshot"
 import { renderSignals } from "../../fixtures/signal-render"
 

@@ -1,12 +1,12 @@
 import { Point, Segment } from "@flatten-js/core"
 import type { Text } from "graphics-debug"
-import type { Snapshot } from "../kernel"
+import { getWirePoint } from "./copper/get-wire-point"
+import { roundWireCoordinate } from "./copper/round-wire-coordinate"
 import type {
   ReferencePour,
   UnitDirection,
   WireSection,
 } from "./copper-geometry-types"
-import { getWirePoint, roundWireCoordinate } from "./copper-geometry-wire"
 import type { CopperPoint } from "./geometry/types"
 
 /** Estimate the average advance of a character in the section annotation. */
@@ -20,7 +20,7 @@ function getPourSide({
 }: {
   center: CopperPoint
   normal: UnitDirection
-  pour: Snapshot<ReferencePour>
+  pour: ReferencePour
 }): number {
   const centerPoint = new Point(...center)
   let side = 0
@@ -62,8 +62,8 @@ export function drawSectionLabel({
   color,
   unitMm,
 }: {
-  section: Snapshot<WireSection>
-  pours: Snapshot<ReferencePour[]>
+  section: WireSection
+  pours: readonly ReferencePour[]
   label: string
   color: string
   unitMm: number

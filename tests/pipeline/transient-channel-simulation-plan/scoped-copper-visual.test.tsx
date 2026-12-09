@@ -18,23 +18,24 @@ test("draws the receiver path and extra trace on a daisy chain", async () => {
     solver.visualize().polygons?.some((polygon) => polygon.label === "board"),
   )
   solver.solve()
-  const { value, artifacts } = solver.getOutput()
-  assert.equal(value.length, 1)
-  const [{ name, sections, bindings }] = value
-  assert.equal(name, "DAISY")
-  assert.equal(sections.copperScope.channelPcbTraceIds.length, 2)
-  const [receiverPath] = bindings.receiverPaths
-  assert.equal(bindings.receiverPaths.length, 1)
+  const { experiments } = solver.getOutput()
+  const artifacts = solver.getArtifacts()
+  assert.equal(experiments?.length, 1)
+  const [plan] = experiments!
+  assert.equal(plan.name, "DAISY")
+  assert.equal(plan.scope.channelPcbTraceIds.length, 2)
+  const [receiverPath] = plan.receiverPaths
+  assert.equal(plan.receiverPaths.length, 1)
   assert.equal(receiverPath.channelName, "DATA")
   assert.ok(
-    bindings.traceContacts.some(
+    plan.traceContacts.some(
       (contacts) =>
         contacts.sourceTraceId === receiverPath.sourceTraceId &&
         contacts.fromSourcePortId === receiverPath.fromSourcePortId &&
         contacts.toSourcePortId === receiverPath.toSourcePortId,
     ),
   )
-  assert.equal(bindings.traceContacts.length, 2)
+  assert.equal(plan.traceContacts.length, 2)
   assert.equal(artifacts[0].path, "transient-channel-simulation-plan.json")
   const drawing = solver.visualize()
   const header = drawing.texts?.filter((text) => text.layer === "header")

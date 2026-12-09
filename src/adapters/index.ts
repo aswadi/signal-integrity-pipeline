@@ -7,4 +7,5 @@
  */
 
 export { loadIbisSources } from "./ibis-fs"
-export { createNativeSolver, type NativeSolverOptions } from "./native-solver"
+export { createNativeSolver } from "./native-solver"
+export type { NativeSolverOptions } from "./native-solver-options"

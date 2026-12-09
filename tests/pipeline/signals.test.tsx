@@ -7,12 +7,10 @@ import type { TraceProps } from "@tscircuit/props"
 import React from "react"
 import { TwoTraceBoard } from "../../examples/routed/two-trace-board"
 import { endpointPorts } from "../../src/board"
+import { prepareChannelSimulationById } from "../../src/pipeline/prepare-channel-simulation-by-id"
+import type { PreparedChannelSimulation } from "../../src/pipeline/prepared-channel-simulation"
 import { compareNames } from "../../src/pipeline/signal-names"
-import {
-  listChannelSimulations,
-  type PreparedChannelSimulation,
-  prepareChannelSimulationById,
-} from "../../src/pipeline/signals"
+import { listChannelSimulations } from "../../src/pipeline/signals"
 import { electricalSources, generalDeclarations } from "../../src/simulation"
 import {
   differentialIbis,
@@ -515,8 +513,8 @@ test("preparation keeps controls and probes independent across channel simulatio
   assert.deepEqual(Object.keys(alt.controls), [
     alt.channelSimulation.simulation_pcb_transient_channel_simulation_id,
   ])
-  const [twoPlan] = generalDeclarations(declarationInput(two)).plans
-  const [altPlan] = generalDeclarations(declarationInput(alt)).plans
+  const [twoPlan] = generalDeclarations(declarationInput(two)).experiments
+  const [altPlan] = generalDeclarations(declarationInput(alt)).experiments
   assert.deepEqual(
     twoPlan.stimuli.map((stimulus) => stimulus.name),
     ["DATA", "VICTIM"],
@@ -709,7 +707,7 @@ test("a routed differential termination shares the receiver endpoint on each leg
     sources: { "models/sn65hvd72.ibs": differentialIbis },
   })
   const input = declarationInput(prepared)
-  const { nodes, plans } = generalDeclarations(input)
+  const { nodes, experiments: plans } = generalDeclarations(input)
   assert.equal(input.receiverPaths.length, 4)
   const [positive, negative] = endpointPorts(
     prepared.driverReceiverChannels[0].receivers[0],
@@ -745,7 +743,7 @@ test("PRBS31 generates exactly 65536 intervals for this duration", async () => {
     circuit,
     sources: inverterSources,
   })
-  const [plan] = generalDeclarations(declarationInput(prepared)).plans
+  const [plan] = generalDeclarations(declarationInput(prepared)).experiments
   assert.equal(plan.stimuli[0].transmission_pattern.bits.length, 65_536)
 })
 
@@ -757,7 +755,7 @@ test("the default capture accepts a quiet driver whose offset is past the end", 
     circuit: automatic,
     sources: inverterSources,
   })
-  const [plan] = generalDeclarations(declarationInput(prepared)).plans
+  const [plan] = generalDeclarations(declarationInput(prepared)).experiments
   assert.equal(plan.durationSeconds, 1 / 20e6)
 })
 
@@ -769,7 +767,7 @@ test("a constant driver with an in-range offset starts at zero", async () => {
     circuit,
     sources: inverterSources,
   })
-  const [plan] = generalDeclarations(declarationInput(prepared)).plans
+  const [plan] = generalDeclarations(declarationInput(prepared)).experiments
   assert.equal(plan.stimuli[0].start_time_ms, 0)
 })
 
@@ -781,7 +779,7 @@ test("an explicit capture accepts a constant driver with a late offset and start
     circuit,
     sources: inverterSources,
   })
-  const [plan] = generalDeclarations(declarationInput(prepared)).plans
+  const [plan] = generalDeclarations(declarationInput(prepared)).experiments
   assert.equal(plan.stimuli[0].start_time_ms, 0)
 })
 
@@ -793,7 +791,7 @@ test("a switching driver keeps its nonzero offset", async () => {
     circuit,
     sources: inverterSources,
   })
-  const [plan] = generalDeclarations(declarationInput(prepared)).plans
+  const [plan] = generalDeclarations(declarationInput(prepared)).experiments
   assert.equal(plan.stimuli[0].start_time_ms, 500)
 })
 
@@ -829,7 +827,7 @@ test("capture timing limits the maximum timestep for a 1 ps recording", async ()
     circuit,
     sources: inverterSources,
   })
-  const [plan] = generalDeclarations(declarationInput(prepared)).plans
+  const [plan] = generalDeclarations(declarationInput(prepared)).experiments
   assert.ok(plan.maxStepSeconds < plan.durationSeconds)
 })
 

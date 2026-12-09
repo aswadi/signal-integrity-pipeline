@@ -1,5 +1,6 @@
 import type { GraphicsObject, Line } from "graphics-debug"
-import type { CrossSection } from "../../src/rlgc"
+import type { CrossSection } from "../../src/model"
+
 import { buildRegionPanels } from "../../src/rlgc/cross-section-mesh"
 import { partitionCrossSection } from "../../src/rlgc/cross-section-regions"
 

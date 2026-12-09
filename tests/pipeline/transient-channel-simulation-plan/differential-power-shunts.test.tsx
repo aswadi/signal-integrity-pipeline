@@ -23,12 +23,12 @@ test("pull-ups on both differential legs keep their signal nodes distinct", asyn
     ibisSources: { "models/sn65hvd72.ibs": differentialIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
+  const [plan] = solver.getOutput().experiments!
   const { node } = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
-  const [positive, negative] = bindings.receiverPaths
+  const [positive, negative] = plan.receiverPaths
   assert.equal(positive.sourceTraceIds?.length, 2)
   assert.equal(negative.sourceTraceIds?.length, 2)
   assert.notEqual(

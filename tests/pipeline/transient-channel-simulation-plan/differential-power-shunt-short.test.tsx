@@ -34,16 +34,16 @@ test("pull-ups cannot hide an ideal short between differential interiors", async
     ibisSources: { "models/sn65hvd72.ibs": differentialIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
+  const [plan] = solver.getOutput().experiments!
   assert.deepEqual(
-    bindings.receiverPaths.map(({ sourceTraceIds }) => sourceTraceIds?.length),
+    plan.receiverPaths.map(({ sourceTraceIds }) => sourceTraceIds?.length),
     [2, 2],
   )
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     {
       code: "channel_short",

@@ -2,7 +2,6 @@ import { cju } from "@tscircuit/circuit-json-util"
 import type { PcbTrace, SourceTrace } from "circuit-json"
 import type {
   CircuitJson,
-  CopperScope,
   SimulationPcbDriverReceiverChannel,
   SimulationPcbTransientChannelSimulation,
   SourceNetId,
@@ -11,7 +10,8 @@ import type {
 } from "../board"
 import { endpointPorts } from "../board"
 import { Diagnostic } from "../kernel"
-import type { TraceContacts } from "../simulation"
+import type { Contact, Scope } from "../model"
+
 import { compareNames } from "./signal-names"
 import type { SignalPins } from "./signal-pins"
 
@@ -20,7 +20,7 @@ type TraceRejection = { sourceTrace: SourceTrace; message: string }
 
 /** Supported channel traces and rejections from auditing the scoped copper. */
 type ChannelTraceAudit = {
-  traceContacts: TraceContacts[]
+  traceContacts: Contact[]
   rejections: TraceRejection[]
 }
 
@@ -31,7 +31,7 @@ function orientTraceContacts({
 }: {
   trace: SourceTrace
   driven: ReadonlySet<SourcePortId>
-}): TraceContacts {
+}): Contact {
   const ordered = trace.connected_source_port_ids.toSorted((a, b) =>
     compareNames({ a, b }),
   )
@@ -53,12 +53,12 @@ function auditChannelTraces({
   rails,
 }: {
   circuit: CircuitJson
-  channelPcbTraceIds: Readonly<CopperScope["channelPcbTraceIds"]>
+  channelPcbTraceIds: Readonly<Scope["channelPcbTraceIds"]>
   topology: Map<SourcePortId | SourceNetId, string>
   driven: Set<SourcePortId>
   rails: Set<SourcePortId | SourceNetId>
 }): ChannelTraceAudit {
-  const traceContacts: TraceContacts[] = []
+  const traceContacts: Contact[] = []
   const rejections: TraceRejection[] = []
   const db = cju([...circuit])
   const selectedPcbTraceIds = new Set(channelPcbTraceIds)
@@ -114,7 +114,7 @@ function validateRoutedDrivers({
 }: {
   channelSimulation: SimulationPcbTransientChannelSimulation
   driverReceiverChannels: SimulationPcbDriverReceiverChannel[]
-  traceContacts: TraceContacts[]
+  traceContacts: Contact[]
 }): void {
   if (channelSimulation.allow_unrouted_traces) return
   for (const signal of driverReceiverChannels) {
@@ -144,11 +144,11 @@ export function prepareTraceContacts({
   signalPins,
 }: {
   circuit: CircuitJson
-  copperScope: CopperScope
+  copperScope: Scope
   channelSimulation: SimulationPcbTransientChannelSimulation
   driverReceiverChannels: SimulationPcbDriverReceiverChannel[]
   signalPins: Pick<SignalPins, "topology" | "driven" | "rails">
-}): TraceContacts[] {
+}): Contact[] {
   const { topology, driven, rails } = signalPins
   const { traceContacts, rejections } = auditChannelTraces({
     circuit,

@@ -1,39 +1,11 @@
 import { fail } from "./diagnostics"
-
-/** One ngspice variable, with its raw name, declared kind and ordered samples. */
-export interface SpiceVector {
-  name: string
-  type: string
-  values: number[]
-}
-
-/** The ngspice nodes whose voltage difference is sampled by one probe. */
-interface SpiceProbeNodes {
-  signalNode: string
-  referenceNode: string
-}
-
-/** An adaptive sample's time in seconds followed by voltages in probe order. */
-export type SpiceProbeRow = [timestampSeconds: number, ...voltages: number[]]
+import { isSpiceWhitespace } from "./is-spice-whitespace"
+import { skipWord } from "./skip-word"
+import type { SpiceVector } from "./spice-vector"
+import { LINE_SEPARATOR, MINIMUM_WAVEFORM_SIZE } from "./spice-vector-format"
 
 /** JavaScript line boundaries accepted when searching for ASCII raw file section labels. */
 const LINE_ENDINGS = "\n\r\u2028\u2029"
-
-/** Tab separates fields and line feed separates lines in an ASCII raw file. */
-const FIELD_SEPARATOR = "\t"
-const LINE_SEPARATOR = "\n"
-
-/** A usable waveform contains a time vector, a voltage vector and at least two samples. */
-const MINIMUM_WAVEFORM_SIZE = 2
-
-/** SPICE uses node zero as the implicit ground reference. */
-const GROUND_NODE = "0"
-
-/** ASCII whitespace is space or a control character from tab through carriage return. */
-const ASCII_SPACE = 32
-const ASCII_TAB = 9
-const ASCII_CARRIAGE_RETURN = 13
-const ASCII_MAX = 127
 
 const INVALID_SAMPLE_FIELDS =
   "Expected one finite value per ngspice vector and sample"
@@ -110,107 +82,6 @@ function spiceVariable({
     return fail("waveform", "Invalid ngspice variable declaration")
   }
   return { name: name.toLowerCase(), type, values: [] }
-}
-
-/** Check that a fixture vector has a usable declaration and a finite value at each sample. */
-function isCompleteVector({
-  vector,
-  points,
-}: {
-  vector: SpiceVector
-  points: number
-}): boolean {
-  if (vector.values.length !== points) return false
-  if (vector.values.some((sample) => !Number.isFinite(sample))) return false
-  return isSpiceWord(vector.name) && isSpiceWord(vector.type)
-}
-
-/** Format real vectors for protocol fixtures using the native batch transport. */
-export function formatSpiceVectors(vectors: SpiceVector[]): string {
-  const points = vectors[0]?.values.length ?? 0
-  if (
-    vectors.length < MINIMUM_WAVEFORM_SIZE ||
-    points < MINIMUM_WAVEFORM_SIZE ||
-    vectors.some((vector) => !isCompleteVector({ vector, points }))
-  ) {
-    fail("waveform", "Expected complete finite real engine vectors")
-  }
-  const lines = [
-    "Title: Routed transient",
-    "Plotname: Transient Analysis",
-    "Flags: real",
-    `No. Variables: ${vectors.length}`,
-    `No. Points: ${points}`,
-    "Variables:",
-    ...vectors.map(
-      (vector, i) =>
-        `${FIELD_SEPARATOR}${[i, vector.name, vector.type].join(FIELD_SEPARATOR)}`,
-    ),
-    "Values:",
-  ]
-  for (let sample = 0; sample < points; sample++) {
-    const values = vectors.map((vector) => vector.values[sample])
-    const separator = `${LINE_SEPARATOR}${FIELD_SEPARATOR}`
-    lines.push(`${sample}${FIELD_SEPARATOR}${values.join(separator)}`)
-  }
-  return `${lines.join(LINE_SEPARATOR)}${LINE_SEPARATOR}`
-}
-
-/** Difference receiver and reference vectors at the actual adaptive sample times. */
-export function spiceProbeRows({
-  text,
-  probes,
-}: {
-  text: string
-  probes: readonly SpiceProbeNodes[]
-}): SpiceProbeRow[] {
-  const vectors = new Map(
-    parseSpiceVectors(text).map((vector) => [vector.name, vector.values]),
-  )
-  const timesSeconds = vectors.get("time")
-  if (!timesSeconds) return fail("waveform", "Missing ngspice time vector")
-  if (
-    timesSeconds.some(
-      (timeSeconds, i) => i > 0 && timeSeconds < timesSeconds[i - 1],
-    )
-  ) {
-    fail("waveform", "Expected increasing actual solver timestamps")
-  }
-  const rows: SpiceProbeRow[] = []
-  for (const [sample, timeSeconds] of timesSeconds.entries()) {
-    if (
-      sample < timesSeconds.length - 1 &&
-      timeSeconds === timesSeconds[sample + 1]
-    )
-      continue
-    const voltages = probes.map(({ signalNode, referenceNode }) => {
-      const signalVoltage = nodeVoltage({ name: signalNode, sample, vectors })
-      const referenceVoltage = nodeVoltage({
-        name: referenceNode,
-        sample,
-        vectors,
-      })
-      return signalVoltage - referenceVoltage
-    })
-    rows.push([timeSeconds, ...voltages])
-  }
-  return rows
-}
-
-/** Ground is implicit; every other requested node must be present. */
-function nodeVoltage({
-  name,
-  sample,
-  vectors,
-}: {
-  name: string
-  sample: number
-  vectors: ReadonlyMap<SpiceVector["name"], number[]>
-}): number {
-  if (name === GROUND_NODE) return 0
-  const voltage = vectors.get(`v(${name.toLowerCase()})`)
-  if (!voltage) return fail("waveform", `Missing ngspice vector v(${name})`)
-  return voltage[sample]
 }
 
 /** Split on standalone section labels, leaving any line break after each label in the next section. */
@@ -305,11 +176,6 @@ function spiceFieldReader(text: string): () => string | undefined {
   }
 }
 
-/** Check that a name or type contains exactly one nonempty field. */
-function isSpiceWord(text: string): boolean {
-  return text.length > 0 && skipWord({ text, start: 0 }) === text.length
-}
-
 /** Advance to the next non-whitespace character or the end of the string. */
 function skipWhitespace({
   text,
@@ -321,19 +187,4 @@ function skipWhitespace({
   while (start < text.length && isSpiceWhitespace(text.charCodeAt(start)))
     start++
   return start
-}
-
-/** Advance past a field's non-whitespace characters. */
-function skipWord({ text, start }: { text: string; start: number }): number {
-  while (start < text.length && !isSpiceWhitespace(text.charCodeAt(start)))
-    start++
-  return start
-}
-
-/** Most raw files contain only ASCII. Retain the accepted Unicode whitespace for other inputs. */
-function isSpiceWhitespace(code: number): boolean {
-  if (code > ASCII_MAX) return String.fromCharCode(code).trim() === ""
-  return (
-    code === ASCII_SPACE || (code >= ASCII_TAB && code <= ASCII_CARRIAGE_RETURN)
-  )
 }

@@ -22,7 +22,7 @@ test("a trace cycle diagnostic excludes the attached load tail", async () => {
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
+  const [plan] = solver.getOutput().experiments!
   const db = cju([...circuitJson])
   const load = db.source_component.getWhere({ name: "LOAD" })
   assert.ok(load)
@@ -31,19 +31,19 @@ test("a trace cycle diagnostic excludes the attached load tail", async () => {
     name: "pin1",
   })
   assert.ok(port)
-  const tail = bindings.traceContacts.find(
+  const tail = plan.traceContacts.find(
     ({ fromSourcePortId, toSourcePortId }) =>
       fromSourcePortId === port.source_port_id ||
       toSourcePortId === port.source_port_id,
   )
   assert.ok(tail)
-  const cycle = bindings.traceContacts.filter((contacts) => contacts !== tail)
+  const cycle = plan.traceContacts.filter((contacts) => contacts !== tail)
   assert.equal(cycle.length, 2)
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     (error: Error & { code?: string }) => {
       assert.equal(error.code, "channel_short")

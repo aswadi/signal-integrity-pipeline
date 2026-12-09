@@ -1,17 +1,15 @@
 import { type Matrix, symmetrize } from "../kernel"
+import { calculateReciprocityResidual } from "./calculate-reciprocity-residual"
+import { createZeroMatrix } from "./create-zero-matrix"
 import { createPanelKernel } from "./cross-section-kernel"
-import {
-  calculateReciprocityResidual,
-  createZeroMatrix,
-  factorBoundaryMatrix,
-  solveBoundarySystem,
-} from "./cross-section-matrix"
 import { buildRegionPanels } from "./cross-section-mesh"
 import {
   type RegionMeshInput,
   VACUUM_PERMITTIVITY_F_PER_M,
 } from "./cross-section-types"
 import { fail } from "./diagnostics"
+import { factorBoundaryMatrix } from "./factor-boundary-matrix"
+import { solveBoundarySystem } from "./solve-boundary-system"
 
 /** Largest raw reciprocity residual allowed before requesting a finer mesh or wider domain. */
 const MAX_RECIPROCITY_RESIDUAL = 0.015

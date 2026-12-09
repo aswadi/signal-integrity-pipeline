@@ -29,8 +29,8 @@ test("rejects an ideal bypass across a receiver-side trace and series resistor",
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
-  const { traceContacts } = bindings
+  const [plan] = solver.getOutput().experiments!
+  const { traceContacts } = plan
   const from = selectPort({
     circuit: circuitJson,
     selector: { component: "RS", port: "pin2" },
@@ -49,8 +49,8 @@ test("rejects an ideal bypass across a receiver-side trace and series resistor",
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     {
       code: "channel_short",

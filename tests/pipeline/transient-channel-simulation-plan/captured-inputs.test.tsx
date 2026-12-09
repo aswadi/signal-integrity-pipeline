@@ -59,12 +59,10 @@ test("all channel simulations and the manifest use the same captured inputs", as
   )
   input.nearbyGapMm = 2
   solver.step()
-  const {
-    value: plans,
-    artifacts: [manifest],
-  } = solver.getOutput()
+  const plans = solver.getOutput().experiments!
+  const [manifest] = solver.getArtifacts()
   assert.deepEqual(
-    plans.map((plan) => plan.bindings.ibisSources[inverterModelPath]),
+    plans.map((plan) => plan.ibisSources[inverterModelPath]),
     [routedVisualIbis, routedVisualIbis],
   )
   assert.deepEqual(
@@ -72,7 +70,7 @@ test("all channel simulations and the manifest use the same captured inputs", as
     ["TWO", "ALT"],
   )
   assert.deepEqual(
-    plans.map((plan) => plan.sections.copperScope.nearbyGapMm),
+    plans.map((plan) => plan.scope.nearbyGapMm),
     [1, 1],
   )
   assert.equal(

@@ -1,6 +1,6 @@
 import type React from "react"
 import { TwoTraceBoard } from "../../examples/routed/two-trace-board"
-import type { TransientChannelSimulationPlanInput } from "../../src/pipeline"
+import type { Board } from "../../src/model"
 import { renderCoreSignals } from "../support/core-render"
 import { loadVendorModel, vendorModels } from "./vendor-models"
 
@@ -11,7 +11,7 @@ export async function renderTwoTracePlanInput({
   props = {},
 }: {
   props?: React.ComponentProps<typeof TwoTraceBoard>
-} = {}): Promise<TransientChannelSimulationPlanInput> {
+} = {}): Promise<Board> {
   return {
     circuitJson: await renderCoreSignals(<TwoTraceBoard {...props} />),
     ibisSources: {

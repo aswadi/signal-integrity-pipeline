@@ -4,7 +4,7 @@ import { cju } from "@tscircuit/circuit-json-util"
 import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperPad,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
 } from "../../fixtures/copper-geometry-board"
 import { renderCoreBoard } from "../../support/core-render"
 
@@ -62,7 +62,7 @@ test("rejects a required pad within the bore of a route-only via", async () => {
   assert.equal(via?.outer_diameter, undefined)
 
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({ circuit, required: ["Bore"] }),
+    copperExperiment({ circuit, required: ["Bore"] }),
   )
   assert.throws(
     () => solver.solve(),

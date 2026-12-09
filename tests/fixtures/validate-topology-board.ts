@@ -1,8 +1,6 @@
 import type { SourceNetId, SourcePortId } from "../../src/board"
-import {
-  signalTopology,
-  validateSignalGraph,
-} from "../../src/pipeline/topology"
+import { signalTopology } from "../../src/pipeline/topology"
+import { validateSignalGraph } from "../../src/pipeline/validate-signal-graph"
 import type { TopologyBoard } from "./topology-board"
 
 /** Validate one rendered channel under the selected routing policy. */

@@ -1,6 +1,7 @@
 import type { IbisWaveform } from "@tscircuit/ibis-to-spice"
 import { fail } from "./diagnostics"
-import { type InspectedPin, pinCapabilities } from "./inspect"
+import type { InspectedPin } from "./inspected-pin"
+import { pinCapabilities } from "./pin-capabilities"
 
 /** Start the edge duration measurement at 10% of the voltage swing. */
 const EDGE_START_FRACTION = 0.1

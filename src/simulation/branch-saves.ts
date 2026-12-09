@@ -1,4 +1,5 @@
-import { spiceSubcircuitName, spiceWords } from "./spice-header"
+import { spiceSubcircuitName } from "./netlist/spice-subcircuit-name"
+import { spiceWords } from "./netlist/spice-words"
 
 /** A name used to resolve a SPICE subcircuit definition. */
 type SubcircuitName = string

@@ -41,13 +41,13 @@ test("ground shunts do not create a bypass across a single-ended load trace", as
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
-  assert.equal(bindings.traceContacts.length, 1)
-  assert.deepEqual(bindings.receiverPaths, [])
-  const [{ fromSourcePortId, toSourcePortId }] = bindings.traceContacts
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.traceContacts.length, 1)
+  assert.deepEqual(plan.receiverPaths, [])
+  const [{ fromSourcePortId, toSourcePortId }] = plan.traceContacts
   const { node } = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
   assert.notEqual(node(fromSourcePortId), node(toSourcePortId))
 })

@@ -7,10 +7,8 @@ import type {
   SimulationPcbDriverReceiverChannel,
 } from "../../src/board"
 import { Diagnostic } from "../../src/kernel/diagnostic"
-import {
-  signalTopology,
-  validateSignalGraph,
-} from "../../src/pipeline/topology"
+import { signalTopology } from "../../src/pipeline/topology"
+import { validateSignalGraph } from "../../src/pipeline/validate-signal-graph"
 
 /** Large enough to read on a 25 mm board, small enough for one diagnostic sentence. */
 const VERDICT_FONT_SIZE = 0.5

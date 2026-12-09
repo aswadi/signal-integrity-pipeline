@@ -2,15 +2,15 @@ import assert from "node:assert/strict"
 import type { cju } from "@tscircuit/circuit-json-util"
 import { TwoTraceBoard } from "../../examples/routed/two-trace-board"
 import type { SourcePortId } from "../../src/board"
-import type { ChannelNetlistInput } from "../../src/simulation"
+import type { Experiment } from "../../src/model"
 import { renderCoreSignals } from "../support/core-render"
 import { routedVisualIbis } from "./routed-visual-fixture"
-import { plannedBindings } from "./signal-render"
+import { plannedExperiment } from "./signal-render"
 import { inverterModelPath } from "./two-trace-plan-input"
 
 /** Render and plan a board with two routed channels. */
-export async function renderTwoTraceNetlistInput(): Promise<ChannelNetlistInput> {
-  return plannedBindings({
+export async function renderTwoTraceExperiment(): Promise<Experiment> {
+  return plannedExperiment({
     circuitJson: await renderCoreSignals(<TwoTraceBoard data-pattern="10" />),
     ibisSources: { [inverterModelPath]: routedVisualIbis },
   })

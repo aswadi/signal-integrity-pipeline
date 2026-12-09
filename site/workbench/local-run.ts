@@ -7,16 +7,13 @@ import {
 } from "../../src/board"
 import type { IbisSources } from "../../src/buffers"
 import { Diagnostic } from "../../src/kernel"
+import type { Capture, Deck } from "../../src/model"
 import {
   RoutedPipelineSolver,
   routedStages,
   TransientChannelSimulationPlanSolver,
 } from "../../src/pipeline"
-import type {
-  ReceiverThreshold,
-  RoutedCapture,
-  RoutedDeck,
-} from "../../src/simulation"
+import type { ReceiverThreshold } from "../../src/simulation"
 import { receiverThreshold } from "../../src/simulation"
 import { readInlineIbis } from "../channel-inspector/ibis-panel"
 import type {
@@ -51,8 +48,8 @@ export interface SimulationRun {
   timestamp: number
   name: string
   simulationId: string
-  compiled: RoutedDeck
-  capture: RoutedCapture
+  compiled: Deck
+  capture: Capture
   probes: Record<string, ProbeChannel>
   threshold?: ReceiverThreshold
 }
@@ -153,7 +150,7 @@ export function plannedAggressors({
     throw new Error(
       planner.error ?? "Transient channel simulation planning failed.",
     )
-  const [plan] = planner.getOutput().value
+  const [plan] = planner.getOutput().experiments!
   const db = cju([...input.circuit])
   const declaredDrivers = new Set(
     db.simulation_pcb_driver_receiver_channel
@@ -163,9 +160,7 @@ export function plannedAggressors({
       })
       .flatMap(({ driver }) => endpointPorts(driver)),
   )
-  return plan.bindings.controls[
-    plan.simulationPcbTransientChannelSimulationId
-  ].states.flatMap((state) => {
+  return plan.controls[plan.id].states.flatMap((state) => {
     if (!state.is_output || declaredDrivers.has(state.source_port_id)) return []
     return [
       { port: state.source_port_id, enabled: state.is_output_enabled === true },
@@ -302,13 +297,14 @@ export async function runLocalSimulation({
 
     const [result] = solver.getOutput().channelSimulations
     if (!result) throw new Error("The selected simulation produced no capture.")
-    for (const plan of solver.stageOutput(
+    for (const plan of solver.experimentsAfter(
       "TransientChannelSimulationPlanSolver",
-    ).value)
+    ))
       for (const warning of plan.warnings)
         log({ stage: "Channel plan", level: "Warning", message: warning })
-    const { models, receiverPaths } = solver.stageOutput("ChannelNetlistSolver")
-      .value[0]
+    const { netlist, receiverPaths } = solver.experimentsAfter(
+      "ChannelNetlistSolver",
+    )[0]
     log({
       stage: "Capture",
       level: "OK",
@@ -322,7 +318,7 @@ export async function runLocalSimulation({
       probes: capturedChannels({ circuit: input.circuit, simulation }),
       threshold: receiverThreshold({
         ibisSources: problem.ibisSources,
-        models,
+        models: netlist!.models,
         receivers: new Set(
           receiverPaths.map(({ toSourcePortId }) => toSourcePortId),
         ),

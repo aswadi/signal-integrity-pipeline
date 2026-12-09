@@ -3,10 +3,10 @@ import assert from "node:assert/strict"
 import { buildCrossSection } from "../../../src/rlgc"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
-import { solveBoardCopperGeometry } from "../../fixtures/transmission-line-rlgc"
+import { solveCopperExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("uses the same board dielectric stack for a mixed-layer section and its inner pair", async () => {
   const circuit = await renderCopperGeometryBoard({
@@ -42,9 +42,10 @@ test("uses the same board dielectric stack for a mixed-layer section and its inn
       </>
     ),
   })
-  const { geometry } = solveBoardCopperGeometry(
-    getCopperGeometryExtractionInput({ circuit }),
+  const { copper: geometry } = solveCopperExperiment(
+    copperExperiment({ circuit }),
   )
+  assert.ok(geometry)
   const wireSection = geometry.sections.find(
     ({ wires }) =>
       wires.filter(({ layer }) => layer === "inner1").length === 2 &&

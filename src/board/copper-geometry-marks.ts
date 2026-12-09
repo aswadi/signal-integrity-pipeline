@@ -1,13 +1,8 @@
-import type { Circle, Line, Point } from "graphics-debug"
-import type { Snapshot } from "../kernel"
-import type { ExtractedCopper, WireJoin } from "./copper-geometry-types"
+import type { Circle } from "graphics-debug"
+import type { Copper } from "../model"
+import { toBoardPoint } from "./copper/to-board-point"
 import type { CopperPoint } from "./geometry/types"
 import { planColors } from "./plan-visual-types"
-
-/** Use the same vertical axis for graphics and PCB coordinates. */
-export function toBoardPoint([x, y]: Snapshot<CopperPoint>): Point {
-  return { x, y }
-}
 
 /** Graphics circles have fixed stroke widths, so make a ring from two fills. */
 function drawRing({
@@ -17,7 +12,7 @@ function drawRing({
   color,
   label,
 }: {
-  point: Snapshot<CopperPoint>
+  point: Readonly<CopperPoint>
   radiusMm: number
   borderMm: number
   color: string
@@ -35,7 +30,7 @@ export function drawContacts({
   geometry,
   unitMm,
 }: {
-  geometry: Snapshot<ExtractedCopper>
+  geometry: Copper
   unitMm: number
 }): Circle[] {
   const borderMm = unitMm * 0.2
@@ -58,25 +53,5 @@ export function drawContacts({
         label: `Via · ${layers.join(" / ")}`,
       }),
     ),
-  ]
-}
-
-/** Outline a dashed ideal join in white to keep it legible against solid copper. */
-export function drawJoin({
-  join,
-  unitMm,
-}: {
-  join: Snapshot<WireJoin>
-  unitMm: number
-}): Line[] {
-  const points = [join.fromPoint, join.toPoint].map(toBoardPoint)
-  return [
-    { points, strokeColor: "white", strokeWidth: unitMm * 0.48 },
-    {
-      points,
-      strokeColor: planColors.ideal,
-      strokeWidth: unitMm * 0.32,
-      strokeDash: "2.5,1.5",
-    },
   ]
 }

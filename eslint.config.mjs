@@ -65,6 +65,10 @@ export default tseslint.config(
     },
   },
   {
+    files: ["src/**/*.{ts,tsx,mjs}"],
+    rules: { "local/one-export-per-file": "error" },
+  },
+  {
     // Preserve the upstream RFC examples' existing function signatures.
     files: ["examples/**/*.tsx"],
     rules: { "jsdoc/require-jsdoc": "off", "local/typed-signature": "off" },

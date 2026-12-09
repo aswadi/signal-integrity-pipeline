@@ -1,25 +1,22 @@
 import type { GraphicsObject, Viewbox } from "graphics-debug"
+import { buildEndpointShape } from "./plan/build-endpoint-shape"
+import { buildOverlayLine } from "./plan/build-overlay-line"
+import { buildRing } from "./plan/build-ring"
+import { buildViaShapes } from "./plan/build-via-shapes"
+import { clipPlanLines } from "./plan/clip-plan-lines"
+import { clipPlanPolygons } from "./plan/clip-plan-polygons"
+import { drawPlanPolygon } from "./plan/draw-plan-polygon"
+import { getBoardBounds } from "./plan/get-board-bounds"
+import { getBoxPoints } from "./plan/get-box-points"
+import { getCopperSearchBox } from "./plan/get-copper-search-box"
+import { getEndpointRadiusMm } from "./plan/get-endpoint-radius-mm"
+import { getPointBounds } from "./plan/get-point-bounds"
 import { drawCopper } from "./plan-copper"
 import { buildPlanHeader } from "./plan-header"
 import { placePlanLabels } from "./plan-labels"
-import {
-  buildEndpointShape,
-  buildOverlayLine,
-  buildOverlayShapes,
-  buildRing,
-  buildViaShapes,
-  getEndpointRadiusMm,
-} from "./plan-marks"
-import { buildBoardShapes, drawPlanPolygon } from "./plan-shapes"
-import {
-  buildPlanFrame,
-  clipPlanLines,
-  clipPlanPolygons,
-  getBoardBounds,
-  getBoxPoints,
-  getCopperSearchBox,
-  getPointBounds,
-} from "./plan-view"
+import { buildOverlayShapes } from "./plan-marks"
+import { buildBoardShapes } from "./plan-shapes"
+import { buildPlanFrame } from "./plan-view"
 import {
   type PlanLine,
   type PlanPolygon,

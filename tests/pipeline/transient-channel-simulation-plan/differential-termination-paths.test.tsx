@@ -17,17 +17,17 @@ test("keeps four physical traces and maps only the two declared differential rec
     ibisSources: { "models/sn65hvd72.ibs": differentialIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
+  const [plan] = solver.getOutput().experiments!
   assert.deepEqual(
-    bindings.traceContacts.map((contacts) => contacts.sourceTraceId),
+    plan.traceContacts.map((contacts) => contacts.sourceTraceId),
     ["source_trace_6", "source_trace_9", "source_trace_8", "source_trace_7"],
   )
   const nodes = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
   assert.deepEqual(
-    bindings.receiverPaths.map(
+    plan.receiverPaths.map(
       ({ sourceTraceId, fromSourcePortId: from, toSourcePortId: to }) => [
         sourceTraceId,
         nodes.node(from),

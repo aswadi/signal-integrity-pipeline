@@ -20,19 +20,14 @@ test("synthetic planning emits the receiver paths and hashes the supplied bytes"
   const solver = new TransientChannelSimulationPlanSolver(input)
   solver.step()
   assert.equal(solver.solved, true)
-  const {
-    value: [plan],
-    artifacts,
-  } = solver.getOutput()
+  const [plan] = solver.getOutput().experiments!
+  const artifacts = solver.getArtifacts()
   const [channelSimulation] = listChannelSimulations(circuitJson)
   const simulationPcbTransientChannelSimulationId =
     channelSimulation.simulation_pcb_transient_channel_simulation_id
+  assert.equal(plan.id, simulationPcbTransientChannelSimulationId)
   assert.equal(
-    plan.simulationPcbTransientChannelSimulationId,
-    simulationPcbTransientChannelSimulationId,
-  )
-  assert.equal(
-    plan.sections.artifactPrefix,
+    plan.artifactPrefix,
     `channelSimulations/${simulationPcbTransientChannelSimulationId}`,
   )
   const db = cju(circuitJson)
@@ -58,8 +53,8 @@ test("synthetic planning emits the receiver paths and hashes the supplied bytes"
       sourceTraceId: trace.source_trace_id,
     }
   })
-  assert.deepEqual(plan.bindings.receiverPaths, expectedReceiverPaths)
-  assert.equal(plan.sections.copperScope.channelPcbTraceIds.length, 2)
+  assert.deepEqual(plan.receiverPaths, expectedReceiverPaths)
+  assert.equal(plan.scope.channelPcbTraceIds.length, 2)
   assert.deepEqual(
     artifacts.map((artifact) => artifact.path),
     ["transient-channel-simulation-plan.json"],

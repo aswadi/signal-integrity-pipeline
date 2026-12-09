@@ -4,12 +4,12 @@ import type { LayerRef, PcbTrace } from "circuit-json"
 import type React from "react"
 import {
   type CircuitJson,
-  type CopperScope,
   channelCopperScope,
   getSourcePortConnectivityMapFromCircuitJson,
   type SourceNetId,
   sourceNetMembers,
 } from "../../src/board"
+import type { Scope } from "../../src/model"
 import { renderCoreSignals } from "../support/core-render"
 
 /** Size in millimetres of each square test pad. */
@@ -247,7 +247,7 @@ export async function viaApproach({
 /** Scope and retained trace names for the neighboring-copper board. */
 interface ScopeNeighbors {
   circuit: CircuitJson
-  scope: CopperScope
+  scope: Scope
   retained: string[]
 }
 
@@ -352,7 +352,7 @@ interface ScopeFixtureOptions {
 }
 
 /** Scope the default SELECTED wire or a named logical net on the rendered board. */
-export function scopeFor(options: ScopeFixtureOptions): CopperScope {
+export function scopeFor(options: ScopeFixtureOptions): Scope {
   return channelCopperScope(scopeOptions(options))
 }
 

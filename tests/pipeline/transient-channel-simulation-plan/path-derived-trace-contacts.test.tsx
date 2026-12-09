@@ -18,10 +18,9 @@ test("a one-trace receiver path preserves both physical contacts", async () => {
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
-  const [contacts] = bindings.traceContacts
-  const [receiverPath] = bindings.receiverPaths
+  const [plan] = solver.getOutput().experiments!
+  const [contacts] = plan.traceContacts
+  const [receiverPath] = plan.receiverPaths
   assert.equal(receiverPath.sourceTraceId, contacts.sourceTraceId)
   assert.notEqual(receiverPath.fromSourcePortId, contacts.fromSourcePortId)
   expectPlanPcbSnapshot({
@@ -32,9 +31,9 @@ test("a one-trace receiver path preserves both physical contacts", async () => {
     caption: "Only the receiver segment is routed",
   })
   const { node } = circuitNodes({
-    circuit: cloneCircuitJson(bindings.circuitJson),
-    receiverPaths: bindings.receiverPaths,
-    modeling: bindings.modeling,
+    circuit: cloneCircuitJson(plan.circuitJson),
+    receiverPaths: plan.receiverPaths,
+    modeling: plan.modeling,
   })
   assert.notEqual(
     node(contacts.fromSourcePortId),

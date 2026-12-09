@@ -1,6 +1,6 @@
 /**
  * simulation — experiments as declared on the board, the routed deck, and running it in ngspice.
- * Owns: SimulationPlan declaration from simulation_* records (timing, probes, stimuli, pin
+ * Owns: Experiment declarations from simulation_* records (timing, probes, stimuli, pin
  * states), electrical node mapping + ideal sources/passives, the converter run definition per
  * model, the channel netlist (ChannelNetlistSolver), the routed ladder/network deck
  * (ChannelNetworkAssemblySolver), and the live transient (ChannelTransientAnalysisSolver).
@@ -9,75 +9,52 @@
  */
 
 export { branchSaves } from "./branch-saves"
-export {
-  type ChannelNetlist,
-  type ChannelNetlistInput,
-  ChannelNetlistSolver,
-} from "./channel-netlist"
-export {
-  ChannelNetlistStage,
-  type ChannelNetlistStageInput,
-} from "./channel-netlist-stage"
+export { ChannelNetlistSolver } from "./channel-netlist"
 export { ChannelNetworkAssemblySolver } from "./channel-network-assembly"
 export { ChannelTransientAnalysisSolver } from "./channel-transient-analysis"
-export { buildConnectionGraph, findConnectionPath } from "./connection-paths"
-export {
-  generalDeclarations,
-  modelRunDefinition,
-} from "./declarations"
-export {
-  electricalSources,
-  namespaceSpice,
-  voltageSourceTerminals,
-} from "./netlist"
+export { buildConnectionGraph } from "./connections/build-connection-graph"
+export { findConnectionPath } from "./connections/find-connection-path"
 /** @internal */
-export {
-  buildReceiverGraphs,
-  findReceiverPath,
-  type ReceiverGraphs,
-} from "./receiver-paths"
-export type {
-  RouteCompileOptions,
-  RoutedCapture,
-  RoutedDeck,
-  RouteNetworkInput,
-  TraceContacts,
-} from "./route-inputs"
+export { findReceiverPath } from "./connections/find-receiver-path"
+/** @internal */
+export { numberCircuitNodes } from "./connections/number-circuit-nodes"
+/** @internal */
+export type { ReceiverGraphs } from "./connections/receiver-graphs"
+/** @internal */
+export { validateRoutedNodes } from "./connections/validate-routed-nodes"
+export { generalDeclarations } from "./declarations"
+export { electricalSources } from "./netlist"
+export { modelRunDefinition } from "./netlist/model-run-definition"
+export { namespaceSpice } from "./netlist/namespace-spice"
+export { voltageSourceTerminals } from "./netlist/voltage-source-terminals"
+/** @internal */
+export { buildReceiverGraphs } from "./receiver-paths"
 export { type RouteLadder, routeLadder } from "./route-ladder"
 export { routeOblique } from "./route-oblique"
-export {
-  barrelCapacitance,
-  barrelInductance,
-  type RouteTransitions,
-  routeTransitions,
-  terminalInductance,
-} from "./route-transitions"
+export { type RouteTransitions, routeTransitions } from "./route-transitions"
 export { routedControl } from "./routed-control"
 /** @internal */
-export {
-  circuitNodes,
-  numberCircuitNodes,
-  validateRoutedNodes,
-} from "./routed-nodes"
+export { circuitNodes } from "./routed-nodes"
 /** @internal */
 export { collectSignalRailIds, type SignalRailIds } from "./signal-rails"
 export { transmittedBits } from "./stimulus"
+export { barrelCapacitance } from "./transitions/barrel-capacitance"
+export { barrelInductance } from "./transitions/barrel-inductance"
+export { terminalInductance } from "./transitions/terminal-inductance"
 export type {
   CircuitNodes,
   Declarations,
   ElectricalSources,
   PipelineIbisModel,
-  RunControls,
-  SimulationModeling,
-  SimulationPlan,
-  VoltageProbePlan,
 } from "./types"
 
 export {
   type ReceiverThreshold,
   receiverThreshold,
-  roundStep,
-  roundTicks,
+} from "./waveform/receiver-threshold"
+export { roundStep } from "./waveform/round-step"
+export { roundTicks } from "./waveform/round-ticks"
+export {
   routeWaveformDrawing,
   type WaveformProbe,
   type WaveformState,

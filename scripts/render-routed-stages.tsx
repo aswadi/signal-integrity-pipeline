@@ -9,13 +9,10 @@ import { withDdr3Signals } from "../examples/routed/ddr3-signals"
 import { TwoTraceBoard } from "../examples/routed/two-trace-board"
 import { createNativeSolver } from "../src/adapters"
 import { type CircuitJson, routeTones } from "../src/board"
-import { boardPictureSvg } from "../src/board/board-picture"
+import { boardPictureSvg } from "../src/board/picture/board-picture-svg"
 import { sha256 } from "../src/kernel"
-import {
-  RoutedPipelineSolver,
-  routedStages,
-  type TransientChannelSimulationPlanInput,
-} from "../src/pipeline"
+import type { Board } from "../src/model"
+import { RoutedPipelineSolver, routedStages } from "../src/pipeline"
 
 // Keep vendor assets, decks and renders outside Git.
 const output = resolve(
@@ -86,7 +83,7 @@ async function stages({
   input,
 }: {
   name: string
-  input: TransientChannelSimulationPlanInput
+  input: Board
 }): Promise<void> {
   const execute =
     name === "two-trace" && process.argv.includes("--native-two-trace")
@@ -193,7 +190,8 @@ async function stages({
       progress = performance.now()
     }
   }
-  const compiled = root.stageOutput("ChannelNetworkAssemblySolver").value[0]
+  const compiled = root.experimentsAfter("ChannelNetworkAssemblySolver")[0]
+    .deck!
   await writeFile(
     join(output, `${name}.evidence.json`),
     JSON.stringify(compiled.evidence),

@@ -5,11 +5,9 @@ import log1p from "@stdlib/math/base/special/log1p/lib/index.js"
 import sin from "@stdlib/math/base/special/sin/lib/index.js"
 import sinh from "@stdlib/math/base/special/sinh/lib/index.js"
 import { hypotenuse } from "../kernel"
-import {
-  evaluateLogDistanceIntegral,
-  evaluateParallelPanelIntegral,
-} from "./cross-section-integrals"
+import { evaluateLogDistanceIntegral } from "./cross-section-integrals"
 import type { BoundaryPanel } from "./cross-section-types"
+import { evaluateParallelPanelIntegral } from "./evaluate-parallel-panel-integral"
 
 /** Four-point Gauss–Legendre nodes and weights on the interval [-1, 1]. */
 const quadrature = [

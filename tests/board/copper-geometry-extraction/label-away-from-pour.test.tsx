@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -26,7 +26,7 @@ test("labels a wire on the opposite side of its nearby reference edge", async ()
     ),
   })
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({ circuit }),
+    copperExperiment({ circuit }),
   )
   solver.solve()
   const label = solver

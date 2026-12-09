@@ -1,8 +1,10 @@
 import type { LayerRef, PcbTrace } from "circuit-json"
 import type { Line, Point, Polygon } from "graphics-debug"
 import type { PcbTraceId, SourcePortId } from "./ids"
-import { buildFaultCross, getDirection, offsetPoint } from "./plan-marks"
-import type { PlanPort } from "./plan-view"
+import { buildFaultCross } from "./plan/build-fault-cross"
+import { getDirection } from "./plan/get-direction"
+import type { PlanPort } from "./plan/index-plan-ports"
+import { offsetPoint } from "./plan/offset-point"
 import {
   getTraceColor,
   type PlanLine,

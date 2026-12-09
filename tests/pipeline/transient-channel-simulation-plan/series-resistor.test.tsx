@@ -17,11 +17,10 @@ test("series resistor keeps both routed segments electrically distinct", async (
     ibisSources: { [inverterModelPath]: routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings, sections } = plan
-  assert.equal(sections.requiredSourcePortIds.length, 4)
-  assert.equal(bindings.receiverPaths.length, 1)
-  const [receiverPath] = bindings.receiverPaths
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.requiredSourcePortIds.length, 4)
+  assert.equal(plan.receiverPaths.length, 1)
+  const [receiverPath] = plan.receiverPaths
   const traces = cju(circuitJson).source_trace.list()
   const driverTrace = traces.find((trace) =>
     trace.connected_source_port_ids.includes(receiverPath.fromSourcePortId),
@@ -31,8 +30,8 @@ test("series resistor keeps both routed segments electrically distinct", async (
   )
   assert.ok(driverTrace && receiverTrace)
   const { node } = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
   for (const trace of [driverTrace, receiverTrace]) {
     const [from, to] = trace.connected_source_port_ids

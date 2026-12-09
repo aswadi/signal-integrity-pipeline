@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { stepCopperGeometryExtraction } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -18,7 +18,7 @@ test("earlier extraction progress does not change after the next trace", async (
   })
   const steps = stepCopperGeometryExtraction({
     circuit,
-    copperScope: getCopperGeometryExtractionInput({ circuit }).copperScope,
+    copperScope: copperExperiment({ circuit }).scope,
   })
   const first = steps.next()
   assert.equal(first.done, false)

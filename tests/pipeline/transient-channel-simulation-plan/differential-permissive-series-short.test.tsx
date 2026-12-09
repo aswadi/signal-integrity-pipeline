@@ -26,13 +26,13 @@ test("permissive routing retains the routed differential path to the short", asy
     ibisSources: { "models/sn65hvd72.ibs": differentialIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
-  assert.equal(bindings.receiverPaths[0].sourceTraceIds?.length, 5)
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.receiverPaths[0].sourceTraceIds?.length, 5)
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     { code: "channel_short", message: new RegExp(contact.source_port_id) },
   )

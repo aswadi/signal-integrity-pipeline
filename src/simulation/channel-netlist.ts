@@ -3,10 +3,7 @@ import { BaseSolver } from "@tscircuit/solver-utils"
 import type { PcbComponent, PcbPort } from "circuit-json"
 import type { GraphicsObject } from "graphics-debug"
 import {
-  type CircuitJson,
-  type CopperScope,
   cloneCircuitJson,
-  type ReceiverTracePath,
   routeBoardDrawing,
   routeBuffers,
   routeFailure,
@@ -23,68 +20,28 @@ import {
   type CompiledIbisComponent,
   captureIbisSources,
   compileBuffers,
-  type IbisSources,
   ibisAssembly,
   type ValidatedIbisSources,
   validateIbisSources,
 } from "../buffers"
 import {
+  type Artifact,
   type ArtifactScope,
   type Produced,
   rootScope,
-  type Snapshot,
   snapshot,
 } from "../kernel"
-import { generalDeclarations, modelRunDefinition } from "./declarations"
+import type { Experiment, Netlist } from "../model"
+import { generalDeclarations } from "./declarations"
 import { fail } from "./diagnostics"
 import { electricalSources } from "./netlist"
-import type { TraceContacts } from "./route-inputs"
-import type {
-  CircuitNodes,
-  RunControls,
-  SimulationModeling,
-  SimulationPlan,
-} from "./types"
+import { modelRunDefinition } from "./netlist/model-run-definition"
 
-/** The planner's scoped board and lowered inputs for one channel simulation. */
-export interface ChannelNetlistInput {
-  readonly circuitJson: Snapshot<CircuitJson>
-  readonly receiverPaths: readonly ReceiverTracePath[]
-  readonly traceContacts: readonly TraceContacts[]
-  readonly modeling: Snapshot<SimulationModeling>
-  readonly controls: Snapshot<Record<string, RunControls>>
-  readonly ibisSources: Readonly<IbisSources>
-  readonly ibisSwitchingCoefficientTolerance?: number
-  readonly artifactPrefix: string
-}
-
-/** Compiled IBIS buffer data needed to wire the channel deck. */
-type ChannelBuffer = Pick<
-  CompiledIbisComponent,
-  | "name"
-  | "source"
-  | "spicePinMapping"
-  | "metadata"
-  | "warnings"
-  | "sourceEvidence"
->
-
-/** Immutable node assignments, electrical elements and IBIS buffers for one channel simulation. */
-export type ChannelNetlist = Pick<
-  ChannelNetlistInput,
-  "circuitJson" | "receiverPaths"
-> &
-  Snapshot<{
-    plan: SimulationPlan
-    nodeMap: CircuitNodes["mapping"]
-    groundSourcePortId: CircuitNodes["groundSourcePortId"]
-    electricalLines: string[]
-    models: ChannelBuffer[]
-  }>
+import type { CircuitNodes, Declarations } from "./types"
 
 /** Validated experiment, electrical nodes and buffer sources for the current run. */
 interface ChannelNetlistState {
-  plan: SimulationPlan
+  experiment: Declarations["experiments"][number]
   nodes: CircuitNodes
   electricalLines: string[]
   sources: Produced<ValidatedIbisSources>
@@ -95,17 +52,29 @@ interface ChannelNetlistState {
 export class ChannelNetlistSolver extends BaseSolver {
   override MAX_ITERATIONS = Infinity
 
-  private readonly input: ChannelNetlistInput
+  private readonly input: Experiment
   private state?: ChannelNetlistState
   private readonly models: CompiledIbisComponent[] = []
-  private output?: Produced<ChannelNetlist>
+  private output?: Experiment
+  private artifacts: readonly Artifact[] = []
 
   /** Capture the board, experiment inputs and raw IBIS sources for this run. */
-  constructor(input: ChannelNetlistInput) {
+  constructor(input: Experiment) {
     super()
+    if (!input.scope) throw new Error(`Experiment ${input.id} is missing scope`)
     this.input = Object.freeze({
+      id: input.id,
+      name: input.name,
+      circuitJson: snapshot(input.circuitJson),
+      copper: input.copper,
+      rlgc: input.rlgc,
+      materials: input.materials,
+      panelsPerEdge: input.panelsPerEdge,
       ...snapshot({
-        circuitJson: input.circuitJson,
+        scope: input.scope,
+        timing: input.timing,
+        requiredSourcePortIds: input.requiredSourcePortIds,
+        warnings: input.warnings,
         receiverPaths: input.receiverPaths,
         traceContacts: input.traceContacts,
         modeling: input.modeling,
@@ -138,20 +107,24 @@ export class ChannelNetlistSolver extends BaseSolver {
         `Channel netlist requires exactly one experiment, got ${experimentCount}`,
       )
     const circuit = cloneCircuitJson(circuitJson)
-    const { plans, nodes } = generalDeclarations({
+    const { experiments, nodes } = generalDeclarations({
       circuit,
       receiverPaths,
       traceContacts,
       modeling,
       controls,
     })
-    const [plan] = plans
+    const [experiment] = experiments
     const scope = rootScope("buffers").child(artifactPrefix)
     return {
-      plan,
+      experiment,
       nodes,
       electricalLines: electricalSources({ circuit, modeling, nodes }).lines,
-      sources: validateIbisSources({ models: plan.models, ibisSources, scope }),
+      sources: validateIbisSources({
+        models: experiment.models,
+        ibisSources,
+        scope,
+      }),
       scope,
     }
   }
@@ -159,79 +132,96 @@ export class ChannelNetlistSolver extends BaseSolver {
   /** Compile the next model and publish the netlist after the last one. */
   override _step(): void {
     this.state ??= this.initialize()
-    const { plan, sources } = this.state
-    const model = plan.models[this.models.length]
+    const { experiment, sources } = this.state
+    const model = experiment.models[this.models.length]
     const [[compiled]] = compileBuffers({
       validated: sources.value,
-      plans: [{ ...plan, models: [model] }],
+      plans: [{ ...experiment, models: [model] }],
       define: modelRunDefinition,
       ibisSwitchingCoefficientTolerance:
         this.input.ibisSwitchingCoefficientTolerance,
     })
     this.models.push(compiled)
     this.stats = { models: this.models.length }
-    if (this.models.length !== plan.models.length) return
+    if (this.models.length !== experiment.models.length) return
     this.finalize(this.state)
     this.solved = true
   }
 
   /** Publish a frozen node map, compiled buffers and assembly artifacts. */
   private finalize({
-    plan,
+    experiment,
     nodes,
     electricalLines,
     sources,
     scope,
   }: ChannelNetlistState): void {
-    const { circuitJson, receiverPaths, artifactPrefix } = this.input
-    const value: ChannelNetlist = Object.freeze({
-      circuitJson,
-      receiverPaths,
-      ...snapshot({
-        plan,
-        nodeMap: nodes.mapping,
-        groundSourcePortId: nodes.groundSourcePortId,
-        electricalLines,
-        models: this.models.map(
-          ({
-            name,
-            source,
-            spicePinMapping,
-            metadata,
-            warnings,
-            sourceEvidence,
-          }): ChannelBuffer => ({
-            name,
-            source,
-            spicePinMapping,
-            metadata,
-            warnings,
-            sourceEvidence,
-          }),
-        ),
-      }),
+    const {
+      id,
+      probes,
+      durationSeconds,
+      startTimeSeconds,
+      maxStepSeconds,
+      states,
+      stimuli,
+    } = experiment
+    const netlist = snapshot<Netlist>({
+      probes,
+      nodeMap: nodes.mapping,
+      groundSourcePortId: nodes.groundSourcePortId,
+      electricalLines,
+      models: this.models.map(
+        ({
+          name,
+          source,
+          spicePinMapping,
+          metadata,
+          warnings,
+          sourceEvidence,
+        }) => ({
+          name,
+          source,
+          spicePinMapping,
+          metadata,
+          warnings,
+          sourceEvidence,
+        }),
+      ),
     })
     const assembly = ibisAssembly({ models: this.models, experiment: scope })
     const nodeMapArtifact = rootScope("simulation")
-      .child(artifactPrefix)
+      .child(this.input.artifactPrefix)
       .json("electrical-node-map.json", {
         nodes: nodes.mapping,
         channelReferenceSourcePortId: nodes.groundSourcePortId,
       })
+    this.artifacts = snapshot([
+      ...sources.artifacts,
+      ...assembly.artifacts,
+      nodeMapArtifact,
+    ])
     this.output = Object.freeze({
-      value,
-      artifacts: snapshot([
-        ...sources.artifacts,
-        ...assembly.artifacts,
-        nodeMapArtifact,
-      ]),
+      ...this.input,
+      timing: Object.freeze({
+        ...this.input.timing,
+        durationSeconds,
+        startTimeSeconds,
+        maxStepSeconds,
+      }),
+      controls: snapshot({ ...this.input.controls, [id]: { states, stimuli } }),
+      netlist,
     })
   }
 
   /** Return the completed netlist and its artifacts. */
-  override getOutput(): Produced<ChannelNetlist> {
+  override getOutput(): Experiment {
     if (!this.output) throw new Error("Channel netlist is incomplete")
     return this.output
+  }
+
+  /** Files emitted by model compilation and node allocation. */
+  getArtifacts(): readonly Artifact[] {
+    return this.artifacts
   }
 
   /** Return the captured solver input. */
@@ -245,9 +235,8 @@ export class ChannelNetlistSolver extends BaseSolver {
    * Draw compiled buffers at their signal pins and rail pins as grey dots.
    * Missing buffers are outlined in red.
    */
-  protected visualizeNetlist(
-    copperScope: Snapshot<CopperScope>,
-  ): GraphicsObject {
+  override visualize(): GraphicsObject {
+    const copperScope = this.input.scope
     const circuit = cloneCircuitJson(this.input.circuitJson)
     const view = routeView({ circuit, scope: copperScope })
     let drawing = routeBoardDrawing({ circuit, scope: copperScope })
@@ -301,7 +290,7 @@ export class ChannelNetlistSolver extends BaseSolver {
               direction: routePinDirection({ circuit, view, pin: point }),
               color: net?.color ?? routeTones.copper,
               driver: Boolean(
-                this.state?.plan.states.some(
+                this.state?.experiment.states.some(
                   (state) => state.source_port_id === id && state.is_output,
                 ),
               ),
@@ -352,7 +341,7 @@ interface PortOutlineContext {
   pcbPorts: ReadonlyMap<PcbPort["source_port_id"], PcbPort>
   components: ReadonlyMap<
     PcbComponent["pcb_component_id"],
-    Snapshot<PcbComponent>
+    Readonly<PcbComponent>
   >
   unit: number
 }

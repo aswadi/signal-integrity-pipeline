@@ -8,7 +8,7 @@ export function routedStageDocumentation(): string {
   const table = ["| # | Stage solver |", "|---|---|", ...rows].join("\n")
 
   const nodes = names.map((name, i) => {
-    let step = "Plan one transient channel simulation per step"
+    let step = "Attach one Experiment per declared run"
     if (i > 0) step = "All planned channel simulations, one item per step"
     if (name === "ChannelNetlistSolver")
       step = "Compile one IBIS model per step"
@@ -17,10 +17,20 @@ export function routedStageDocumentation(): string {
     return `  s${i}["${name}<br/>${step}"]`
   })
   const nextStages = names.slice(1)
-  const edges = nextStages.map((_, i) => `  s${i} --> s${i + 1}`)
+  const handoffs = ["Experiments", "Copper", "Rlgc", "Netlist", "Deck"]
+  const edges = nextStages.map(
+    (_, i) => `  s${i} -->|"${handoffs[i]}"| s${i + 1}`,
+  )
   const lastIndex = names.length - 1
   const nativeEdge = `  s${lastIndex} <-->|"await RunSolver"| engine["local native ngspice"]`
-  const flow = ["flowchart LR", ...nodes, ...edges, nativeEdge].join("\n")
+  const flow = [
+    "flowchart LR",
+    ...nodes,
+    '  board["Board"] --> s0',
+    ...edges,
+    nativeEdge,
+    `  s${lastIndex} -->|"Capture"| output["Inspection and sealed artifact ledger"]`,
+  ].join("\n")
 
   const transitions = nextStages.map(
     (name, i) => `  ${names[i]} --> ${name}: all channel simulations completed`,

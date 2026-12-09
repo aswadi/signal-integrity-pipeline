@@ -17,8 +17,7 @@ test("summarizes a receiver path that exceeds the detailed row limit", async () 
   })
   solver.solve()
   assert.equal(
-    solver.getOutput().value[0].bindings.receiverPaths[0].sourceTraceIds
-      ?.length,
+    solver.getOutput().experiments![0].receiverPaths[0].sourceTraceIds?.length,
     5,
   )
   const drawing = solver.visualize()

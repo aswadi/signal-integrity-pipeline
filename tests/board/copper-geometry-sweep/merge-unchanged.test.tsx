@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { extractCopperGeometry } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -29,7 +29,7 @@ test("coalesces intervals split by an unused reference boundary", async () => {
   })
   const { sections, pours } = extractCopperGeometry({
     circuit,
-    copperScope: getCopperGeometryExtractionInput({ circuit }).copperScope,
+    copperScope: copperExperiment({ circuit }).scope,
   })
   assert.equal(pours.length, 2)
   assert.deepEqual(

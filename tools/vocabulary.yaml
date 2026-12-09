@@ -80,6 +80,7 @@ domain:
   contrast: relative permittivity difference across a dielectric interface
   control: pin enable state or drive timing for a simulation
   coplanar: lying in the same plane
+  cross: across the route, as in a transverse cross-section
   copper: the metal shapes on the board: traces, pours, pads and vias
   term: an electrical quantity in a package matrix or scalar parasitic model
   cutoff: the last measured sample time kept before a waveform tail is held
@@ -313,7 +314,7 @@ general:
   - describe
   # actions
   - accept acquire activate add advance apply assert assess attach begin build change check clean clip
-  - close compare compile connect contain convert create cross define derive display draw emit end exit
+  - close compare compile connect contain convert create define derive display draw emit end exit
   - expect fail fall find finish flip flush generate get has inspect invoke is link load locate match measure
   - merge normalize omit override parse produce quote raise read receive reduce refine register remove rename
   - replace reset resolve rise run save select set shift skip solve sort split start supply test transmit

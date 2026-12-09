@@ -1,7 +1,8 @@
 import { simulation } from "@tscircuit/core"
 import type React from "react"
 import { Fragment } from "react"
-import type { RunControls } from "../../src/simulation"
+import type { Control } from "../../src/model"
+
 import { routedVisualIbis } from "./routed-visual-fixture"
 import { Reference } from "./signal-parts"
 import { prepareChannelSimulations, renderSignals } from "./signal-render"
@@ -186,8 +187,8 @@ export function ParallelBus({
 /** Capture timing and lowered controls for the bus's DQ1 aggressor. */
 interface ParallelBusAggressorControls {
   durationSeconds: number
-  state: RunControls["states"][number] | undefined
-  stimulus: RunControls["stimuli"][number] | undefined
+  state: Control["states"][number] | undefined
+  stimulus: Control["stimuli"][number] | undefined
 }
 
 /** Render the bus through core and read the controls for TX.DQ1. */

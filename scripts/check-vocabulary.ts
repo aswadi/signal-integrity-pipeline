@@ -676,6 +676,48 @@ export function loadVocabulary(root: string): Vocabulary {
   }
 }
 
+/** The model only declares named domain types and re-exports them from its index. */
+export function checkModelVocabulary({
+  file,
+  text,
+  vocab,
+}: {
+  file: string
+  text: string
+  vocab: Vocabulary
+}): void {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest)
+  if (file === "index.ts") {
+    for (const statement of source.statements) {
+      if (!ts.isExportDeclaration(statement) || !statement.isTypeOnly)
+        throw new Error("model index must contain only type re-exports")
+    }
+    return
+  }
+
+  const declarations = source.statements.filter(
+    (statement) =>
+      !ts.isImportDeclaration(statement) || !statement.importClause?.isTypeOnly,
+  )
+  const [type] = declarations
+  if (
+    declarations.length !== 1 ||
+    !(ts.isTypeAliasDeclaration(type) || ts.isInterfaceDeclaration(type)) ||
+    !hasExport(type) ||
+    ts
+      .getModifiers(type)
+      ?.some((modifier) => modifier.kind === ts.SyntaxKind.DefaultKeyword)
+  )
+    throw new Error("expected a single named type export")
+  const words = splitWords(type.name.text)
+  const filename = `${words.join("-")}.ts`
+  if (file !== filename) throw new Error(`expected filename ${filename}`)
+  for (const word of words) {
+    if (!vocab.domain.has(word) && !vocab.abbreviations.has(word))
+      throw new Error(`"${word}" must be a domain word or abbreviation`)
+  }
+}
+
 /** Collects every counted name under <root>/src and scores it against <root>/tools/vocabulary.yaml. */
 export function scoreProject({
   root,
@@ -687,12 +729,24 @@ export function scoreProject({
   root = resolve(root)
   const vocab = loadVocabulary(root)
   const src = join(root, "src")
-  const entries = sourceFiles(src).flatMap((file) =>
-    collectNames({ file, text: readFileSync(file, "utf8") }).map((n) => ({
-      module: moduleOf(src, file),
-      ...n,
-    })),
-  )
+  const entries = sourceFiles(src).flatMap((file) => {
+    const module = moduleOf(src, file)
+    const text = readFileSync(file, "utf8")
+    if (module === "model") {
+      try {
+        checkModelVocabulary({
+          file: toPosix(relative(join(src, "model"), file)),
+          text,
+          vocab,
+        })
+      } catch (error) {
+        throw new Error(
+          `${toPosix(relative(root, file))}: ${(error as Error).message}`,
+        )
+      }
+    }
+    return collectNames({ file, text }).map((name) => ({ module, ...name }))
+  })
   return scoreNames({ entries, vocab, limit })
 }
 

@@ -7,28 +7,21 @@ import {
   getViaPolygon,
 } from "@tscircuit/circuit-json-util"
 import type { PcbPort } from "circuit-json"
-import type { Snapshot } from "../kernel"
-import {
-  type ConnectivityMap,
-  getTraceMembers,
-  type SourceConnectionGroup,
-  sourceNetMembers,
-} from "./connectivity"
+import type { Copper, Scope } from "../model"
+import type { ConnectivityMap } from "./connectivity"
+import { getTraceMembers } from "./connectivity/get-trace-members"
+import type { SourceConnectionGroup } from "./connectivity/source-connection-group"
+import { sourceNetMembers } from "./connectivity/source-net-members"
+import { getViaMembers } from "./copper/get-via-members"
 import {
   getWireOutlines,
   type WireOutline,
 } from "./copper-geometry-contact-outlines"
 import { CONTACT_TOLERANCE_MM } from "./copper-geometry-pad-contact"
 import type { WireChord } from "./copper-geometry-simplify"
-import type {
-  CopperVia,
-  ExtractedCopper,
-  PadContact,
-  TraceWire,
-} from "./copper-geometry-types"
+import type { CopperVia, PadContact, TraceWire } from "./copper-geometry-types"
 import type { UnionedWire } from "./copper-geometry-union"
-import { getViaMembers } from "./copper-geometry-vias"
-import type { CopperScope } from "./geometry/scope"
+
 import type { LayerRef } from "./schema"
 
 /** A pad outline in contact with zero or more planar conductors. */
@@ -39,7 +32,7 @@ interface PadOutline {
 }
 
 /** Physical pad contacts and modeled wires with their endpoint flags. */
-type PadContacts = Pick<ExtractedCopper, "wires" | "padContacts">
+type PadContacts = Pick<Copper, "wires" | "padContacts">
 
 /** Read physical pads and plated holes connected to PCB ports. */
 function getPadOutlines(db: ReturnType<typeof cju>): PadOutline[] {
@@ -157,7 +150,7 @@ export function resolvePadContacts({
   chords: WireChord[]
   mergedWires: UnionedWire[]
   vias: CopperVia[]
-  copperScope: Snapshot<CopperScope>
+  copperScope: Scope
 }): PadContacts {
   const pads = getPadOutlines(db)
   const wireOutlines = getWireOutlines({ mergedWires, chords, copperScope })

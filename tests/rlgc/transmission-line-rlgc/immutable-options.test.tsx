@@ -1,10 +1,10 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
-import { renderTransmissionLineRlgcInput } from "../../fixtures/transmission-line-rlgc"
+import { renderTransmissionLineExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("captures constructor options before stepping and freezes the published result", async () => {
-  const input = await renderTransmissionLineRlgcInput()
+  const input = await renderTransmissionLineExperiment()
   const baseline = new TransmissionLineRlgcSolver(input)
   baseline.solve()
   const materials = {
@@ -20,8 +20,10 @@ test("captures constructor options before stepping and freezes the published res
   materials.maskThicknessMm = 0.03
   solver.solve()
   const output = solver.getOutput()
-  assert.deepEqual(output, baseline.getOutput())
+  assert.deepEqual(output.rlgc, baseline.getOutput().rlgc)
+  assert.deepEqual(solver.getArtifacts(), baseline.getArtifacts())
+  assert.equal(output.panelsPerEdge, 12)
   assert(Object.isFrozen(output))
-  assert(Object.isFrozen(output.artifacts))
+  assert(Object.isFrozen(solver.getArtifacts()))
   assert(Object.isFrozen(solver.getConstructorParams()[0]))
 })

@@ -1,6 +1,7 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import { type CrossSection, calculateRlgc } from "../../../src/rlgc"
+import type { CrossSection } from "../../../src/model"
+import { calculateRlgc } from "../../../src/rlgc"
 import {
   centred,
   copper,

@@ -1,34 +1,18 @@
 import {
-  type CircuitJson,
   type SimulationPcbTransientChannelSimulation,
-  type SourcePortId,
+  type SimulationPcbTransientChannelSimulationId,
   validateCircuitRecords,
 } from "../../board"
-import {
-  captureIbisSources,
-  type IbisSources,
-  validateIbisSwitchingCoefficientTolerance,
-} from "../../buffers"
-import { type SafeId, safeId, snapshot } from "../../kernel"
-import type { DielectricMaterials } from "../../rlgc"
-import { listChannelSimulations, validateNearbyGapMm } from "../signals"
-
-/** Board and model sources supplied to channel simulation planning. */
-export interface TransientChannelSimulationPlanInput {
-  readonly circuitJson: CircuitJson
-  readonly ibisSources: Readonly<IbisSources>
-  /** Maximum absolute IBIS switching-coefficient interpolation error. Defaults to 0.001. Use 0 to retain all knots. */
-  readonly ibisSwitchingCoefficientTolerance?: number
-  readonly nearbyGapMm?: number
-  readonly captureDrivers?: boolean
-  readonly disabledAggressorPorts?: readonly SourcePortId[]
-  readonly materials?: DielectricMaterials
-}
+import { validateIbisSwitchingCoefficientTolerance } from "../../buffers"
+import { safeId } from "../../kernel"
+import type { Board } from "../../model"
+import { listChannelSimulations } from "../signals"
+import { validateNearbyGapMm } from "../validate-nearby-gap-mm"
 
 /** A named simulation declaration and its validated artifact ID. */
 export interface ValidatedChannelSimulation {
   channelSimulation: SimulationPcbTransientChannelSimulation
-  simulationPcbTransientChannelSimulationId: SafeId
+  simulationPcbTransientChannelSimulationId: SimulationPcbTransientChannelSimulationId
 }
 
 /** Validated nearby copper gap and ordered declarations after board validation. */
@@ -42,35 +26,19 @@ export function validatePlanningBoard({
   circuitJson,
   ibisSwitchingCoefficientTolerance,
   nearbyGapMm,
-}: TransientChannelSimulationPlanInput): ValidatedBoard {
+}: Board): ValidatedBoard {
   validateCircuitRecords(circuitJson)
   validateIbisSwitchingCoefficientTolerance(ibisSwitchingCoefficientTolerance)
   const channelSimulations = listChannelSimulations(circuitJson).map(
     (channelSimulation) => ({
       channelSimulation,
-      simulationPcbTransientChannelSimulationId: safeId({
-        raw: channelSimulation.simulation_pcb_transient_channel_simulation_id,
-        field: "simulationPcbTransientChannelSimulationId",
-      }),
+      simulationPcbTransientChannelSimulationId: safeId(
+        channelSimulation.simulation_pcb_transient_channel_simulation_id,
+      ),
     }),
   )
   return {
     channelSimulations,
     nearbyGapMm: validateNearbyGapMm(nearbyGapMm),
   }
-}
-
-/** Isolate the board while leaving IBIS validation to the referenced model loader. */
-export function capturePlanInput(
-  input: TransientChannelSimulationPlanInput,
-): TransientChannelSimulationPlanInput {
-  return Object.freeze({
-    circuitJson: structuredClone(input.circuitJson),
-    nearbyGapMm: input.nearbyGapMm,
-    ibisSwitchingCoefficientTolerance: input.ibisSwitchingCoefficientTolerance,
-    captureDrivers: input.captureDrivers,
-    disabledAggressorPorts: snapshot(input.disabledAggressorPorts),
-    materials: snapshot(input.materials),
-    ibisSources: captureIbisSources(input.ibisSources),
-  })
 }

@@ -1,19 +1,19 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
+import type { Rlgc } from "../../../src/model"
 import {
   type SolvedWireSection,
-  type TransmissionLineRlgc,
   TransmissionLineRlgcSolver,
 } from "../../../src/rlgc"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
-import { solveBoardCopperGeometry } from "../../fixtures/transmission-line-rlgc"
+import { solveCopperExperiment } from "../../fixtures/transmission-line-rlgc"
 
 /** The fields used to relate the published artifact to the input sections. */
-type PublishedCoupling = Pick<TransmissionLineRlgc, "pairCouplings"> & {
+type PublishedCoupling = Pick<Rlgc, "pairCouplings"> & {
   solvedWireSections: Pick<
     SolvedWireSection,
     "wireSectionIndex" | "startMm" | "endMm" | "references"
@@ -45,24 +45,20 @@ test("identifies the input section of each pair across a reference handoff", asy
       </>
     ),
   })
-  const copper = solveBoardCopperGeometry(
-    getCopperGeometryExtractionInput({ circuit }),
-  )
-  const { sections } = copper.geometry
+  const copper = solveCopperExperiment(copperExperiment({ circuit }))
+  const { sections } = copper.copper!
   assert.equal(sections.length, 2)
   assert.deepEqual(
     sections.map(({ references }) => references[0].layer),
     ["bottom", "inner1"],
   )
   const solver = new TransmissionLineRlgcSolver({
-    copperGeometry: copper,
+    ...copper,
     artifactPrefix: "test",
   })
   solver.solve()
-  const {
-    value: output,
-    artifacts: [artifact],
-  } = solver.getOutput()
+  const output = solver.getOutput().rlgc!
+  const [artifact] = solver.getArtifacts()
   assert.deepEqual(
     output.pairCouplings.map((pair) => pair.wireSectionIndex),
     [0, 1],

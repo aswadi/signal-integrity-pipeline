@@ -1,3 +1,5 @@
+import { validateIbisSwitchingCoefficientTolerance } from "./validate-ibis-switching-coefficient-tolerance"
+
 /** Allow 0.1% of a full-scale pullup or pulldown coefficient as interpolation error. */
 const DEFAULT_SWITCHING_COEFFICIENT_TOLERANCE = 1e-3
 
@@ -110,18 +112,6 @@ function thinSwitchingLine({
   if (retained.size === points.length) return line
   const body = tokens.filter((_, index) => retained.has(Math.floor(index / 2)))
   return `${line.slice(0, start)}${body.join(" ")})`
-}
-
-/** Reject invalid explicit tolerances before planning or simplifying IBIS sources. */
-export function validateIbisSwitchingCoefficientTolerance(
-  tolerance: number | undefined,
-): void {
-  if (tolerance === undefined) return
-  if (!Number.isFinite(tolerance) || tolerance < 0) {
-    throw new RangeError(
-      "ibisSwitchingCoefficientTolerance must be finite and nonnegative",
-    )
-  }
 }
 
 /** Simplify the compiled IBIS sources before assembly creates ngspice breakpoints. */

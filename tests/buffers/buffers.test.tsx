@@ -5,7 +5,7 @@ import { cloneCircuitJson } from "../../src/board"
 import { compileBuffers, validateIbisSources } from "../../src/buffers"
 import { rootScope, sha256 } from "../../src/kernel"
 import { generalDeclarations, modelRunDefinition } from "../../src/simulation"
-import { plannedBindings, renderSignals } from "../fixtures/signal-render"
+import { plannedExperiment, renderSignals } from "../fixtures/signal-render"
 import Single from "../fixtures/unit-single-ended"
 
 const modelDir = process.env.IBIS_MODEL_DIR || "models"
@@ -15,7 +15,7 @@ const description =
 test(description, async () => {
   const bytes = await readFile(`${modelDir}/sn74lvc1g04.ibs`)
   const ibis = { "models/sn74lvc1g04.ibs": bytes }
-  const bindings = plannedBindings({
+  const bindings = plannedExperiment({
     circuitJson: await renderSignals({ tree: <Single /> }),
     ibisSources: ibis,
   })
@@ -32,7 +32,7 @@ test(description, async () => {
   })
   const compiled = compileBuffers({
     validated: validated.value,
-    plans: declarations.plans,
+    plans: declarations.experiments,
     define: modelRunDefinition,
   })
   for (const model of compiled[0]) {

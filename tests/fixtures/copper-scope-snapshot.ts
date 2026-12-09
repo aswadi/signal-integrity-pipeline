@@ -13,8 +13,8 @@ import type {
   PcbTrace,
   Point,
 } from "circuit-json"
-import { channelCopperScopeWithBounds } from "../../src/board/geometry/scope"
-import type { CopperBox } from "../../src/board/geometry/scope-bounds"
+import { channelCopperScopeWithBounds } from "../../src/board/geometry/channel-copper-scope-with-bounds"
+import type { CopperBox } from "../../src/board/geometry/copper-box"
 import { scopeOptions } from "./copper-scope-board"
 import "./extend-expect-circuit-snapshot"
 

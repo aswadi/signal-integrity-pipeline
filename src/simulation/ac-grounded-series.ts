@@ -1,15 +1,13 @@
 import { multiply, transpose } from "../extraction"
-import { type Matrix, type Snapshot, snapshot, symmetrize } from "../kernel"
+import { type Matrix, snapshot, symmetrize } from "../kernel"
 import { calculateMatrixInverse, type RlgcMatrices } from "../rlgc"
 
 /** Inductance and skin resistance in the original conductor indexing after projection. */
-type AcGroundedSeriesMatrices = Snapshot<
-  Pick<
-    RlgcMatrices,
-    | "externalInductanceHenriesPerMeter"
-    | "totalSkinResistanceOhmsPerMeterPerSqrtHz"
-    | "conductorSkinResistanceOhmsPerMeterPerSqrtHz"
-  >
+type AcGroundedSeriesMatrices = Pick<
+  RlgcMatrices,
+  | "externalInductanceHenriesPerMeter"
+  | "totalSkinResistanceOhmsPerMeterPerSqrtHz"
+  | "conductorSkinResistanceOhmsPerMeterPerSqrtHz"
 >
 
 /** Apply the same current projection to both axes and remove rounding asymmetry. */
@@ -18,7 +16,7 @@ function projectMatrix({
   conductorCurrents,
   transposedCurrents,
 }: {
-  matrix: Snapshot<Matrix>
+  matrix: readonly (readonly number[])[]
   conductorCurrents: Matrix
   transposedCurrents: Matrix
 }): Matrix {
@@ -35,7 +33,7 @@ export function projectAcGroundedSeries({
   rlgcMatrices,
   groundedConductorIndices,
 }: {
-  rlgcMatrices: Snapshot<RlgcMatrices>
+  rlgcMatrices: RlgcMatrices
   groundedConductorIndices: readonly number[]
 }): AcGroundedSeriesMatrices {
   const {

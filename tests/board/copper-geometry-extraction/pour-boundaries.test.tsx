@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -26,13 +26,13 @@ test("draws the three reference intervals across a copper cutout", async () => {
     ),
   })
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({
+    copperExperiment({
       circuit,
       required: ["CrossingStart", "CrossingEnd"],
     }),
   )
   solver.solve()
-  const { sections } = solver.getOutput().value.geometry
+  const { sections } = solver.getOutput().copper!
   assert.equal(sections.length, 3)
   assert(sections[1].references[0].lateralGapMm)
   await expect(solver.visualize()).toMatchGraphicsSvg(import.meta.path, {

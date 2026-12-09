@@ -18,15 +18,14 @@ test("rejects an ideal bypass past the declared receiver", async () => {
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
-  assert.equal(bindings.traceContacts.length, 2)
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.traceContacts.length, 2)
   expect(circuitJson).toMatchPcbSnapshot(import.meta.path)
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     { domain: "simulation", code: "channel_short" },
   )

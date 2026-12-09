@@ -4,7 +4,7 @@ import { cju } from "@tscircuit/circuit-json-util"
 import { extractCopperGeometry } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -36,8 +36,7 @@ test("uses one physical via when its source trace and nearby center match the ro
   })
   const { vias } = extractCopperGeometry({
     circuit: board,
-    copperScope: getCopperGeometryExtractionInput({ circuit: board })
-      .copperScope,
+    copperScope: copperExperiment({ circuit: board }).scope,
   })
   assert.deepEqual(
     vias.map(({ pcbViaId, outerDiameterMm }) => [pcbViaId, outerDiameterMm]),

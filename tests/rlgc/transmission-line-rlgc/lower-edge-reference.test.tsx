@@ -3,10 +3,10 @@ import assert from "node:assert/strict"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
-import { solveBoardCopperGeometry } from "../../fixtures/transmission-line-rlgc"
+import { solveCopperExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("keeps dielectric above a lower edge projected to its copper underside", async () => {
   // With the preset's 0.0994 mm gap and 0.0152 mm inner copper, the
@@ -29,10 +29,9 @@ test("keeps dielectric above a lower edge projected to its copper underside", as
       />
     ),
   })
-  const copperGeometry = solveBoardCopperGeometry(
-    getCopperGeometryExtractionInput({ circuit }),
-  )
-  const { geometry } = copperGeometry
+  const copperGeometry = solveCopperExperiment(copperExperiment({ circuit }))
+  const { copper: geometry } = copperGeometry
+  assert.ok(geometry)
   const referenceCopper = geometry.stackup.copperLayers.find(
     ({ name }) => name === "inner1",
   )
@@ -47,19 +46,17 @@ test("keeps dielectric above a lower edge projected to its copper underside", as
 
   // Use the exact coincidence in the stage input, removing core's rounding of the outline.
   const solver = new TransmissionLineRlgcSolver({
-    copperGeometry: {
-      ...copperGeometry,
-      geometry: {
-        ...geometry,
-        sections: [
-          { ...section, references: [{ ...reference, surfaceZMm: zMinMm }] },
-        ],
-      },
+    ...copperGeometry,
+    copper: {
+      ...geometry,
+      sections: [
+        { ...section, references: [{ ...reference, surfaceZMm: zMinMm }] },
+      ],
     },
     artifactPrefix: "test",
   })
   solver.solve()
-  const [solvedSection] = solver.getOutput().value.solvedWireSections
+  const [solvedSection] = solver.getOutput().rlgc!.solvedWireSections
   const { dielectricLossFaradsPerMeter } = solvedSection.rlgcMatrices
   assert(dielectricLossFaradsPerMeter[0][0] > 0)
 })

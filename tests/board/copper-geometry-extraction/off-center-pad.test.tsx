@@ -4,7 +4,7 @@ import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperPad,
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -18,7 +18,7 @@ test("accepts a required pad overlapping the middle of a wire", async () => {
     ),
   })
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({ circuit, required: ["Offset"] }),
+    copperExperiment({ circuit, required: ["Offset"] }),
   )
   assert.doesNotThrow(() => solver.solve())
 })

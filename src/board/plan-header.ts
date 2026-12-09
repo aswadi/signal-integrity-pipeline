@@ -1,4 +1,7 @@
 import type { Line, Rect, Text } from "graphics-debug"
+import { estimateTextWidthEms } from "./plan/estimate-text-width-ems"
+import { getPlanTextSizeMm } from "./plan/get-plan-text-size-mm"
+import { wrapPlanText } from "./plan/wrap-plan-text"
 import type { PlanFrame } from "./plan-view"
 import { type PlanVisualDiagnostic, planColors } from "./plan-visual-types"
 
@@ -22,12 +25,12 @@ interface PlanHeader {
   texts: Text[]
 }
 
-/** Keep secondary text proportional to the physical board width. */
-const BOARD_WIDTH_IN_TEXT_UNITS = 52
 /** Gap between the board and its surrounding text bands, in text-size units. */
 export const PLAN_BAND_GAP = 1.54
+
 /** Vertical spacing of consecutive text rows, in text-size units. */
 export const PLAN_LINE_STEP = 1.31
+
 /** Readable scale-bar lengths in millimetres. */
 const SCALE_LENGTHS_MM = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100]
 
@@ -42,51 +45,6 @@ function getScaleLengthMm(widthMm: number): number {
       return length
     return best
   })
-}
-
-/** Use the same secondary text size for header lines and board labels. */
-export function getPlanTextSizeMm(widthMm: number): number {
-  return widthMm / BOARD_WIDTH_IN_TEXT_UNITS
-}
-
-/** Estimate sans-serif glyph widths in ems for the header and board labels. */
-export function estimateTextWidthEms(text: string): number {
-  let widthEms = 0
-  for (const char of text) {
-    if (" .,:;!'ijlI|·".includes(char)) widthEms += 0.34
-    else if ("mwMW@".includes(char) || char > "~") widthEms += 1
-    else if (char.toUpperCase() === char) widthEms += 0.74
-    else widthEms += 0.61
-  }
-  return widthEms
-}
-
-/** Wrap at spaces and split individual words only when they exceed the frame. */
-export function wrapPlanText({
-  text,
-  maxWidthEms,
-}: {
-  text: string
-  maxWidthEms: number
-}): string[] {
-  const lines: string[] = []
-  let line = ""
-  for (let word of text.split(" ")) {
-    if (estimateTextWidthEms(line + word) <= maxWidthEms) {
-      line += `${word} `
-      continue
-    }
-    if (line) lines.push(line.trimEnd())
-    while (estimateTextWidthEms(word) > maxWidthEms) {
-      let end = 1
-      while (estimateTextWidthEms(word.slice(0, end + 1)) <= maxWidthEms) end++
-      lines.push(word.slice(0, end))
-      word = word.slice(end)
-    }
-    line = `${word} `
-  }
-  if (line.trimEnd()) lines.push(line.trimEnd())
-  return lines
 }
 
 /** A wrapped header row with its font size and optional hover diagnostic. */

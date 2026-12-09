@@ -4,7 +4,7 @@ import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperPad,
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -22,13 +22,13 @@ test("marks an endcap overlapping an off-center same-net pad", async () => {
       </>
     ),
   })
-  const input = getCopperGeometryExtractionInput({
+  const input = copperExperiment({
     circuit,
     required: ["Offset"],
   })
   const solver = new CopperGeometryExtractionSolver(input)
   solver.solve()
-  const { geometry } = solver.getOutput().value
+  const geometry = solver.getOutput().copper!
   const wire = geometry.wires.find(
     ({ endPoint }) => endPoint[0] === 0 && endPoint[1] === 0,
   )

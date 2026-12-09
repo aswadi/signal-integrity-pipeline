@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -32,13 +32,13 @@ test("draws a partial union and the wire approaching a via", async () => {
     ),
   })
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({
+    copperExperiment({
       circuit,
       required: ["MainStart", "ViaStart", "ViaEnd"],
     }),
   )
   solver.solve()
-  const { wires, vias } = solver.getOutput().value.geometry
+  const { wires, vias } = solver.getOutput().copper!
   assert(wires.some((wire) => wire.joins?.length === 4))
   assert(vias.some((via) => via.layers.includes("inner1")))
   await expect(solver.visualize()).toMatchGraphicsSvg(import.meta.path, {

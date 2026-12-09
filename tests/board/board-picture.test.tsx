@@ -6,11 +6,9 @@ import { Resvg, type ResvgRenderOptions } from "@resvg/resvg-js"
 import type { GraphicsObject } from "graphics-debug"
 import React from "react"
 import { TwoTraceBoard } from "../../examples/routed/two-trace-board"
-import {
-  boardPicture,
-  boardPictureSvg,
-  boardPictureView,
-} from "../../src/board/board-picture"
+import { boardPicture } from "../../src/board/board-picture"
+import { boardPictureSvg } from "../../src/board/picture/board-picture-svg"
+import { boardPictureView } from "../../src/board/picture/board-picture-view"
 import { withPlanCaption } from "../fixtures/plan-caption"
 import {
   routedVisualFixture,

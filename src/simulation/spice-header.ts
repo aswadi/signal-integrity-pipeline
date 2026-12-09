@@ -1,19 +1,8 @@
-/** Start and end offsets in the source text. */
-export type StringOffsets = {
-  start: number
-  end: number
-}
-
-const SUBCIRCUIT_DIRECTIVE = ".subckt"
+import { skipWhitespace } from "./netlist/skip-whitespace"
+import { subcircuitNameRange } from "./netlist/subcircuit-name-range"
 
 /** JavaScript line feed, carriage return, line separator and paragraph separator. */
 const LINE_TERMINATORS = ["\n", "\r", "\u2028", "\u2029"]
-
-/** Read the subcircuit name from a single unindented SPICE declaration. */
-export function spiceSubcircuitName(line: string): string | undefined {
-  const name = subcircuitNameRange({ text: line, start: 0 })
-  return name && line.slice(name.start, name.end)
-}
 
 /** A SPICE subcircuit name and its unparsed terminal field. */
 type SpiceSubcircuitHeader = [name: string, terminals: string]
@@ -43,60 +32,6 @@ export function spiceSubcircuitHeader(
     ]
   }
   return null
-}
-
-/** Split whitespace-delimited SPICE fields, retaining an empty field for blank input. */
-export function spiceWords(text: string): string[] {
-  const words: string[] = []
-  let start = skipWhitespace({ text, start: 0 })
-  while (start < text.length) {
-    const end = skipWord({ text, start })
-    words.push(text.slice(start, end))
-    start = skipWhitespace({ text, start: end })
-  }
-  if (!words.length) return [""]
-  return words
-}
-
-/** Locate the name after an exact directive and a required whitespace separator. */
-function subcircuitNameRange({
-  text,
-  start,
-}: {
-  text: string
-  start: number
-}): StringOffsets | undefined {
-  const directiveEnd = start + SUBCIRCUIT_DIRECTIVE.length
-  if (text[directiveEnd]?.trim() !== "") return
-  for (let i = 0; i < SUBCIRCUIT_DIRECTIVE.length; i++) {
-    const expected = SUBCIRCUIT_DIRECTIVE[i]
-    if (
-      text[start + i] !== expected &&
-      text[start + i] !== expected.toUpperCase()
-    )
-      return
-  }
-  const nameStart = skipWhitespace({ text, start: directiveEnd })
-  if (nameStart === text.length) return
-  return { start: nameStart, end: skipWord({ text, start: nameStart }) }
-}
-
-/** Advance across whitespace recognized by JavaScript's string trimming. */
-function skipWhitespace({
-  text,
-  start,
-}: {
-  text: string
-  start: number
-}): number {
-  while (start < text.length && text[start].trim() === "") start++
-  return start
-}
-
-/** Advance to the whitespace after a word, or to the end of the string. */
-function skipWord({ text, start }: { text: string; start: number }): number {
-  while (start < text.length && text[start].trim() !== "") start++
-  return start
 }
 
 /** Recognize all JavaScript line terminators. */

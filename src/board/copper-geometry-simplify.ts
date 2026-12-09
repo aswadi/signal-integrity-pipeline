@@ -1,6 +1,7 @@
 import { hypotenuse } from "../kernel"
+import { measureChordDistanceMm } from "./copper/measure-chord-distance-mm"
 import type { TraceWire } from "./copper-geometry-types"
-import { measureChordDistanceMm, projectWire } from "./copper-geometry-wire"
+import { projectWire } from "./copper-geometry-wire"
 import type { CopperPoint } from "./geometry/types"
 
 /** Discard zero-length chords after simplification. */
@@ -9,7 +10,7 @@ const MIN_CHORD_LENGTH_MM = 1e-9
 const WIRE_JOIN_TOLERANCE_MM = 1e-7
 
 interface WireRun {
-  points: CopperPoint[]
+  points: TraceWire["startPoint"][]
   physicalWires: TraceWire[]
   toleranceMm: number
 }

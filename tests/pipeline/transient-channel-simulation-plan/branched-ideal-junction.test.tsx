@@ -17,13 +17,12 @@ test("successive routed branches share one transitive ideal junction", async () 
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
+  const [plan] = solver.getOutput().experiments!
   const { node } = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
-  const [driverTraceContacts, ...branchTraceContacts] = bindings.traceContacts
+  const [driverTraceContacts, ...branchTraceContacts] = plan.traceContacts
   assert.equal(branchTraceContacts.length, 2)
   const junction = node(driverTraceContacts.toSourcePortId)
   assert.notEqual(node(driverTraceContacts.fromSourcePortId), junction)
@@ -35,9 +34,7 @@ test("successive routed branches share one transitive ideal junction", async () 
     )
   }
   assert.deepEqual(
-    bindings.receiverPaths.map(
-      ({ sourceTraceIds }) => sourceTraceIds?.length ?? 1,
-    ),
+    plan.receiverPaths.map(({ sourceTraceIds }) => sourceTraceIds?.length ?? 1),
     [1, 2, 2],
   )
 })

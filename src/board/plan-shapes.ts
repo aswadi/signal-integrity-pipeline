@@ -5,35 +5,19 @@ import {
 } from "@flatten-js/core"
 import {
   type CircuitJsonUtilObjects,
-  getPlatedHolePolygon,
   getPourPolygon,
-  getSmtPadPolygon,
   roundedRectangle,
 } from "@tscircuit/circuit-json-util"
-import type { PcbPlatedHole, PcbSmtPad } from "circuit-json"
 import type { Point, Polygon, Viewbox } from "graphics-debug"
 import type { SourcePortId } from "./ids"
-import { getBoxPoints, type PlanPort, type PlanPorts } from "./plan-view"
+import { getBoxPoints } from "./plan/get-box-points"
+import { getPadOutline } from "./plan/get-pad-outline"
+import type { PlanPort, PlanPorts } from "./plan/index-plan-ports"
 import { type PlanPolygon, planPourFills } from "./plan-visual-types"
-
-/** Board pad records of either technology. */
-type PlanPad = PcbSmtPad | PcbPlatedHole
-
-/** Reuse the native PCB outline and the owning rotation for footprint-local polygon pads. */
-export function getPadOutline({
-  db,
-  pad,
-}: {
-  db: CircuitJsonUtilObjects
-  pad: PlanPad
-}): CopperPolygon {
-  if (pad.type === "pcb_smtpad") return getSmtPadPolygon(pad)
-  const component = db.pcb_component.get(pad.pcb_component_id || "")
-  return getPlatedHolePolygon(pad, component?.rotation)
-}
 
 /** Sample even short arcs at multiple vertices. */
 const MIN_ARC_SAMPLES = 4
+
 /** Draw curved boundaries with this many vertices per radian. */
 const ARC_SAMPLES_PER_RADIAN = 6
 
@@ -246,18 +230,4 @@ function buildPadShapes({
     }
   }
   return shapes
-}
-
-/** Flatten hole rings into a nonzero SVG fill. Retraced bridges have no fill area. */
-export function drawPlanPolygon(polygon: PlanPolygon): Polygon[] {
-  const { holes, ...outline } = polygon
-  if (!holes?.length) return [outline]
-  const anchor = outline.points[0]
-  const points = [...outline.points, anchor]
-  for (const hole of holes) points.push(...hole, hole[0], anchor)
-  return [
-    { ...outline, points, stroke: "none" },
-    { ...outline, fill: "none" },
-    ...holes.map((ring) => ({ ...outline, points: ring, fill: "none" })),
-  ]
 }

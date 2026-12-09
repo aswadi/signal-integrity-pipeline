@@ -7,7 +7,7 @@ import type {
   PcbTrace,
 } from "circuit-json"
 import { type CircuitJson, cloneCircuitJson } from "../../src/board"
-import type { TransientChannelSimulationPlan } from "../../src/pipeline"
+import type { Experiment } from "../../src/model"
 import { circuitNodes } from "../../src/simulation"
 import "./extend-expect-circuit-snapshot"
 
@@ -34,21 +34,20 @@ export function resolvePlanTraces({
   expectedTraceCount,
 }: {
   db: CircuitJsonUtilObjects
-  plan: TransientChannelSimulationPlan
+  plan: Experiment
   expectedTraceCount: number
 }): ResolvedPlanTrace[] {
-  const { bindings, sections } = plan
   const { node } = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
-  const { channelPcbTraceIds } = sections.copperScope
+  const { channelPcbTraceIds } = plan.scope
   assert.equal(channelPcbTraceIds.length, expectedTraceCount)
-  assert.equal(bindings.traceContacts.length, expectedTraceCount)
+  assert.equal(plan.traceContacts.length, expectedTraceCount)
   return channelPcbTraceIds.map((pcbTraceId) => {
     const pcbTrace = db.pcb_trace.get(pcbTraceId)
     assert.ok(pcbTrace?.source_trace_id)
-    const contacts = bindings.traceContacts.find(
+    const contacts = plan.traceContacts.find(
       ({ sourceTraceId }) => sourceTraceId === pcbTrace.source_trace_id,
     )
     assert.ok(contacts)
@@ -75,7 +74,7 @@ export function expectPlanPcbSnapshot({
   caption,
 }: {
   circuitJson: CircuitJson
-  plan: TransientChannelSimulationPlan
+  plan: Experiment
   expectedTraceCount: number
   testPath: string
   caption?: string

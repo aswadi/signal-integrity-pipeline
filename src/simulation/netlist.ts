@@ -1,21 +1,18 @@
-/* eslint-disable local/max-file-lines -- SPICE source generation and its shared deck namespacing stay together. */
-// Electrical sources and SPICE namespacing for the routed deck.
-import { type CircuitJsonUtilObjects, cju } from "@tscircuit/circuit-json-util"
+import { cju } from "@tscircuit/circuit-json-util"
 import type { SimulationVoltageSource } from "circuit-json"
-import {
-  type CircuitJson,
-  type PassiveBridge,
-  type SourceNetId,
-  type SourcePortId,
-  selectPort,
-} from "../board"
-import type { Snapshot } from "../kernel"
+import { type CircuitJson, selectPort } from "../board"
+import type { Modeling } from "../model"
 import { fail } from "./diagnostics"
-import type {
-  CircuitNodes,
-  ElectricalSources,
-  SimulationModeling,
-} from "./types"
+import { isSpiceLineBreak } from "./netlist/is-spice-line-break"
+import { isSpiceWordCharacter } from "./netlist/is-spice-word-character"
+import { isZeroOhmResistor } from "./netlist/is-zero-ohm-resistor"
+import { namespaceSpice } from "./netlist/namespace-spice"
+import { passiveSelectionComponents } from "./netlist/passive-selection-components"
+import { placedSubcircuitPins } from "./netlist/placed-subcircuit-pins"
+import { skipSpiceWhitespace } from "./netlist/skip-spice-whitespace"
+import { spiceTokenEnd } from "./netlist/spice-token-end"
+import { voltageSourceTerminals } from "./netlist/voltage-source-terminals"
+import type { CircuitNodes, ElectricalSources } from "./types"
 
 /** This many significant digits preserve double-precision values in SPICE decks. */
 const SPICE_SIGNIFICANT_DIGITS = 17
@@ -55,138 +52,6 @@ function value(options: ElectricalValue): string {
   ).toString()
 }
 
-/** The rewritten SPICE source and name of its prefixed wrapper. */
-type NamespacedSpice = {
-  source: string
-  wrapper: string
-}
-
-/**
- * Prefixes every subcircuit name in a converter library so several IBIS models can share one deck.
- * Also returns the prefixed name of the top-level wrapper to instantiate.
- */
-export function namespaceSpice({
-  source,
-  prefix,
-}: {
-  source: string
-  prefix: string
-}): NamespacedSpice {
-  const names: string[] = []
-  for (
-    let offset = source.indexOf(".");
-    offset !== -1;
-    offset = source.indexOf(".", offset + 1)
-  ) {
-    if (offset > 0 && !isSpiceLineBreak(source[offset - 1])) continue
-    const keywordEnd = offset + ".subckt".length
-    if (source.slice(offset, keywordEnd).toLowerCase() !== ".subckt") continue
-    const start = skipSpiceWhitespace({ source, start: keywordEnd })
-    const end = spiceTokenEnd({ source, start })
-    if (start === keywordEnd || start === end) continue
-    names.push(source.slice(start, end))
-    offset = end - 1
-  }
-  if (!names.length)
-    fail("ibis_contract", "Converter did not emit a SPICE component wrapper")
-
-  const renamed = new Map(
-    names.map((name) => [name.toLowerCase(), `${prefix}_${name}`]),
-  )
-  let output = ""
-  let copied = 0
-  while (copied < source.length) {
-    const start = skipSpiceWhitespace({ source, start: copied })
-    const end = spiceTokenEnd({ source, start })
-    const token = source.slice(start, end)
-    output += `${source.slice(copied, start)}${renamed.get(token.toLowerCase()) ?? token}`
-    copied = end
-  }
-  return { source: output, wrapper: `${prefix}_${names[0]}` }
-}
-
-/** Index after the whitespace that starts at the given offset. */
-function skipSpiceWhitespace({
-  source,
-  start,
-}: {
-  source: string
-  start: number
-}): number {
-  while (source[start]?.trim() === "") start++
-  return start
-}
-
-/** Index after the non-whitespace token that starts at the given offset. */
-function spiceTokenEnd({
-  source,
-  start,
-}: {
-  source: string
-  start: number
-}): number {
-  while (start < source.length && source[start].trim() !== "") start++
-  return start
-}
-
-/** SPICE terminal lists end at a carriage return or line feed. */
-const SPICE_TERMINAL_LINE_ENDINGS = "\r\n"
-/** SPICE statement scanning also recognizes the Unicode line and paragraph separators. */
-const SPICE_LINE_ENDINGS = `${SPICE_TERMINAL_LINE_ENDINGS}\u2028\u2029`
-
-/** Whether the previous character starts a new SPICE statement line. */
-function isSpiceLineBreak(char: string): boolean {
-  return SPICE_LINE_ENDINGS.includes(char)
-}
-
-/** Split the trimmed terminal list, preserving an empty terminal for an empty list. */
-function splitSpicePins(source: string): string[] {
-  if (source.length === 0) return [""]
-  const pins: string[] = []
-  for (let start = 0; start < source.length; ) {
-    const end = spiceTokenEnd({ source, start })
-    pins.push(source.slice(start, end))
-    start = skipSpiceWhitespace({ source, start: end })
-  }
-  return pins
-}
-
-/** Read terminals from the first placed subcircuit header with a name and terminal field. */
-export function placedSubcircuitPins(source: string): string[] | undefined {
-  for (
-    let start = source.indexOf(".");
-    start !== -1;
-    start = source.indexOf(".", start + 1)
-  ) {
-    if (start > 0 && !isSpiceLineBreak(source[start - 1])) continue
-    let keywordEnd = start + 1
-    while (isSpiceWordCharacter(source[keywordEnd])) keywordEnd++
-    if (source.slice(start + 1, keywordEnd).toLowerCase() !== "subckt") continue
-
-    const nameStart = skipSpiceWhitespace({ source, start: keywordEnd })
-    if (nameStart === keywordEnd) continue
-    const nameEnd = spiceTokenEnd({ source, start: nameStart })
-    if (nameEnd === source.length) continue
-
-    const pinsStart = skipSpiceWhitespace({ source, start: nameEnd })
-    if (pinsStart === source.length) {
-      // A spaces-only terminal field can follow the required separator.
-      for (let offset = nameEnd + 1; offset < source.length; offset++) {
-        if (!SPICE_TERMINAL_LINE_ENDINGS.includes(source[offset])) return [""]
-      }
-      continue
-    }
-    let pinsEnd = pinsStart
-    while (
-      pinsEnd < source.length &&
-      !SPICE_TERMINAL_LINE_ENDINGS.includes(source[pinsEnd])
-    )
-      pinsEnd++
-    return splitSpicePins(source.slice(pinsStart, pinsEnd).trim())
-  }
-  return undefined
-}
-
 /** Behavioral and controlled-source device prefixes excluded from placed passive subcircuits. */
 const UNSUPPORTED_SPICE_DEVICES = "BESGWFTbesgwft"
 
@@ -199,17 +64,6 @@ const unsupportedSpiceDirectives = [
   "ac",
   "dc",
 ]
-
-/** Check the ASCII letters, digits and underscore used in a directive name. */
-function isSpiceWordCharacter(char: string | undefined): boolean {
-  if (char === undefined) return false
-  return (
-    (char >= "A" && char <= "Z") ||
-    (char >= "a" && char <= "z") ||
-    (char >= "0" && char <= "9") ||
-    char === "_"
-  )
-}
 
 /** Find directives and device types excluded from placed passive subcircuits. */
 function hasUnsupportedPlacedSpice(source: string): boolean {
@@ -248,25 +102,6 @@ function dcSpiceTerminals(line: string): SpiceTerminalPair | undefined {
   const secondEnd = spiceTokenEnd({ source: line, start: second })
   if (secondEnd === line.length) return undefined
   return [line.slice(first, firstEnd), line.slice(second, secondEnd)]
-}
-
-/** A voltage source's serialized terminal ids, which may be absent on invalid input. */
-type VoltageSourceTerminals = [
-  positive: SourcePortId | SourceNetId | undefined,
-  negative: SourcePortId | SourceNetId | undefined,
-]
-
-/** Reads terminals from the Circuit JSON DC or AC source record. */
-export function voltageSourceTerminals(
-  source: SimulationVoltageSource,
-): VoltageSourceTerminals {
-  if (source.is_dc_source) {
-    return [
-      source.positive_source_port_id ?? source.positive_source_net_id,
-      source.negative_source_port_id ?? source.negative_source_net_id,
-    ]
-  }
-  return [source.terminal1_source_port_id, source.terminal2_source_port_id]
 }
 
 /** Formats the source's DC or square-wave expression for the SPICE deck. */
@@ -343,57 +178,6 @@ function voltageSourceExpression(source: SimulationVoltageSource): string {
   return `PULSE(${lowValue} ${highValue} ${delay} ${riseValue} ${fallValue} ${width} ${periodValue})`
 }
 
-type PassiveSourceComponent = Extract<
-  CircuitJson[number],
-  { type: "source_component" }
->
-type PassiveSelection = NonNullable<
-  SimulationModeling["passiveComponents"]
->[number]
-
-/** Match the same explicit passive selection during contact validation and deck generation. */
-export function passiveSelectionComponents({
-  components,
-  selection,
-}: {
-  components: readonly PassiveSourceComponent[]
-  selection: PassiveSelection
-}): PassiveSourceComponent[] {
-  return components.filter((component) => {
-    if (selection.sourceComponentId)
-      return component.source_component_id === selection.sourceComponentId
-    return component.name === selection.component
-  })
-}
-
-/** A built-in zero-ohm resistor is an ideal connection between its terminals. */
-function isZeroOhmResistor(component: PassiveSourceComponent): boolean {
-  return component.ftype === "simple_resistor" && component.resistance === 0
-}
-
-/** @internal Find selected two-terminal shorts whose built-in model is used. */
-export function selectedPassiveShorts({
-  db,
-  modeling,
-}: {
-  db: CircuitJsonUtilObjects
-  modeling: Snapshot<SimulationModeling>
-}): PassiveBridge[] {
-  const components = db.source_component.list()
-  return (modeling.passiveComponents ?? []).flatMap(
-    (selection): PassiveBridge[] => {
-      const selected = passiveSelectionComponents({ components, selection })
-      if (selected.length !== 1 || !isZeroOhmResistor(selected[0])) return []
-      const { source_component_id } = selected[0]
-      if (db.simulation_spice_subcircuit.getWhere({ source_component_id }))
-        return []
-      const ports = db.source_port.list({ source_component_id })
-      if (ports.length !== 2) return []
-      return [[ports[0].source_port_id, ports[1].source_port_id]]
-    },
-  )
-}
-
 /**
  * Turns physical voltage sources, declared supplies and selected passives into SPICE lines.
  * Fails when a source is shorted, floating or unsupported, because this backend never invents rails.
@@ -404,7 +188,7 @@ export function electricalSources({
   nodes,
 }: {
   circuit: CircuitJson
-  modeling: Snapshot<SimulationModeling>
+  modeling: Modeling
   nodes: CircuitNodes
 }): ElectricalSources {
   const sources: string[] = []

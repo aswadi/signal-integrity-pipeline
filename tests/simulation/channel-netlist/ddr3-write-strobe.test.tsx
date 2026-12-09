@@ -2,7 +2,7 @@ import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { Ddr3Signals } from "../../../examples/routed/ddr3-signals"
 import { ChannelNetlistSolver } from "../../../src/simulation"
-import { plannedBindings } from "../../fixtures/signal-render"
+import { plannedExperiment } from "../../fixtures/signal-render"
 import {
   loadVendorModel,
   vendorAvailable,
@@ -30,10 +30,10 @@ test.skipIf(!modelsAvailable)(
         ]),
       ),
     )
-    const bindings = plannedBindings({ circuitJson, ibisSources })
+    const bindings = plannedExperiment({ circuitJson, ibisSources })
     const solver = new ChannelNetlistSolver(bindings)
     solver.solve()
-    const { models } = solver.getOutput().value
+    const { models } = solver.getOutput().netlist!
     const strobeTails = models[0].metadata.switchingTails?.filter(
       ({ physicalPin }) => physicalPin === "P1" || physicalPin === "P2",
     )

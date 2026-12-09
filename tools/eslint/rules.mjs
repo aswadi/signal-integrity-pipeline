@@ -1,6 +1,6 @@
 // House lint rules that ESLint and its plugins do not ship. Wired up in eslint.config.mjs.
 import { existsSync } from "node:fs"
-import { join, relative, sep } from "node:path"
+import { basename, join, relative, sep } from "node:path"
 
 const MAX_LINES = 500
 const SNAPSHOT_DIRECTORY_SUFFIX = "-snapshots"
@@ -167,10 +167,179 @@ const typedSignature = {
   },
 }
 
+/** This syntax defines a callable in the enclosing scope. */
+const CALLABLE_DECLARATIONS = new Set([
+  "ClassDeclaration",
+  "FunctionDeclaration",
+  "TSDeclareFunction",
+])
+
+/** These expressions define a callable as a value. */
+const CALLABLE_EXPRESSIONS = new Set([
+  "ArrowFunctionExpression",
+  "ClassExpression",
+  "FunctionExpression",
+])
+
+/** TypeScript expression wrappers leave the underlying callable intact. */
+const EXPRESSION_WRAPPERS = new Set([
+  "TSAsExpression",
+  "TSInstantiationExpression",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion",
+])
+
+/** Finds the expression inside any TypeScript-only wrappers. */
+function unwrapExpression(node) {
+  while (node && EXPRESSION_WRAPPERS.has(node.type)) node = node.expression
+  return node
+}
+
+/** Returns the local identifiers defined with callable syntax by a declaration. */
+function callableBindings(declaration) {
+  if (declaration.type === "VariableDeclaration")
+    return declaration.declarations
+      .filter(
+        ({ id, init }) =>
+          id.type === "Identifier" &&
+          CALLABLE_EXPRESSIONS.has(unwrapExpression(init)?.type),
+      )
+      .map(({ id }) => id)
+  if (CALLABLE_DECLARATIONS.has(declaration.type) && declaration.id)
+    return [declaration.id]
+  return []
+}
+
+/** Returns the names of imported bindings that a barrel may re-export. */
+function importedBindings(body) {
+  return new Set(
+    body.flatMap((statement) =>
+      statement.type === "ImportDeclaration"
+        ? statement.specifiers.map(({ local }) => local.name)
+        : [],
+    ),
+  )
+}
+
+/** Returns local bindings that an index forwards to its consumers. */
+function forwardedBindings(body) {
+  return new Set(
+    body.flatMap((statement) => {
+      if (statement.type === "ExportNamedDeclaration" && !statement.source)
+        return statement.specifiers.map(({ local }) => local.name)
+      if (
+        statement.type === "ExportDefaultDeclaration" &&
+        statement.declaration.type === "Identifier"
+      )
+        return [statement.declaration.name]
+      return []
+    }),
+  )
+}
+
+/** An index may forward exports directly or through an imported binding. */
+function isBarrelStatement({ statement, imported, forwarded }) {
+  if (statement.type === "ImportDeclaration")
+    return (
+      statement.specifiers.length > 0 &&
+      statement.specifiers.every(({ local }) => forwarded.has(local.name))
+    )
+  if (statement.type === "ExportAllDeclaration") return true
+  if (statement.type === "ExportDefaultDeclaration")
+    return (
+      statement.declaration.type === "Identifier" &&
+      imported.has(statement.declaration.name)
+    )
+  return (
+    statement.type === "ExportNamedDeclaration" &&
+    !statement.declaration &&
+    (statement.source ||
+      statement.specifiers.every(({ local }) => imported.has(local.name)))
+  )
+}
+
+/** Resolves value exports to local callables and counts each binding once. */
+function exportedCallables(body) {
+  const definitions = new Map(
+    body
+      .flatMap((statement) =>
+        callableBindings(statement.declaration ?? statement),
+      )
+      .map((id) => [id.name, id]),
+  )
+  const exported = new Set()
+  for (const statement of body) {
+    if (statement.type === "ExportNamedDeclaration") {
+      if (statement.source || statement.exportKind === "type") continue
+      const ids = statement.declaration
+        ? callableBindings(statement.declaration)
+        : statement.specifiers
+            .filter(({ exportKind }) => exportKind !== "type")
+            .map(({ local }) => local)
+      for (const { name } of ids) {
+        const definition = definitions.get(name)
+        if (definition) exported.add(definition)
+      }
+    }
+    if (
+      statement.type === "ExportDefaultDeclaration" ||
+      statement.type === "TSExportAssignment"
+    ) {
+      const value = unwrapExpression(
+        statement.declaration ?? statement.expression,
+      )
+      const [binding] = callableBindings(value)
+      const definition = definitions.get(binding?.name ?? value.name)
+      if (definition) exported.add(definition)
+      else if (
+        CALLABLE_DECLARATIONS.has(value.type) ||
+        CALLABLE_EXPRESSIONS.has(value.type)
+      )
+        exported.add(value)
+    }
+  }
+  return [...exported].sort((a, b) => a.range[0] - b.range[0])
+}
+
+/** Implementation files own at most one exported callable; indices forward exports. */
+const oneExportPerFile = {
+  meta: {
+    type: "suggestion",
+    docs: {
+      description:
+        "Allow one exported callable per file and only re-exports in indices",
+    },
+    schema: [],
+    messages: {
+      extraCallable: "Move this exported callable to its own file.",
+      barrelOnly: "An index.ts barrel may only re-export from other files.",
+    },
+  },
+  create(context) {
+    return {
+      Program({ body }) {
+        if (basename(context.filename) === "index.ts") {
+          const imported = importedBindings(body)
+          const forwarded = forwardedBindings(body)
+          for (const statement of body) {
+            if (!isBarrelStatement({ statement, imported, forwarded }))
+              context.report({ node: statement, messageId: "barrelOnly" })
+          }
+          return
+        }
+        for (const node of exportedCallables(body).slice(1))
+          context.report({ node, messageId: "extraCallable" })
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: "local" },
   rules: {
     "max-file-lines": maxFileLines,
+    "one-export-per-file": oneExportPerFile,
     "test-file-matches-source": testFileMatchesSource,
     "typed-signature": typedSignature,
   },

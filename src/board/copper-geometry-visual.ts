@@ -1,17 +1,19 @@
 import type { CircuitJsonUtilObjects } from "@tscircuit/circuit-json-util"
 import type { GraphicsObject, Line, Text, Viewbox } from "graphics-debug"
-import type { Snapshot } from "../kernel"
+import type { Copper } from "../model"
+import { drawJoin } from "./copper/draw-join"
+import { getWirePoint } from "./copper/get-wire-point"
+import { toBoardPoint } from "./copper/to-board-point"
 import { drawSectionLabel } from "./copper-geometry-label"
-import { drawContacts, drawJoin, toBoardPoint } from "./copper-geometry-marks"
+import { drawContacts } from "./copper-geometry-marks"
 import type {
-  ExtractedCopper,
   ReferencePour,
   TraceWire,
   WireSection,
 } from "./copper-geometry-types"
-import { getWirePoint } from "./copper-geometry-wire"
-import { drawPlanPolygon } from "./plan-shapes"
-import { getBoardBounds, getBoxPoints } from "./plan-view"
+import { drawPlanPolygon } from "./plan/draw-plan-polygon"
+import { getBoardBounds } from "./plan/get-board-bounds"
+import { getBoxPoints } from "./plan/get-box-points"
 import { getTraceColor, planColors, planPourFills } from "./plan-visual-types"
 
 /** Fit annotation and marker sizes to the physical board width. */
@@ -28,7 +30,7 @@ function drawSectionBoundary({
   positionMm,
   unitMm,
 }: {
-  wire: Snapshot<TraceWire>
+  wire: TraceWire
   positionMm: number
   unitMm: number
 }): Line[] {
@@ -54,8 +56,8 @@ function drawSection({
   db,
   unitMm,
 }: {
-  section: Snapshot<WireSection>
-  pours: Snapshot<ReferencePour[]>
+  section: WireSection
+  pours: readonly ReferencePour[]
   index: number
   db: CircuitJsonUtilObjects
   unitMm: number
@@ -182,7 +184,7 @@ export function drawCopperGeometry({
   error,
 }: {
   db: CircuitJsonUtilObjects
-  geometry?: Snapshot<ExtractedCopper>
+  geometry?: Copper
   error?: string
 }): GraphicsObject {
   const board = getBoardBounds(db)

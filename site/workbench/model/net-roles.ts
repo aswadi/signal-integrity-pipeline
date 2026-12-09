@@ -10,7 +10,6 @@ import {
   type SourcePortId,
   sourceNetMembers,
 } from "../../../src/board"
-import type { Snapshot } from "../../../src/kernel"
 import { pinModel, readInlineIbis } from "../../channel-inspector/ibis-panel"
 
 export type NetRole = "selected" | "near" | "excluded"
@@ -26,7 +25,7 @@ export function netRoles(
   simulation?: SimulationPcbTransientChannelSimulation,
 ): Readonly<SimulationNetRoles> {
   return (
-    (simulation as Snapshot<SimulationWithRoles> | undefined)
+    (simulation as Readonly<SimulationWithRoles> | undefined)
       ?.workbench_net_roles ?? {}
   )
 }

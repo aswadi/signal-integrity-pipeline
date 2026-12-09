@@ -18,13 +18,12 @@ test("a named net can be split along a two-trace routed path", async () => {
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
+  const [plan] = solver.getOutput().experiments!
   const { node } = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
-  assert.equal(new Set(plan.sections.requiredSourcePortIds.map(node)).size, 3)
+  assert.equal(new Set(plan.requiredSourcePortIds.map(node)).size, 3)
   expectPlanPcbSnapshot({
     circuitJson,
     plan,

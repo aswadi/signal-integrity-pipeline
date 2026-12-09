@@ -5,27 +5,21 @@
  * Imports: nothing in src/ except ../modules.generated (types only).
  */
 
-export {
-  type Artifact,
-  ArtifactLedger,
-  type ArtifactPath,
-  type ArtifactScope,
-  artifactPath,
-  type FileMap,
-  jsonBody,
-  type Produced,
-  rootScope,
-} from "./artifacts"
-export {
-  Diagnostic,
-  type DiagnosticInit,
-  type DiagnosticSubject,
-  diagnostics,
-} from "./diagnostic"
+export type { Artifact } from "./artifact"
+export { ArtifactLedger } from "./artifact-ledger"
+export { artifactPath } from "./artifact-path"
+export type { ArtifactScope } from "./artifact-scope"
+export { Diagnostic } from "./diagnostic"
+export type { DiagnosticInit } from "./diagnostic-init"
+export type { DiagnosticSubject } from "./diagnostic-subject"
+export { diagnostics } from "./diagnostics"
+export type { FileMap } from "./file-map"
 export { sha256 } from "./hash"
 export { hypotenuse } from "./hypotenuse"
-export { type SafeId, safeId } from "./ids"
-
+export { safeId } from "./ids"
+export { jsonBody } from "./json-body"
 export { type Matrix, symmetrize } from "./matrix"
+export type { Produced } from "./produced"
+export { rootScope } from "./root-scope"
 
-export { type Snapshot, snapshot } from "./snapshot"
+export { snapshot } from "./snapshot"

@@ -32,8 +32,9 @@ await solver.solveAsync()
 const { channelSimulations, files } = solver.getOutput()
 ```
 
-Circuit JSON is the electrical input. `ibisSources` and the `{ runSolver, progress }`
-context are IO ports. Circuit JSON durations and channel offsets are in milliseconds.
+The `Board` input carries Circuit JSON, IBIS sources and board-wide settings.
+Planning attaches one `Experiment` for each declared transient run. The
+`{ runSolver, progress }` context supplies the execution capability. Circuit JSON durations and channel offsets are in milliseconds.
 Captured solver timestamps are in seconds. Each entry in `channelSimulations` holds its compiled ngspice deck,
 evidence and completed probe capture.
 Captures are candidate evidence without independent convergence qualification.
@@ -158,19 +159,15 @@ pipeline rule for receivers that act as aggressors is pending.
 
 ```mermaid
 flowchart TD
-  board[/"Your board<br/>(Circuit JSON with transient channel simulations)"/] --> s1["1. Admit each channel simulation: drivers, receivers, the copper scope and declared aggressor states<br/><small>pipeline</small>"]
-  chips[/"Chip models<br/>(IBIS files; coupled package validation)"/] --> s1
+  board[/"Board · Circuit JSON and IBIS sources"/] --> s1["1. Admit each channel simulation and lower its declarations"]
   s1 --> manifest["Transient channel simulation plan manifest"]
-  s1 --> s2["2. Cut the scoped copper into straight sections over their reference planes<br/><small>board</small>"]
-  s2 --> s3["3. Calculate each unique cross-section's coupled RLGC matrices<br/><small>rlgc</small>"]
-  chips --> s4
-  s1 --> s4["4. Allocate SPICE nodes and compile one IBIS model per step with fewer switching breakpoints<br/><small>buffers, simulation</small>"]
-  s2 --> s5["5. Assemble delay-bounded coupled ladders with via and oblique corrections into one deck<br/><small>simulation</small>"]
-  s3 --> s5
-  s4 --> s5
-  s5 --> s6["6. Run transients in bounded batches and admit only complete probe vectors<br/><small>simulation</small>"]
+  s1 -->|"Experiments"| s2["2. Extract scoped copper and wire sections"]
+  s2 -->|"Copper"| s3["3. Calculate coupled RLGC matrices"]
+  s3 -->|"Rlgc"| s4["4. Allocate SPICE nodes and compile IBIS models"]
+  s4 -->|"Netlist"| s5["5. Assemble coupled ladders and emit the SPICE deck"]
+  s5 -->|"Deck"| s6["6. Run bounded batches and admit complete probe vectors"]
   s6 <-->|"RunSolver"| ng{{"ngspice"}}
-  s6 --> out[/"Captures + deck and evidence artifacts"/]
+  s6 -->|"Capture"| out[/"Inspection and sealed artifact ledger"/]
   s1 -->|"no channel simulations"| out
 ```
 
@@ -194,18 +191,20 @@ where each async step awaits a batch of independent ngspice runs.
 
 ```mermaid
 flowchart LR
-  s0["TransientChannelSimulationPlanSolver<br/>Plan one transient channel simulation per step"]
+  s0["TransientChannelSimulationPlanSolver<br/>Attach one Experiment per declared run"]
   s1["CopperGeometryExtractionSolver<br/>All planned channel simulations, one item per step"]
   s2["TransmissionLineRlgcSolver<br/>All planned channel simulations, one item per step"]
   s3["ChannelNetlistSolver<br/>Compile one IBIS model per step"]
   s4["ChannelNetworkAssemblySolver<br/>All planned channel simulations, one item per step"]
   s5["ChannelTransientAnalysisSolver<br/>Run a bounded batch per async step"]
-  s0 --> s1
-  s1 --> s2
-  s2 --> s3
-  s3 --> s4
-  s4 --> s5
+  board["Board"] --> s0
+  s0 -->|"Experiments"| s1
+  s1 -->|"Copper"| s2
+  s2 -->|"Rlgc"| s3
+  s3 -->|"Netlist"| s4
+  s4 -->|"Deck"| s5
   s5 <-->|"await RunSolver"| engine["local native ngspice"]
+  s5 -->|"Capture"| output["Inspection and sealed artifact ledger"]
 ```
 
 ```mermaid

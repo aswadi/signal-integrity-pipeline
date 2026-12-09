@@ -16,12 +16,12 @@ test("the published SPICE names cannot change the node lookup", async () => {
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
+  const [plan] = solver.getOutput().experiments!
   const nodes = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
-  const port = bindings.receiverPaths[0].fromSourcePortId
+  const port = plan.receiverPaths[0].fromSourcePortId
   const original = nodes.node(port)
   assert.notEqual(original, "0")
   assert.throws(() => {

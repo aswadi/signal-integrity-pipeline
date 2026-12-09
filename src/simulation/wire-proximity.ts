@@ -1,12 +1,12 @@
 import type { CopperPoint, TraceWire } from "../board"
-import { hypotenuse, type Snapshot } from "../kernel"
+import { hypotenuse } from "../kernel"
 
-type WireEndpoints = Snapshot<Pick<TraceWire, "startPoint" | "endPoint">>
+type WireEndpoints = Pick<TraceWire, "startPoint" | "endPoint">
 
 /** The closest point on each wire and their separation in millimeters. */
 interface ClosestWirePoints {
-  firstPoint: Snapshot<CopperPoint>
-  secondPoint: Snapshot<CopperPoint>
+  firstPoint: Readonly<CopperPoint>
+  secondPoint: Readonly<CopperPoint>
   distanceMm: number
 }
 
@@ -15,9 +15,9 @@ function projectPointOntoWire({
   point,
   wire: { startPoint, endPoint },
 }: {
-  point: Snapshot<CopperPoint>
+  point: Readonly<CopperPoint>
   wire: WireEndpoints
-}): Snapshot<CopperPoint> {
+}): Readonly<CopperPoint> {
   const deltaXMm = endPoint[0] - startPoint[0]
   const deltaYMm = endPoint[1] - startPoint[1]
   const lengthSquaredMm2 = deltaXMm ** 2 + deltaYMm ** 2

@@ -8,5 +8,5 @@ test("an empty board produces no channel simulation plans", () => {
     ibisSources: {},
   })
   solver.solve()
-  assert.deepEqual(solver.getOutput().value, [])
+  assert.deepEqual(solver.getOutput().experiments!, [])
 })

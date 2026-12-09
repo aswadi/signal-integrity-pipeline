@@ -6,7 +6,8 @@ import {
 } from "circuit-json-to-connectivity-map"
 import type { CircuitJson, SourceNetId, SourcePortId } from "../board"
 import { type InspectedPin, referenceVoltages } from "../buffers"
-import { type SimulationModeling, voltageSourceTerminals } from "../simulation"
+import type { Modeling } from "../model"
+import { voltageSourceTerminals } from "../simulation"
 
 /** Allowed difference between typical IBIS voltages on one reference net. */
 const REFERENCE_VOLTAGE_TOLERANCE_V = 1e-8
@@ -86,7 +87,7 @@ function retainedVoltageSources({
 /** Circuit with its retained sources and any inferred supplies. */
 interface ChannelSimulationSupplies {
   circuit: CircuitJson
-  supplies: NonNullable<SimulationModeling["supplies"]>
+  supplies: NonNullable<Modeling["supplies"]>
 }
 
 /** Retain declared sources and infer a nominal supply only for an unpowered IBIS rail. */
@@ -100,7 +101,7 @@ export function withChannelSimulationSupplies(
     ...options,
     voltageSources,
   })
-  const supplies: ChannelSimulationSupplies["supplies"] = []
+  const supplies: ChannelSimulationSupplies["supplies"][number][] = []
   const ground = netKey({ connectivity, id: reference })
   const netVoltages = new Map<string, ReferenceBias>()
   const externalPorts = new Set<SourcePortId>()

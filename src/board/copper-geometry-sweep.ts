@@ -1,38 +1,32 @@
-import type { Snapshot } from "../kernel"
-import {
-  findEdgeHandoffsMm,
-  type LongitudinalInterval,
-} from "./copper-geometry-reference-range"
-import {
-  findWireReferences,
-  getReferenceCoverage,
-} from "./copper-geometry-references"
+import type { Copper, Scope } from "../model"
+import { findEdgeHandoffsMm } from "./copper/find-edge-handoffs-mm"
+import { type DirectionKey, getDirectionKey } from "./copper/get-direction-key"
+import { getReferenceCoverage } from "./copper/get-reference-coverage"
+import { getWirePoint } from "./copper/get-wire-point"
+import { groupWiresByGap } from "./copper/group-wires-by-gap"
+import type { LongitudinalInterval } from "./copper/longitudinal-interval"
+import { roundWireCoordinate } from "./copper/round-wire-coordinate"
+import { findWireReferences } from "./copper-geometry-references"
 import type {
-  ExtractedCopper,
   ReferencePour,
   TraceWire,
   WireSection,
 } from "./copper-geometry-types"
-import {
-  type DirectionKey,
-  getDirectionKey,
-  getWirePoint,
-  groupWiresByGap,
-  MIN_WIRE_LENGTH_MM,
-  roundWireCoordinate,
-} from "./copper-geometry-wire"
-import { getRingBounds } from "./geometry/polygon"
-import type { CopperScope } from "./geometry/scope"
+import { MIN_WIRE_LENGTH_MM } from "./copper-geometry-wire"
+import { getRingBounds } from "./geometry/get-ring-bounds"
 
 /** Ignore negligible intervals and treat adjacent boundaries within this tolerance as coincident. */
 const SECTION_TOLERANCE_MM = 1e-6
 
 type ReferenceProfileKey = string
 type SectionKey = string
-type SectionSweepGeometry = Pick<ExtractedCopper, "wires" | "pours" | "stackup">
+type SectionSweepGeometry = Pick<Copper, "wires" | "pours" | "stackup">
 
 /** Wires sharing the same physical reference profile along one interval. */
-type SectionProfile = Pick<WireSection, "wires" | "references">
+interface SectionProfile {
+  wires: TraceWire[]
+  references: WireSection["references"]
+}
 
 /** Collect active wires under each exact reference profile. */
 function groupSectionReferences({
@@ -44,7 +38,7 @@ function groupSectionReferences({
   geometry: SectionSweepGeometry
   wires: TraceWire[]
   interval: LongitudinalInterval
-  copperScope: Snapshot<CopperScope>
+  copperScope: Scope
 }): Iterable<SectionProfile> {
   const profiles = new Map<ReferenceProfileKey, SectionProfile>()
   const positionMm = (interval.startMm + interval.endMm) / 2
@@ -187,7 +181,7 @@ function sweepDirection({
 }: {
   geometry: SectionSweepGeometry
   wires: TraceWire[]
-  copperScope: Snapshot<CopperScope>
+  copperScope: Scope
 }): WireSection[] {
   const positionsMm = wires.flatMap((wire) => [
     wire.longitudinalMinMm,
@@ -260,7 +254,7 @@ export function sweepWireSections({
   copperScope,
 }: {
   geometry: SectionSweepGeometry
-  copperScope: Snapshot<CopperScope>
+  copperScope: Scope
 }): WireSection[] {
   const directions = new Map<DirectionKey, TraceWire[]>()
   for (const wire of geometry.wires) {

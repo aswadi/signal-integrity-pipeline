@@ -17,14 +17,13 @@ test("rejects an ideal channel bypass when only the driver leg is routed", async
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
-  assert.equal(bindings.traceContacts.length, 1)
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.traceContacts.length, 1)
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     { domain: "simulation", code: "channel_short" },
   )

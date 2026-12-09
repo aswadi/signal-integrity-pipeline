@@ -6,7 +6,6 @@ import {
 } from "@tscircuit/ibis-to-spice"
 import type React from "react"
 import type { CircuitJson, SimulationIbisModel } from "../../src/board"
-import type { Snapshot } from "../../src/kernel"
 import type { InspectorCopperScope } from "./copper"
 
 const inlineTextPrefix = "data:text/plain"
@@ -51,7 +50,7 @@ export function pinModel({
   document,
   pin,
 }: {
-  model: Snapshot<SimulationIbisModel>
+  model: Readonly<SimulationIbisModel>
   document?: IbisDocument
   pin: string
 }): string | undefined {

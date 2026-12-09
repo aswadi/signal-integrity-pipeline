@@ -1,23 +1,6 @@
-import type { cju } from "@tscircuit/circuit-json-util"
-import type { PcbVia } from "circuit-json"
-import type { SourceConnectionGroup } from "./connectivity"
 import type { CopperVia } from "./copper-geometry-types"
-import type { PcbViaId, SourceTraceId } from "./ids"
+import type { PcbViaId } from "./ids"
 import type { LayerRef } from "./schema"
-
-/** Convert physical via records, including standalone vias, to geometry. */
-export function readCopperVia(via: PcbVia): CopperVia {
-  return {
-    pcbViaId: via.pcb_via_id,
-    pcbTraceId: via.pcb_trace_id,
-    sourceTraceId: via.source_trace_id,
-    sourceNetId: via.source_net_id,
-    point: [via.x, via.y],
-    layers: via.layers,
-    outerDiameterMm: via.outer_diameter,
-    holeDiameterMm: via.hole_diameter,
-  }
-}
 
 /** Validate declared copper layers before applying the board's via policy. */
 function getViaLayers({
@@ -68,26 +51,4 @@ export function collectCopperVias({
     vias.push({ ...via, layers })
   }
   return vias
-}
-
-/** Read every declared via association for the pad-to-via net check. */
-export function getViaMembers({
-  db,
-  via,
-  traceMembers,
-}: {
-  db: ReturnType<typeof cju>
-  via: CopperVia
-  traceMembers: ReadonlyMap<SourceTraceId, SourceConnectionGroup>
-}): SourceConnectionGroup {
-  const members: SourceConnectionGroup = []
-  if (via.sourceTraceId !== undefined)
-    members.push(...(traceMembers.get(via.sourceTraceId) || []))
-  if (via.pcbTraceId !== undefined) {
-    const sourceTraceId = db.pcb_trace.get(via.pcbTraceId)?.source_trace_id
-    if (sourceTraceId !== undefined && sourceTraceId !== via.sourceTraceId)
-      members.push(...(traceMembers.get(sourceTraceId) || []))
-  }
-  if (via.sourceNetId !== undefined) members.push(via.sourceNetId)
-  return members
 }

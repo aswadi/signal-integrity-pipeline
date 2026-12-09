@@ -18,14 +18,14 @@ test("rejects an ideal channel bypass across a routed series channel", async () 
     ibisSources: { [inverterModelPath]: routedVisualIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
-  assert.equal(bindings.traceContacts.length, 2)
-  assert.equal(bindings.receiverPaths[0]?.sourceTraceIds?.length, 2)
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.traceContacts.length, 2)
+  assert.equal(plan.receiverPaths[0]?.sourceTraceIds?.length, 2)
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     {
       domain: "simulation",

@@ -1,15 +1,11 @@
 import type React from "react"
 import type { CircuitJson } from "../../src/board"
 import type { IbisSources } from "../../src/buffers"
-import {
-  RoutedPipelineSolver,
-  type TransientChannelSimulationPlan,
-} from "../../src/pipeline"
-import {
-  listChannelSimulations,
-  type PreparedChannelSimulation,
-  prepareChannelSimulationById,
-} from "../../src/pipeline/signals"
+import type { Experiment } from "../../src/model"
+import { RoutedPipelineSolver } from "../../src/pipeline"
+import { prepareChannelSimulationById } from "../../src/pipeline/prepare-channel-simulation-by-id"
+import type { PreparedChannelSimulation } from "../../src/pipeline/prepared-channel-simulation"
+import { listChannelSimulations } from "../../src/pipeline/signals"
 import { renderCoreSignals } from "../support/core-render"
 
 /** Render through real core, permitting only specifically expected physical diagnostics. */
@@ -61,14 +57,14 @@ export function prepareChannelSimulations({
   )
 }
 
-/** Gets the first channel simulation's bindings through the public solver. */
-export function plannedBindings({
+/** Gets the first planned experiment through the public solver. */
+export function plannedExperiment({
   circuitJson,
   ibisSources,
 }: {
   circuitJson: CircuitJson
   ibisSources: IbisSources
-}): TransientChannelSimulationPlan["bindings"] {
+}): Experiment {
   const root = new RoutedPipelineSolver({
     input: { circuitJson, ibisSources },
     context: {
@@ -79,6 +75,5 @@ export function plannedBindings({
     },
   })
   root.solveUntilStage("CopperGeometryExtractionSolver")
-  return root.stageOutput("TransientChannelSimulationPlanSolver").value[0]
-    .bindings
+  return root.experimentsAfter("TransientChannelSimulationPlanSolver")[0]
 }

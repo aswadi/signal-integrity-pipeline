@@ -22,5 +22,5 @@ test("manifest bytes do not depend on the order of supplied model paths", async 
   })
   first.solve()
   second.solve()
-  assert.deepEqual(first.getOutput().artifacts, second.getOutput().artifacts)
+  assert.deepEqual(first.getArtifacts(), second.getArtifacts())
 })

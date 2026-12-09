@@ -4,7 +4,7 @@ import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperPad,
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -26,7 +26,7 @@ test("rejects a through via with a layer outside the board stack", async () => {
     ),
   })
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({ circuit, required: ["Contact"] }),
+    copperExperiment({ circuit, required: ["Contact"] }),
   )
   assert.throws(() => solver.solve(), /via .* unknown copper layer inner3/)
 })

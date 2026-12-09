@@ -10,12 +10,11 @@ import type {
   SimulationIbisModel,
   SourcePortId,
 } from "../../../src/board"
-import type { Snapshot } from "../../../src/kernel"
 import { pinModel, readInlineIbis } from "../../channel-inspector/ibis-panel"
 import { bindIbisPin, editIbisText, restoreIbisText } from "./ibis-text"
 
 export interface EmbeddedModel {
-  record: Snapshot<SimulationIbisModel>
+  record: Readonly<SimulationIbisModel>
   component: string
   source?: string
   document?: IbisDocument
@@ -297,7 +296,7 @@ export function displayDirection(direction?: string): string {
 }
 
 /** Show the original embedded asset path without the record-local solver suffix. */
-export function displayAsset(record: Snapshot<SimulationIbisModel>): string {
+export function displayAsset(record: Readonly<SimulationIbisModel>): string {
   const path = record.ibis_model_asset.project_relative_path
   const suffix = `-workbench-${record.simulation_ibis_model_id}.ibs`
   if (path.endsWith(suffix)) return path.slice(0, -suffix.length)

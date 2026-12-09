@@ -2,14 +2,14 @@ import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
 import { projectAcGroundedSeries } from "../../../src/simulation/ac-grounded-series"
-import { renderTransmissionLineRlgcInput } from "../../fixtures/transmission-line-rlgc"
+import { renderTransmissionLineExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("validates grounded-conductor indices before projecting series matrices", async () => {
   const solver = new TransmissionLineRlgcSolver(
-    await renderTransmissionLineRlgcInput(),
+    await renderTransmissionLineExperiment(),
   )
   solver.solve()
-  const { rlgcMatrices } = solver.getOutput().value.solvedWireSections[0]
+  const { rlgcMatrices } = solver.getOutput().rlgc!.solvedWireSections[0]
   assert.equal(rlgcMatrices.externalInductanceHenriesPerMeter.length, 2)
   for (const grounded of [[-1], [2], [0.5], [1, 1]]) {
     assert.throws(

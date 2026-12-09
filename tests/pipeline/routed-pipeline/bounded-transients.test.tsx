@@ -43,7 +43,7 @@ test("bounds transient runs and publishes captures and artifacts in planning ord
   }
   await root.solveAsync()
   assert.deepEqual(completed, [1, 0, 3, 2, 4])
-  const plans = root.stageOutput("TransientChannelSimulationPlanSolver").value
+  const plans = root.experimentsAfter("TransientChannelSimulationPlanSolver")
   const expected = fixture.getOutput()
   const output = root.getOutput()
   assert.deepEqual(output.channelSimulations, expected.channelSimulations)
@@ -55,12 +55,12 @@ test("bounds transient runs and publishes captures and artifacts in planning ord
     ),
   )
   const stdout = root
-    .stageOutput("ChannelTransientAnalysisSolver")
-    .artifacts.filter(({ path }) => path.endsWith("ngspice.stdout.log"))
+    .artifactsFrom("ChannelTransientAnalysisSolver")
+    .filter(({ path }) => path.endsWith("ngspice.stdout.log"))
   assert.deepEqual(
     stdout.map(({ path }) => path),
     plans.map(
-      ({ sections }) => `${sections.artifactPrefix}/solver/ngspice.stdout.log`,
+      ({ artifactPrefix }) => `${artifactPrefix}/solver/ngspice.stdout.log`,
     ),
   )
   assert.deepEqual(

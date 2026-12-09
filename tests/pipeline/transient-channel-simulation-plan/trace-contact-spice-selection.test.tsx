@@ -18,25 +18,24 @@ test("a trace contact outside a receiver path needs a passive selected for the d
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
-  assert.equal(bindings.traceContacts.length, 3)
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.traceContacts.length, 3)
   const load = cju(
-    cloneCircuitJson(bindings.circuitJson),
+    cloneCircuitJson(plan.circuitJson),
   ).source_component.getWhere({
     name: "LOAD",
   })
   assert.ok(load)
   assert.ok(
-    !bindings.modeling.passiveComponents?.some(
+    !plan.modeling.passiveComponents?.some(
       ({ sourceComponentId }) => sourceComponentId === load.source_component_id,
     ),
   )
   assert.throws(
     () =>
       generalDeclarations({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     { domain: "simulation", code: "channel_model", message: /LOAD/ },
   )

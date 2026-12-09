@@ -1,0 +1,44 @@
+import type {
+  CircuitJson,
+  SimulationPcbTransientChannelSimulationId,
+} from "../board"
+import type { IbisSources } from "../buffers"
+import { safeId } from "../kernel"
+import { listChannelSimulations } from "./channel-simulation-declarations"
+import type { PreparedChannelSimulation } from "./prepared-channel-simulation"
+import { prepareChannelSimulation } from "./signals"
+import { validateNearbyGapMm } from "./validate-nearby-gap-mm"
+
+/** Validate one channel simulation and lower its test intent to the private routed declarations. */
+export function prepareChannelSimulationById({
+  circuit,
+  sources,
+  simulationPcbTransientChannelSimulationId,
+  distanceMm,
+}: {
+  circuit: CircuitJson
+  sources: IbisSources
+  simulationPcbTransientChannelSimulationId: SimulationPcbTransientChannelSimulationId
+  distanceMm?: number
+}): PreparedChannelSimulation {
+  const nearbyGapMm = validateNearbyGapMm(distanceMm)
+  const channelSimulations = listChannelSimulations(circuit)
+  const matches = channelSimulations.filter(
+    (channelSimulation) =>
+      channelSimulation.simulation_pcb_transient_channel_simulation_id ===
+      simulationPcbTransientChannelSimulationId,
+  )
+  if (matches.length !== 1)
+    throw new Error(
+      `Expected exactly one transient channel simulation ${simulationPcbTransientChannelSimulationId}`,
+    )
+  return prepareChannelSimulation({
+    boardCircuitJson: circuit,
+    channelSimulation: matches[0],
+    simulationPcbTransientChannelSimulationId: safeId(
+      simulationPcbTransientChannelSimulationId,
+    ),
+    sources,
+    nearbyGapMm,
+  })
+}

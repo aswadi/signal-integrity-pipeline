@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { extractCopperGeometry } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -19,7 +19,7 @@ test("groups wires by the furthest edge of the preceding group", async () => {
   })
   const { sections } = extractCopperGeometry({
     circuit,
-    copperScope: getCopperGeometryExtractionInput({ circuit }).copperScope,
+    copperScope: copperExperiment({ circuit }).scope,
   })
   assert.deepEqual(
     sections.map(({ wires }) => wires.length),

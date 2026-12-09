@@ -18,13 +18,12 @@ test("a redundant named net preserves the ideal junction between two traces", as
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
+  const [plan] = solver.getOutput().experiments!
   const { node } = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
-  const [driverTraceContacts, receiverTraceContacts] = bindings.traceContacts
+  const [driverTraceContacts, receiverTraceContacts] = plan.traceContacts
   const middleNode = node(driverTraceContacts.toSourcePortId)
   assert.ok(
     [
@@ -32,8 +31,8 @@ test("a redundant named net preserves the ideal junction between two traces", as
       node(receiverTraceContacts.toSourcePortId),
     ].includes(middleNode),
   )
-  assert.equal(new Set(plan.sections.requiredSourcePortIds.map(node)).size, 3)
-  assert.equal(bindings.receiverPaths[1]?.sourceTraceIds?.length, 2)
+  assert.equal(new Set(plan.requiredSourcePortIds.map(node)).size, 3)
+  assert.equal(plan.receiverPaths[1]?.sourceTraceIds?.length, 2)
   expectPlanPcbSnapshot({
     circuitJson,
     plan,

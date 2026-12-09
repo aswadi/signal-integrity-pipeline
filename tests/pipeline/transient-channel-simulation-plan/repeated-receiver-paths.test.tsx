@@ -18,14 +18,14 @@ test("maps both declarations of the same receiver to one routed trace and SPICE 
     ibisSources: receiverModelSources,
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
-  assert.equal(bindings.traceContacts.length, 1)
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.traceContacts.length, 1)
   const nodes = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
   assert.deepEqual(
-    bindings.receiverPaths.map(
+    plan.receiverPaths.map(
       ({ sourceTraceId, fromSourcePortId: from, toSourcePortId: to }) => [
         sourceTraceId,
         nodes.node(from),

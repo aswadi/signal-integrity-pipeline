@@ -1,7 +1,7 @@
 import type { PcbTrace } from "circuit-json"
 import { hypotenuse } from "../kernel"
+import { readCopperVia } from "./copper/read-copper-via"
 import type { CopperVia, TraceWire } from "./copper-geometry-types"
-import { readCopperVia } from "./copper-geometry-vias"
 import { MIN_WIRE_LENGTH_MM, projectWire } from "./copper-geometry-wire"
 import { resolveTraceRoute } from "./geometry/ports"
 import type { CopperPoint, RoutedPoint } from "./geometry/types"

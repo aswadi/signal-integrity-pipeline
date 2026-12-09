@@ -1,10 +1,7 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import {
-  type CrossSection,
-  calculateCapacitanceMatrix,
-  calculateRlgc,
-} from "../../../src/rlgc"
+import type { CrossSection } from "../../../src/model"
+import { calculateCapacitanceMatrix, calculateRlgc } from "../../../src/rlgc"
 
 test("layered/mask energy sensitivity and Wheeler loss approach the analytic parallel-plate limits", () => {
   const crossSection: CrossSection = {

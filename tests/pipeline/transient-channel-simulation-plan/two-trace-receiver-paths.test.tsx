@@ -15,17 +15,17 @@ test("keeps both receiver paths and their SPICE nodes on the two-trace example",
     nearbyGapMm: 1,
   })
   solver.solve()
-  const [{ bindings, sections }] = solver.getOutput().value
-  assert.deepEqual(sections.copperScope.channelPcbTraceIds, [
+  const [plan] = solver.getOutput().experiments!
+  assert.deepEqual(plan.scope.channelPcbTraceIds, [
     "pcb_trace_0",
     "pcb_trace_1",
   ])
   const nodes = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
   assert.deepEqual(
-    bindings.receiverPaths.map(
+    plan.receiverPaths.map(
       ({
         channelName: port,
         sourceTraceId,

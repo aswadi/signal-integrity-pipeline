@@ -19,17 +19,12 @@ test("byte inputs retain the exact model bytes", async () => {
   const capturedSha256 = sha256(bytes)
   bytes[0] = 0xff
   solver.solve()
-  const {
-    value: [plan],
-    artifacts: [manifest],
-  } = solver.getOutput()
-  const plannedBytes = plan.bindings.ibisSources[inverterModelPath]
+  const [plan] = solver.getOutput().experiments!
+  const [manifest] = solver.getArtifacts()
+  const plannedBytes = plan.ibisSources[inverterModelPath]
   assert.ok(plannedBytes instanceof Uint8Array)
   plannedBytes[0] = 0x00
-  assert.equal(
-    sha256(plan.bindings.ibisSources[inverterModelPath]),
-    capturedSha256,
-  )
+  assert.equal(sha256(plan.ibisSources[inverterModelPath]), capturedSha256)
   assert.equal(
     JSON.parse(manifest.body).models[inverterModelPath],
     capturedSha256,
