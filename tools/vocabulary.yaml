@@ -53,6 +53,7 @@ domain:
   bottom: the outer copper layer on the lower face of the board
   bound: the pipeline state after binding; elsewhere, a lower or upper limit of a range
   branch: a SPICE element current or a connection in a circuit graph
+  breakpoint: a source knot where ngspice may need to end a time step
   brand: a TypeScript type tag that proves a value passed a check (for example a validated id)
   buffer: an IBIS model of a chip's input or output circuit
   bus: an IBIS Pin Mapping label for pins sharing an electrical reference

@@ -21,7 +21,7 @@ An alternate path reports the physical contacts and distinguishes an entirely ro
 Planning validates the package matrices for the mapped pins and records any capacitance sign conversion and the source SHA-256. The package converter accepts scalar `[Pin]` and `[Package]` values and local lumped `[Define Package Model]` matrices with pipe comments. External `.pkg` lookup and distributed package sections are unsupported.
 
 The package uses one branch for each merged rail pin group. Multiple board pins in a group must already share a board node. Rail branches with zero DC resistance use the board bias. The die clamp biases a rail behind nonzero series resistance. Scalar shunt capacitance uses the buffer’s pulldown reference, and a coupled package with separate ground banks uses circuit ground for its shared matrix reference.
-The internal `ChannelNetlistSolver` uses the planner's lowered experiment for timing, allocates SPICE nodes and compiles one IBIS model per step through `@tscircuit/ibis-to-spice`. It publishes the node map, ideal electrical elements and compiled buffers with the IBIS assembly evidence.
+The internal `ChannelNetlistSolver` uses the planner's lowered experiment for timing, allocates SPICE nodes and compiles one IBIS model per step through `@tscircuit/ibis-to-spice`. It thins the converter's `VKU` and `VKD` piecewise-linear sources before publishing the node map, ideal electrical elements and compiled buffers with the IBIS assembly evidence. Thinning uses the vertical error of linear interpolation between retained knots, in dimensionless coefficient units. On each monotonic segment it splits at the first knot with the largest error until every knot is within tolerance.
 `ChannelNetworkAssemblySolver` uses the copper geometry, extracted RLGC matrices and channel netlist to assemble a coupled ladder with via and oblique corrections and emit a SPICE deck.
 `ChannelTransientAnalysisSolver` invokes ngspice through the injected solver port and publishes complete raw-vector captures.
 
@@ -269,7 +269,8 @@ flowchart LR
   planner -->|Scoped board, trace contacts, receiver paths, supplies, passives, reference, run controls and IBIS sources| netlist["ChannelNetlistSolver (internal)"]
   netlist --> checks["Allocate nodes and check channel contacts and paths"]
   checks --> spice["Compile one IBIS model per step"]
-  spice --> netlistOutput["Channel netlist and IBIS assembly"]
+  spice --> switching["Thin IBIS switching breakpoints"]
+  switching --> netlistOutput["Channel netlist and IBIS assembly"]
   geometry --> network["ChannelNetworkAssemblySolver"]
   transmissionLineRlgc --> network
   netlistOutput --> network

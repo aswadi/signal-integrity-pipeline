@@ -106,6 +106,8 @@ test("ideal die rails preserve every pin package at the typical corner", async (
       validated,
       plans: declarations.plans,
       define: modelRunDefinition,
+      // Compare the package wiring against the raw converter output.
+      ibisSwitchingCoefficientTolerance: 0,
     })
     for (const converted of models) {
       const { input } = converted

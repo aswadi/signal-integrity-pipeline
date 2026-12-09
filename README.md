@@ -67,6 +67,14 @@ accepts an executable path. No package install or solver download happens during
 a solve. Native processes are serialized and run with `OMP_NUM_THREADS=1`.
 Vendor IBIS files and user-supplied board JSON stay in local, gitignored paths.
 
+The compiler thins the piecewise-linear IBIS pullup and pulldown switching
+coefficients before ngspice runs. By default the interpolation error is at most
+0.001, or 0.1% of a unit coefficient. This is a dimensionless current multiplier.
+The compiler preserves endpoints, local extrema and the times where a hold starts
+or ends. Physical voltage sources and static IBIS tables are unchanged.
+Set `input.ibisSwitchingCoefficientTolerance` to a finite nonnegative value to
+adjust the bound, or to `0` to keep every original breakpoint.
+
 ### Local fixture site
 
 Run `bun install --frozen-lockfile && bun run dev` with **ngspice on PATH**. Cosmos opens
@@ -148,7 +156,7 @@ flowchart TD
   s1 --> s2["2. Cut the scoped copper into straight sections over their reference planes<br/><small>board</small>"]
   s2 --> s3["3. Calculate each unique cross-section's coupled RLGC matrices<br/><small>rlgc</small>"]
   chips --> s4
-  s1 --> s4["4. Allocate SPICE nodes and compile one IBIS model per step into the channel netlist<br/><small>buffers, simulation</small>"]
+  s1 --> s4["4. Allocate SPICE nodes and compile one IBIS model per step with fewer switching breakpoints<br/><small>buffers, simulation</small>"]
   s2 --> s5["5. Assemble delay-bounded coupled ladders with via and oblique corrections into one deck<br/><small>simulation</small>"]
   s3 --> s5
   s4 --> s5
