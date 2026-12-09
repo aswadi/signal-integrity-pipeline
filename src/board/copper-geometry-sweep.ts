@@ -1,26 +1,19 @@
 import type { Copper, Scope } from "../model"
-import {
-  findEdgeHandoffsMm,
-  type LongitudinalInterval,
-} from "./copper-geometry-reference-range"
-import {
-  findWireReferences,
-  getReferenceCoverage,
-} from "./copper-geometry-references"
+import { findEdgeHandoffsMm } from "./copper/find-edge-handoffs-mm"
+import { type DirectionKey, getDirectionKey } from "./copper/get-direction-key"
+import { getReferenceCoverage } from "./copper/get-reference-coverage"
+import { getWirePoint } from "./copper/get-wire-point"
+import { groupWiresByGap } from "./copper/group-wires-by-gap"
+import type { LongitudinalInterval } from "./copper/longitudinal-interval"
+import { roundWireCoordinate } from "./copper/round-wire-coordinate"
+import { findWireReferences } from "./copper-geometry-references"
 import type {
   ReferencePour,
   TraceWire,
   WireSection,
 } from "./copper-geometry-types"
-import {
-  type DirectionKey,
-  getDirectionKey,
-  getWirePoint,
-  groupWiresByGap,
-  MIN_WIRE_LENGTH_MM,
-  roundWireCoordinate,
-} from "./copper-geometry-wire"
-import { getRingBounds } from "./geometry/polygon"
+import { MIN_WIRE_LENGTH_MM } from "./copper-geometry-wire"
+import { getRingBounds } from "./geometry/get-ring-bounds"
 
 /** Ignore negligible intervals and treat adjacent boundaries within this tolerance as coincident. */
 const SECTION_TOLERANCE_MM = 1e-6

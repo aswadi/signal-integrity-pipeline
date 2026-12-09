@@ -6,15 +6,14 @@ import {
 } from "@flatten-js/core"
 import type { Line, Point, Polygon, Text } from "graphics-debug"
 import type { SourcePortId } from "./ids"
-import { estimateTextWidthEms, getPlanTextSizeMm } from "./plan-header"
-import {
-  getBoxPoints,
-  getPinName,
-  getPlanPolygonOutline,
-  getPointBounds,
-  type PlanFrame,
-  type PlanPort,
-} from "./plan-view"
+import { estimateTextWidthEms } from "./plan/estimate-text-width-ems"
+import { getBoxPoints } from "./plan/get-box-points"
+import { getPinName } from "./plan/get-pin-name"
+import { getPlanPolygonOutline } from "./plan/get-plan-polygon-outline"
+import { getPlanTextSizeMm } from "./plan/get-plan-text-size-mm"
+import { getPointBounds } from "./plan/get-point-bounds"
+import type { PlanPort } from "./plan/index-plan-ports"
+import type { PlanFrame } from "./plan-view"
 import {
   getTraceColor,
   type PlanPolygon,

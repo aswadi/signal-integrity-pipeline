@@ -5,38 +5,43 @@
  * Imports: kernel.
  */
 
+export { cloneCircuitJson } from "./clone-circuit-json"
 /** @internal */
 export {
   type ConnectivityMap,
-  crossesDifferentialLegs,
   getSourcePortConnectivityMapFromCircuitJson,
-  hasBuiltInPassiveModel,
+  sourceConnections,
+} from "./connectivity"
+/** @internal */
+export { crossesDifferentialLegs } from "./connectivity/crosses-differential-legs"
+/** @internal */
+export { hasBuiltInPassiveModel } from "./connectivity/has-built-in-passive-model"
+/** @internal */
+export {
   type PassiveBridge,
   passiveBridges,
-  sourceConnections,
-  sourceNetMembers,
-  sourcePinTies,
-} from "./connectivity"
+} from "./connectivity/passive-bridges"
+/** @internal */
+export { sourceNetMembers } from "./connectivity/source-net-members"
+/** @internal */
+export { sourcePinTies } from "./connectivity/source-pin-ties"
+export { findViaAntipads } from "./copper/find-via-antipads"
+export { getWirePoint } from "./copper/get-wire-point"
 export { CopperGeometryExtractionSolver } from "./copper-geometry-extraction"
 export { CopperGeometryExtractionStage } from "./copper-geometry-extraction-stage"
-export {
-  extractCopperGeometry,
-  stepCopperGeometryExtraction,
-} from "./copper-geometry-extraction-steps"
+export { stepCopperGeometryExtraction } from "./copper-geometry-extraction-steps"
 export { findPadContactWire } from "./copper-geometry-pad-contact"
-export {
-  findViaAntipads,
-  findWireReferences,
-} from "./copper-geometry-references"
+export { findWireReferences } from "./copper-geometry-references"
 export type {
   ReferenceSurface,
   TraceWire,
   WireSection,
 } from "./copper-geometry-types"
-export { getWirePoint } from "./copper-geometry-wire"
+export { extractCopperGeometry } from "./extract-copper-geometry"
 export { polygonContains } from "./geometry/polygon"
-export { resolveRouteVias, selectPort } from "./geometry/ports"
+export { resolveRouteVias } from "./geometry/resolve-route-vias"
 export { channelCopperScope } from "./geometry/scope"
+export { selectPort } from "./geometry/select-port"
 export type {
   CopperPoint,
   CopperPolygon,
@@ -54,10 +59,13 @@ export type {
   SourcePortId,
   SourceTraceId,
 } from "./ids"
+export { type DriverPattern, isQuiet } from "./is-quiet"
+/** @internal */
+export { getPinName } from "./plan/get-pin-name"
+/** @internal */
+export { indexPlanPorts } from "./plan/index-plan-ports"
 /** @internal */
 export type { PlanHeaderRow } from "./plan-header"
-/** @internal */
-export { getPinName, indexPlanPorts } from "./plan-view"
 /** @internal */
 export { renderPlanDrawing } from "./plan-visual"
 /** @internal */
@@ -69,53 +77,46 @@ export {
   type PlanVisualScene,
   planColors,
 } from "./plan-visual-types"
+export { recordSchema } from "./record-schema"
 export {
-  getBoardBounds,
   getPointBounds,
   type RouteFrame,
   type RouteNet,
   type RouteView,
   routeBoardDrawing,
-  routeBuffers,
   routeCanvas,
   routeDisplayItems,
   routeFailure,
   routeFrame,
   routeHue,
   routeMarks,
-  routeNets,
   routeOutline,
-  routePane,
-  routePinDirection,
-  routePortPoint,
   routeStroke,
   routeText,
   routeTones,
-  routeVia,
   routeView,
-  withRouteDrawing,
 } from "./route-visual"
-export {
-  type RouteStripRow,
-  routeLengths,
-  routeStrip,
-  routeUnrolled,
-} from "./route-visual-strip"
+export { getBoardBounds } from "./route-visual/get-board-bounds"
+export { routeBuffers } from "./route-visual/route-buffers"
+export { routeLengths } from "./route-visual/route-lengths"
+export { routeNets } from "./route-visual/route-nets"
+export { routePane } from "./route-visual/route-pane"
+export { routePinDirection } from "./route-visual/route-pin-direction"
+export { routePortPoint } from "./route-visual/route-port-point"
+export type { RouteStripRow } from "./route-visual/route-strip-row"
+export { routeUnrolled } from "./route-visual/route-unrolled"
+export { routeVia } from "./route-visual/route-via"
+export { withRouteDrawing } from "./route-visual/with-route-drawing"
+export { routeStrip } from "./route-visual-strip"
 export type {
   CircuitJson,
   Point,
   SimulationExperiment,
   SimulationIbisModel,
 } from "./schema"
+export { validateCircuitRecords } from "./schema"
 export {
-  cloneCircuitJson,
-  recordSchema,
-  validateCircuitRecords,
-} from "./schema"
-export {
-  type DriverPattern,
   endpointPorts,
-  isQuiet,
   type SignalEndpoint,
   type SimulationPcbDriverReceiverChannel,
   type SimulationPcbTransientChannelSimulation,

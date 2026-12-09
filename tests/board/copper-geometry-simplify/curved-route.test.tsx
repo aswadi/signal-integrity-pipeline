@@ -2,7 +2,7 @@ import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { cju } from "@tscircuit/circuit-json-util"
 import { extractCopperGeometry } from "../../../src/board"
-import { measureChordDistanceMm } from "../../../src/board/copper-geometry-wire"
+import { measureChordDistanceMm } from "../../../src/board/copper/measure-chord-distance-mm"
 import {
   CopperTrace,
   copperExperiment,

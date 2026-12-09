@@ -4,19 +4,18 @@ import {
 } from "circuit-to-svg"
 import {
   type GraphicsObject,
-  getBounds,
   getSvgFromGraphicsObject,
   type Viewbox,
 } from "graphics-debug"
-import { getBoardBounds, getPointBounds } from "./route-visual"
+import type { BoardPictureInput } from "./picture/board-picture-input"
+import { boardPictureView } from "./picture/board-picture-view"
+import { svgDimensions } from "./picture/svg-dimensions"
+import { getPointBounds } from "./route-visual"
 import type { CircuitJson, Point } from "./schema"
 
-/** Keep a visible view box for drawings with coincident coordinates. */
-const MINIMUM_EXTENT_MM = 1e-3
-/** Pad drawings without an explicit camera. */
-const DRAWING_MARGIN = 0.04
 /** Include nearby PCB records so their shapes can extend into the camera. */
 const CROP_MARGIN = 0.1
+
 /** Bound the number of stored crops and SVGs per board. */
 const CACHED_CAMERAS_PER_BOARD = 6
 
@@ -47,54 +46,6 @@ function planPicture(drawing: GraphicsObject): boolean {
   return drawing.rects?.some((rect) => rect.layer === "frame") === true
 }
 
-/** The camera: the drawing's `camera` frame, else its bounds with a margin, else the whole board. */
-export function boardPictureView({
-  circuit,
-  drawing,
-}: {
-  circuit: CircuitJson
-  drawing: GraphicsObject
-}): Viewbox {
-  const frame = drawing.rects?.find(
-    (rect) => rect.label === "camera" || rect.layer === "frame",
-  )
-  if (frame)
-    return {
-      minX: frame.center.x - frame.width / 2,
-      maxX: frame.center.x + frame.width / 2,
-      minY: frame.center.y - frame.height / 2,
-      maxY: frame.center.y + frame.height / 2,
-    }
-  const box = drawingBounds({ circuit, drawing })
-  const margin =
-    Math.max(box.maxX - box.minX, box.maxY - box.minY, MINIMUM_EXTENT_MM) *
-    DRAWING_MARGIN
-  return {
-    minX: box.minX - margin,
-    maxX: box.maxX + margin,
-    minY: box.minY - margin,
-    maxY: box.maxY + margin,
-  }
-}
-
-/** Use the board's extent when the drawing carries no geometry. */
-function drawingBounds({
-  circuit,
-  drawing,
-}: {
-  circuit: CircuitJson
-  drawing: GraphicsObject
-}): Viewbox {
-  if (
-    (
-      ["lines", "rects", "circles", "polygons", "points", "texts"] as const
-    ).some((key) => drawing[key]?.length)
-  ) {
-    return getBounds(drawing)
-  }
-  return getBoardBounds(circuit)
-}
-
 /** A point with numeric x and y. */
 function isPoint(item: unknown): item is Point {
   if (typeof item !== "object" || item === null) return false
@@ -114,6 +65,7 @@ function recordPoints(record: object): Point[] {
 
 /** Serialized camera bounds used to cache cropped Circuit JSON. */
 type CameraKey = string
+
 const crops = new WeakMap<CircuitJson, Map<CameraKey, CircuitJson>>()
 
 /**
@@ -163,6 +115,7 @@ function cropCircuit({
 
 /** Serialized bounds and dimensions used to cache board SVGs. */
 type BoardSvgKey = string
+
 const boards = new WeakMap<CircuitJson, Map<BoardSvgKey, string>>()
 
 /** circuit-to-svg is the slow part on large boards, so keep the last few cameras per board. */
@@ -196,15 +149,6 @@ function boardSvg({
   if (cache.size > CACHED_CAMERAS_PER_BOARD)
     cache.delete(cache.keys().next().value!)
   return svg
-}
-
-/** The drawing, board and render dimensions for one board picture. */
-interface BoardPictureInput {
-  circuit: CircuitJson
-  drawing: GraphicsObject
-  width: number
-  height: number
-  region?: Viewbox
 }
 
 /** Find the camera rect emitted by graphics-debug. */
@@ -320,32 +264,4 @@ export function boardPicture({
     board: `<svg ${dimensions}>${background}${board}</svg>`,
     overlay,
   }
-}
-
-/** SVG root attributes shared by both layers and the composed picture. */
-function svgDimensions({
-  width,
-  height,
-}: {
-  width: number
-  height: number
-}): string {
-  return `xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"`
-}
-
-/** Both layers as one standalone SVG, for PNG renders and snapshots. */
-export function boardPictureSvg({
-  circuit,
-  drawing,
-  width,
-  height,
-}: Omit<BoardPictureInput, "region">): string {
-  const picture = boardPicture({
-    circuit,
-    drawing,
-    width,
-    height,
-  })
-  const dimensions = svgDimensions({ width, height })
-  return `<svg ${dimensions} viewBox="0 0 ${width} ${height}">${picture.board}${picture.overlay}</svg>`
 }

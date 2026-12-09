@@ -3,15 +3,14 @@ import { BaseSolver } from "@tscircuit/solver-utils"
 import type { GraphicsObject } from "graphics-debug"
 import { type Artifact, rootScope, snapshot } from "../kernel"
 import type { Copper, Experiment } from "../model"
+import { cloneCircuitJson } from "./clone-circuit-json"
 import {
   type CopperGeometryExtractionProgress,
   stepCopperGeometryExtraction,
 } from "./copper-geometry-extraction-steps"
 import { findPadContactWire } from "./copper-geometry-pad-contact"
-
 import { drawCopperGeometry } from "./copper-geometry-visual"
-
-import { type CircuitJson, cloneCircuitJson } from "./schema"
+import type { CircuitJson } from "./schema"
 
 /** Require every input endpoint to contact modeled copper. */
 function validateRequiredPorts({

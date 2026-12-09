@@ -1,8 +1,8 @@
 import { cju } from "@tscircuit/circuit-json-util"
 import type { GraphicsObject } from "graphics-debug"
 import type { Copper, Experiment } from "../model"
+import { cloneCircuitJson } from "./clone-circuit-json"
 import { CopperGeometryExtractionSolver as BoardCopperGeometryExtractionSolver } from "./copper-geometry-extraction"
-
 import { extractTraceWires } from "./copper-geometry-traces"
 import type { TraceWire } from "./copper-geometry-types"
 import {
@@ -10,20 +10,18 @@ import {
   routeCanvas,
   routeFailure,
   routeHue,
-  routeNets,
   routeStroke,
   routeTones,
-  routeVia,
   routeView,
-  withRouteDrawing,
 } from "./route-visual"
-import {
-  type RouteStripRow,
-  routeLengths,
-  routeStrip,
-  routeUnrolled,
-} from "./route-visual-strip"
-import { type CircuitJson, cloneCircuitJson } from "./schema"
+import { routeLengths } from "./route-visual/route-lengths"
+import { routeNets } from "./route-visual/route-nets"
+import type { RouteStripRow } from "./route-visual/route-strip-row"
+import { routeUnrolled } from "./route-visual/route-unrolled"
+import { routeVia } from "./route-visual/route-via"
+import { withRouteDrawing } from "./route-visual/with-route-drawing"
+import { routeStrip } from "./route-visual-strip"
+import type { CircuitJson } from "./schema"
 
 type DrawingGeometry = Pick<Copper, "wires" | "vias">
 

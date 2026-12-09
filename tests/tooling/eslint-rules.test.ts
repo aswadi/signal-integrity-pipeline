@@ -145,6 +145,11 @@ tester.run("one-export-per-file", rules["one-export-per-file"], {
     },
     {
       filename: "src/example/index.ts",
+      code: "import { run, unused } from './run'; export { run }",
+      errors: [{ messageId: "barrelOnly" }],
+    },
+    {
+      filename: "src/example/index.ts",
       code: "export const version = 1; export function run() {}",
       errors: [{ messageId: "barrelOnly" }, { messageId: "barrelOnly" }],
     },

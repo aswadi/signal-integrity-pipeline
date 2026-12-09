@@ -3,12 +3,10 @@ import assert from "node:assert/strict"
 import { Box } from "@flatten-js/core"
 import { cju } from "@tscircuit/circuit-json-util"
 import { type AnyCircuitElement, pcb_copper_pour } from "circuit-json"
+import { clipPlanPolygons } from "../../../src/board/plan/clip-plan-polygons"
+import { getBoxPoints } from "../../../src/board/plan/get-box-points"
+import { getPlanPolygonOutline } from "../../../src/board/plan/get-plan-polygon-outline"
 import { buildBoardShapes } from "../../../src/board/plan-shapes"
-import {
-  clipPlanPolygons,
-  getBoxPoints,
-  getPlanPolygonOutline,
-} from "../../../src/board/plan-view"
 import { renderCoreBoard } from "../../support/core-render"
 
 test("draws and crops copper with a misplaced clearance ring", async () => {

@@ -1,6 +1,7 @@
 import { hypotenuse } from "../kernel"
+import { measureChordDistanceMm } from "./copper/measure-chord-distance-mm"
 import type { TraceWire } from "./copper-geometry-types"
-import { measureChordDistanceMm, projectWire } from "./copper-geometry-wire"
+import { projectWire } from "./copper-geometry-wire"
 import type { CopperPoint } from "./geometry/types"
 
 /** Discard zero-length chords after simplification. */

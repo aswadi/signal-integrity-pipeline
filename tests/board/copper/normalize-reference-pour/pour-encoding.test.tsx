@@ -2,11 +2,11 @@ import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { cju } from "@tscircuit/circuit-json-util"
 import type { PcbCopperPour } from "circuit-json"
-import { normalizeReferencePour } from "../../../src/board/copper-geometry-references"
+import { normalizeReferencePour } from "../../../../src/board/copper/normalize-reference-pour"
 import {
   CopperTrace,
   renderCopperGeometryBoard,
-} from "../../fixtures/copper-geometry-board"
+} from "../../../fixtures/copper-geometry-board"
 
 test("normalizes equivalent rectangular, polygon and BRep reference pours", async () => {
   const circuit = await renderCopperGeometryBoard({

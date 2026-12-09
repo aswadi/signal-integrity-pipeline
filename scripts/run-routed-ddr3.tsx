@@ -8,7 +8,7 @@ import Board from "../examples/level4-ddr3-write/level4-ddr3-write"
 import { withDdr3Signals } from "../examples/routed/ddr3-signals"
 import { createNativeSolver } from "../src/adapters"
 import type { CircuitJson } from "../src/board"
-import { boardPictureSvg } from "../src/board/board-picture"
+import { boardPictureSvg } from "../src/board/picture/board-picture-svg"
 import { sha256 } from "../src/kernel"
 import { RoutedPipelineSolver } from "../src/pipeline"
 

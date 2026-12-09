@@ -1,9 +1,6 @@
-// Circuit JSON record admission (was schema.ts + circuit-schema.mjs). Validation never edits input.
-
-import type { CircuitJson } from "circuit-json"
-import * as base from "circuit-json"
 import type { z } from "zod"
 import { fail } from "./diagnostics"
+import { recordSchema } from "./record-schema"
 
 export type {
   CircuitJson,
@@ -14,23 +11,6 @@ export type {
   SourceTrace,
 } from "circuit-json"
 
-/** Copy a stage board for Circuit JSON libraries that require writable records. */
-export function cloneCircuitJson(
-  circuitJson: readonly CircuitJson[number][],
-): CircuitJson {
-  return structuredClone([...circuitJson]) as CircuitJson
-}
-
-/** Picks the circuit-json schema by record type, or by ftype for source components. */
-export function recordSchema(record: {
-  type: string
-  ftype?: string
-}): z.ZodTypeAny | undefined {
-  let schemaName = record.type
-  if (record.type === "source_component") schemaName = `source_${record.ftype}`
-  // biome-ignore lint/performance/noDynamicNamespaceImportAccess: Record types select their registered schema at runtime.
-  return base[schemaName as keyof typeof base] as z.ZodTypeAny | undefined
-}
 /** A present field that parsing would change. */
 interface CanonicalDifference {
   path: string

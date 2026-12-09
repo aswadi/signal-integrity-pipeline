@@ -1,17 +1,12 @@
 import type { cju } from "@tscircuit/circuit-json-util"
-import {
-  type ConnectivityMap,
-  getTraceMembers,
-  sourceNetMembers,
-} from "./connectivity"
+import type { ConnectivityMap } from "./connectivity"
+import { getTraceMembers } from "./connectivity/get-trace-members"
+import { sourceNetMembers } from "./connectivity/source-net-members"
+import { getDirectionKey } from "./copper/get-direction-key"
+import { getWirePoint } from "./copper/get-wire-point"
+import { groupWiresByGap, type WireGroup } from "./copper/group-wires-by-gap"
 import type { WireChord } from "./copper-geometry-simplify"
 import type { TraceWire } from "./copper-geometry-types"
-import {
-  getDirectionKey,
-  getWirePoint,
-  groupWiresByGap,
-  type WireGroup,
-} from "./copper-geometry-wire"
 import type { SourceTraceId } from "./ids"
 import type { SourceTrace } from "./schema"
 

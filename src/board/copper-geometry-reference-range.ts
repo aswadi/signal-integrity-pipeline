@@ -1,58 +1,12 @@
 import { Line, Point, Vector } from "@flatten-js/core"
 import { getTraceSegmentPolygon } from "@tscircuit/circuit-json-util"
-import type {
-  ReferencePour,
-  TraceWire,
-  WireSection,
-} from "./copper-geometry-types"
-import {
-  MIN_WIRE_LENGTH_MM,
-  measureChordDistanceMm,
-} from "./copper-geometry-wire"
-import { getRingBounds } from "./geometry/polygon"
+import type { LongitudinalInterval } from "./copper/longitudinal-interval"
+import type { ReferencePour, TraceWire } from "./copper-geometry-types"
+import { MIN_WIRE_LENGTH_MM } from "./copper-geometry-wire"
 import type { CopperPoint } from "./geometry/types"
 
 /** Limit edge references to the local neighborhood of ordinary board thicknesses. */
 export const MAX_REFERENCE_EDGE_DISTANCE_MM = 2
-
-/** The distance from the wire centerline to the copper outline, including holes. */
-export function measurePourGapMm({
-  point,
-  pour,
-}: {
-  point: CopperPoint
-  pour: ReferencePour
-}): number {
-  let gapMm = Infinity
-  for (const ring of pour.polygon) {
-    for (const [index, startPoint] of ring.entries()) {
-      const endPoint = ring[(index + 1) % ring.length]
-      gapMm = Math.min(
-        gapMm,
-        measureChordDistanceMm({ point, startPoint, endPoint }),
-      )
-    }
-  }
-  return gapMm
-}
-
-/** A lower bound on measurePourGapMm: the distance from the point to the pour's outer bounding box. */
-export function measurePourBoundsGapMm({
-  point,
-  pour,
-}: {
-  point: Readonly<CopperPoint>
-  pour: ReferencePour
-}): number {
-  const [minX, minY, maxX, maxY] = getRingBounds(pour.polygon[0])
-  return Math.hypot(
-    Math.max(minX - point[0], 0, point[0] - maxX),
-    Math.max(minY - point[1], 0, point[1] - maxY),
-  )
-}
-
-/** An interval along a section's canonical longitudinal axis, in millimetres. */
-export type LongitudinalInterval = Pick<WireSection, "startMm" | "endMm">
 
 /** Intersect a wire's axis with the capsule of points within range of one edge. */
 function getEdgeInterval({
@@ -174,57 +128,4 @@ function computeEdgeCoverage({
     }
   }
   return coverage
-}
-
-/** Test containment of a section interval within one continuous reference range. */
-export function containsReferenceInterval({
-  coverage,
-  interval,
-}: {
-  coverage: LongitudinalInterval
-  interval: LongitudinalInterval
-}): boolean {
-  return (
-    coverage.startMm <= interval.startMm + MIN_WIRE_LENGTH_MM &&
-    coverage.endMm >= interval.endMm - MIN_WIRE_LENGTH_MM
-  )
-}
-
-/** Place handoffs inside overlapping coverage, returning none if a gap remains. */
-export function findEdgeHandoffsMm({
-  coverage,
-  interval,
-}: {
-  coverage: LongitudinalInterval[]
-  interval: LongitudinalInterval
-}): number[] {
-  const ordered = coverage.toSorted(
-    (first, second) => first.startMm - second.startMm,
-  )
-  const handoffsMm: number[] = []
-  let coveredToMm = interval.startMm
-  let index = 0
-  while (coveredToMm < interval.endMm - MIN_WIRE_LENGTH_MM) {
-    let next: LongitudinalInterval | undefined
-    while (
-      index < ordered.length &&
-      ordered[index].startMm <= coveredToMm + MIN_WIRE_LENGTH_MM
-    ) {
-      const candidate = ordered[index++]
-      if (
-        candidate.endMm <= coveredToMm ||
-        (next && candidate.endMm <= next.endMm)
-      )
-        continue
-      next = candidate
-    }
-    if (!next) return []
-    if (coveredToMm > interval.startMm) {
-      let previousMm = interval.startMm
-      if (handoffsMm.length) previousMm = handoffsMm[handoffsMm.length - 1]
-      handoffsMm.push((Math.max(previousMm, next.startMm) + coveredToMm) / 2)
-    }
-    coveredToMm = next.endMm
-  }
-  return handoffsMm
 }

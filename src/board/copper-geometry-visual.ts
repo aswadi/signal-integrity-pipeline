@@ -1,16 +1,19 @@
 import type { CircuitJsonUtilObjects } from "@tscircuit/circuit-json-util"
 import type { GraphicsObject, Line, Text, Viewbox } from "graphics-debug"
 import type { Copper } from "../model"
+import { drawJoin } from "./copper/draw-join"
+import { getWirePoint } from "./copper/get-wire-point"
+import { toBoardPoint } from "./copper/to-board-point"
 import { drawSectionLabel } from "./copper-geometry-label"
-import { drawContacts, drawJoin, toBoardPoint } from "./copper-geometry-marks"
+import { drawContacts } from "./copper-geometry-marks"
 import type {
   ReferencePour,
   TraceWire,
   WireSection,
 } from "./copper-geometry-types"
-import { getWirePoint } from "./copper-geometry-wire"
-import { drawPlanPolygon } from "./plan-shapes"
-import { getBoardBounds, getBoxPoints } from "./plan-view"
+import { drawPlanPolygon } from "./plan/draw-plan-polygon"
+import { getBoardBounds } from "./plan/get-board-bounds"
+import { getBoxPoints } from "./plan/get-box-points"
 import { getTraceColor, planColors, planPourFills } from "./plan-visual-types"
 
 /** Fit annotation and marker sizes to the physical board width. */

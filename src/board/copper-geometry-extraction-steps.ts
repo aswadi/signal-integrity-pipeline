@@ -1,28 +1,22 @@
 import { cju } from "@tscircuit/circuit-json-util"
-import type { Copper, Scope } from "../model"
+import type { Copper } from "../model"
 import { getSourcePortConnectivityMapFromCircuitJson } from "./connectivity"
+import { normalizeReferencePour } from "./copper/normalize-reference-pour"
+import { readCopperVia } from "./copper/read-copper-via"
 import { resolvePadContacts } from "./copper-geometry-contacts"
+import type { CopperGeometryExtractionOptions } from "./copper-geometry-extraction-options"
 import { MAX_REFERENCE_EDGE_DISTANCE_MM } from "./copper-geometry-reference-range"
-import { normalizeReferencePour } from "./copper-geometry-references"
 import { simplifyWires } from "./copper-geometry-simplify"
 import { getSoldermaskThicknessMm } from "./copper-geometry-soldermask"
 import { sweepWireSections } from "./copper-geometry-sweep"
 import { extractTraceWires } from "./copper-geometry-traces"
 import type { CopperVia, TraceWire } from "./copper-geometry-types"
 import { unionWires } from "./copper-geometry-union"
-import { collectCopperVias, readCopperVia } from "./copper-geometry-vias"
-
-import type { CircuitJson } from "./schema"
+import { collectCopperVias } from "./copper-geometry-vias"
 import { stackupFromCircuitJson } from "./stackup"
 
 /** One micrometre limits chord deviation below ordinary copper feature tolerances. */
 const CHORD_TOLERANCE_MM = 0.001
-
-/** Board records and the copper scope selected for extraction. */
-interface CopperGeometryExtractionOptions {
-  circuit: CircuitJson
-  copperScope: Scope
-}
 
 /** Work completed before computing sections and contacts. */
 export interface CopperGeometryExtractionProgress {
@@ -120,14 +114,4 @@ export function* stepCopperGeometryExtraction({
     yield { traces: index + 1, wires: wires.length }
   }
   return finalizeGeometry({ circuit, copperScope, wires, embeddedVias })
-}
-
-/** Extract copper geometry synchronously when incremental progress is unnecessary. */
-export function extractCopperGeometry(
-  options: CopperGeometryExtractionOptions,
-): Copper {
-  const steps = stepCopperGeometryExtraction(options)
-  let step = steps.next()
-  while (!step.done) step = steps.next()
-  return step.value
 }

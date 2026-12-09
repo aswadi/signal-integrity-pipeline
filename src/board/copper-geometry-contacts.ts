@@ -8,12 +8,11 @@ import {
 } from "@tscircuit/circuit-json-util"
 import type { PcbPort } from "circuit-json"
 import type { Copper, Scope } from "../model"
-import {
-  type ConnectivityMap,
-  getTraceMembers,
-  type SourceConnectionGroup,
-  sourceNetMembers,
-} from "./connectivity"
+import type { ConnectivityMap } from "./connectivity"
+import { getTraceMembers } from "./connectivity/get-trace-members"
+import type { SourceConnectionGroup } from "./connectivity/source-connection-group"
+import { sourceNetMembers } from "./connectivity/source-net-members"
+import { getViaMembers } from "./copper/get-via-members"
 import {
   getWireOutlines,
   type WireOutline,
@@ -22,7 +21,6 @@ import { CONTACT_TOLERANCE_MM } from "./copper-geometry-pad-contact"
 import type { WireChord } from "./copper-geometry-simplify"
 import type { CopperVia, PadContact, TraceWire } from "./copper-geometry-types"
 import type { UnionedWire } from "./copper-geometry-union"
-import { getViaMembers } from "./copper-geometry-vias"
 
 import type { LayerRef } from "./schema"
 

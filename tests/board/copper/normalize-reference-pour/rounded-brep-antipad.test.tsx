@@ -1,11 +1,11 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { cju } from "@tscircuit/circuit-json-util"
-import { normalizeReferencePour } from "../../../src/board/copper-geometry-references"
+import { normalizeReferencePour } from "../../../../src/board/copper/normalize-reference-pour"
 import {
   CopperTrace,
   renderCopperGeometryBoard,
-} from "../../fixtures/copper-geometry-board"
+} from "../../../fixtures/copper-geometry-board"
 
 test("preserves a rounded antipad encoded with BRep arcs", async () => {
   const circuit = await renderCopperGeometryBoard({

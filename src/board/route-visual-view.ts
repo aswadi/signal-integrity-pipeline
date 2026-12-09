@@ -1,19 +1,14 @@
 import { type CircuitJsonUtilObjects, cju } from "@tscircuit/circuit-json-util"
-import type { Point, Viewbox } from "graphics-debug"
+import type { Point } from "graphics-debug"
 import type { Scope } from "../model"
-import {
-  getSourcePortConnectivityMapFromCircuitJson,
-  sourceNetMembers,
-} from "./connectivity"
-
-import type {
-  PcbPortId,
-  PcbTraceId,
-  SourceNetId,
-  SourcePortId,
-  SourceTraceId,
-} from "./ids"
-import { getBoardBounds, getPointBounds } from "./plan-view"
+import type { PcbPortId, PcbTraceId, SourcePortId, SourceTraceId } from "./ids"
+import { getBoardBounds } from "./plan/get-board-bounds"
+import { getPointBounds } from "./plan/get-point-bounds"
+import { type RouteFrame, routeFrame } from "./route-visual/route-frame"
+import { routeHue } from "./route-visual/route-hue"
+import { routeOutline } from "./route-visual/route-outline"
+import type { RouteSourceNet } from "./route-visual/route-source-net"
+import { routeSourceNets } from "./route-visual/route-source-nets"
 import type { CircuitJson } from "./schema"
 import {
   endpointPorts,
@@ -49,14 +44,6 @@ export interface RouteNet {
   differential: boolean
 }
 
-/** The fixed framing of one problem: the selected copper's focus, a pane slot beside it and their union. */
-export interface RouteFrame {
-  focus: Viewbox
-  pane: Viewbox
-  camera: Viewbox
-  unit: number
-}
-
 /** The name of a declared driver/receiver channel. */
 type SignalName = SimulationPcbDriverReceiverChannel["name"]
 
@@ -67,86 +54,8 @@ export interface RouteView extends RouteFrame {
   ports: Map<SourcePortId, RouteNet>
 }
 
-/** Bound the default number of sampled items in dense route drawings. */
-const ROUTE_DISPLAY_LIMIT = 160
-
-/** Deterministic display-only sampling; never changes the selected copper or solver input. */
-export function routeDisplayItems<T>({
-  items,
-  limit = ROUTE_DISPLAY_LIMIT,
-}: {
-  items: readonly T[]
-  limit?: number
-}): T[] {
-  if (items.length <= limit) return [...items]
-  return Array.from(
-    { length: limit },
-    (_, i) => items[Math.round((i * (items.length - 1)) / (limit - 1))],
-  )
-}
-
-/** Prefer a roughly 8:5 camera for a board and its stage pane. */
-const CAMERA_ASPECT_RATIO = 1.6
-/** Keep a small border around the copper and separate it from the pane. */
-const CAMERA_BORDER = 0.06
-const CAMERA_GAP = 0.03
-/** Keep the stage pane legible in a compact camera. */
-const MINIMUM_SIDE_PANE_HEIGHT_RATIO = 0.6
-const MINIMUM_BOTTOM_PANE_WIDTH_RATIO = 0.35
 /** Limit contact with large packages and extend the camera to nearby board edges. */
 const FOCUS_REACH_RATIO = 0.25
-/** A focus box with a pane slot on whichever side brings the camera closest to 1.6:1. */
-export function routeFrame(box: Viewbox): RouteFrame {
-  const margin =
-    Math.max(box.maxX - box.minX, box.maxY - box.minY, 1e-3) * CAMERA_BORDER
-  const focus = {
-    minX: box.minX - margin,
-    maxX: box.maxX + margin,
-    minY: box.minY - margin,
-    maxY: box.maxY + margin,
-  }
-  const width = focus.maxX - focus.minX
-  const height = focus.maxY - focus.minY
-  const gap = Math.max(width, height) * CAMERA_GAP
-  const side = Math.max(
-    MINIMUM_SIDE_PANE_HEIGHT_RATIO * height,
-    CAMERA_ASPECT_RATIO * height - width,
-  )
-  const below = Math.max(
-    MINIMUM_BOTTOM_PANE_WIDTH_RATIO * width,
-    width / CAMERA_ASPECT_RATIO - height,
-  )
-  const sideAspect = (width + gap + side) / height
-  const belowAspect = width / (height + gap + below)
-  const right =
-    Math.abs(Math.log(sideAspect / CAMERA_ASPECT_RATIO)) <=
-    Math.abs(Math.log(belowAspect / CAMERA_ASPECT_RATIO))
-  let pane = {
-    minX: focus.minX,
-    maxX: focus.maxX,
-    minY: focus.minY - gap - below,
-    maxY: focus.minY - gap,
-  }
-  if (right)
-    pane = {
-      minX: focus.maxX + gap,
-      maxX: focus.maxX + gap + side,
-      minY: focus.minY,
-      maxY: focus.maxY,
-    }
-  const camera = {
-    minX: Math.min(focus.minX, pane.minX),
-    maxX: Math.max(focus.maxX, pane.maxX),
-    minY: Math.min(focus.minY, pane.minY),
-    maxY: Math.max(focus.maxY, pane.maxY),
-  }
-  return {
-    focus,
-    pane,
-    camera,
-    unit: Math.max(camera.maxX - camera.minX, camera.maxY - camera.minY) / 100,
-  }
-}
 
 const views = new WeakMap<Scope, WeakMap<CircuitJson, RouteView>>()
 
@@ -322,98 +231,4 @@ function routeViewNets({
       for (const id of net.ids) ports.set(id, style)
     }
   return { sources, ports }
-}
-
-/** A component's outline as a rotated rectangle. */
-export function routeOutline(component: {
-  center: Point
-  width: number
-  height: number
-  rotation?: number
-}): Point[] {
-  const ccwRotationRadians = ((component.rotation ?? 0) * Math.PI) / 180
-  return [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ].map(([sx, sy]) => {
-    const x = (sx * component.width) / 2
-    const y = (sy * component.height) / 2
-    return {
-      x:
-        component.center.x +
-        x * Math.cos(ccwRotationRadians) -
-        y * Math.sin(ccwRotationRadians),
-      y:
-        component.center.y +
-        x * Math.sin(ccwRotationRadians) +
-        y * Math.cos(ccwRotationRadians),
-    }
-  })
-}
-
-/** A hue as a colour; `lightness` separates differential legs and section tones. */
-export function routeHue({
-  hue,
-  lightness = 62,
-  alpha = 1,
-}: {
-  hue: number
-  lightness?: number
-  alpha?: number
-}): string {
-  return `hsla(${Math.round(hue) % 360}, 90%, ${lightness}%, ${alpha})`
-}
-
-/** Selected source traces grouped with their electrically connected IDs. */
-export interface RouteSourceNet {
-  ids: Set<SourcePortId | SourceNetId | SourceTraceId>
-  sources: SourceTraceId[]
-  firstSourceTraceId: SourceTraceId
-}
-
-/** Group traces by their source connectivity in first PCB trace order. */
-/** @internal */
-export function routeSourceNets({
-  db,
-  traces,
-}: {
-  db: CircuitJsonUtilObjects
-  traces: ReadonlySet<PcbTraceId>
-}): RouteSourceNet[] {
-  const connectivity = getSourcePortConnectivityMapFromCircuitJson(db.toArray())
-  const nets = new Map<
-    SourcePortId | SourceNetId | SourceTraceId,
-    RouteSourceNet
-  >()
-  const sourceTraces = new Map(
-    db.source_trace.list().map((trace) => [trace.source_trace_id, trace]),
-  )
-  const visited = new Set<SourceTraceId>()
-  for (const pcbTrace of db.pcb_trace.list()) {
-    const id = pcbTrace.source_trace_id
-    if (
-      !traces.has(pcbTrace.pcb_trace_id) ||
-      id === undefined ||
-      visited.has(id)
-    )
-      continue
-    visited.add(id)
-    const source = sourceTraces.get(id)
-    const port = source?.connected_source_port_ids[0]
-    const sourceNet = source?.connected_source_net_ids?.[0]
-    let seed = id
-    if (port !== undefined) seed = port
-    else if (sourceNet !== undefined) seed = sourceNet
-    const existing = nets.get(seed)
-    if (existing !== undefined) {
-      existing.sources.push(id)
-      continue
-    }
-    const ids = sourceNetMembers({ connectivity, memberId: seed })
-    const net = { ids, sources: [id], firstSourceTraceId: id }
-    for (const memberId of ids) nets.set(memberId, net)
-  }
-  return [...new Set(nets.values())]
 }

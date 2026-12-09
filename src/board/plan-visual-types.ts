@@ -3,8 +3,8 @@ import type { Line, Point, Polygon } from "graphics-debug"
 import type { Scope } from "../model"
 
 import type { SourcePortId, SourceTraceId } from "./ids"
+import type { PlanPorts } from "./plan/index-plan-ports"
 import type { PlanHeaderRow } from "./plan-header"
-import type { PlanPorts } from "./plan-view"
 
 /** Colors distinguish secondary copper and topology on a light canvas. */
 export const planColors = {

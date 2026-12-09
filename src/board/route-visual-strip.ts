@@ -1,41 +1,12 @@
-import { cju } from "@tscircuit/circuit-json-util"
 import type { Viewbox } from "graphics-debug"
-import type { TraceWire } from "./copper-geometry-types"
-import {
-  type RouteBuffer,
-  type RouteNet,
-  type RouteView,
-  routeBuffers,
-  routePane,
-  routeTones,
-  withRouteDrawing,
-} from "./route-visual"
-import {
-  type RouteDrawing,
-  routeCanvas,
-  routeText,
-} from "./route-visual-primitives"
-import type { CircuitJson } from "./schema"
-
-/** One unrolled net with its colored sections, node ticks and coupling bands. */
-export interface RouteStripRow {
-  net: RouteNet
-  length: number
-  /** Coloured pieces along the unrolled net; `casing` marks the piece being worked on. */
-  parts?: {
-    from: number
-    to: number
-    color: string
-    casing?: boolean
-  }[]
-  ticks?: number[]
-  /** Coupling to neighbours along the net, drawn under the bar with height growing with k. */
-  bands?: {
-    from: number
-    to: number
-    k: number
-  }[]
-}
+import type { RouteDrawing } from "./route-primitives/route-drawing"
+import { routeText } from "./route-primitives/route-text"
+import { routeTones } from "./route-visual"
+import { type RouteBuffer, routeBuffers } from "./route-visual/route-buffers"
+import { routePane } from "./route-visual/route-pane"
+import type { RouteStripRow } from "./route-visual/route-strip-row"
+import { withRouteDrawing } from "./route-visual/with-route-drawing"
+import { routeCanvas } from "./route-visual-primitives"
 
 /** Convert position along a net to its x coordinate in the pane. */
 function routeStripX({
@@ -191,109 +162,4 @@ export function routeStrip({
     }),
   )
   return drawing
-}
-
-/** Each selected net's routed length from its copper, in net order. */
-export function routeLengths({
-  circuit,
-  view,
-}: {
-  circuit: CircuitJson
-  view: RouteView
-}): RouteStripRow[] {
-  const lengths = new Map<RouteNet, number>()
-  for (const trace of cju([...circuit]).pcb_trace.list()) {
-    if (!view.traces.has(trace.pcb_trace_id)) continue
-    const net = view.sources.get(trace.source_trace_id ?? "")
-    if (!net) continue
-    const wires = trace.route.filter((point) => point.route_type === "wire")
-    lengths.set(
-      net,
-      (lengths.get(net) ?? 0) +
-        wires
-          .slice(1)
-          .reduce(
-            (sum, point, i) =>
-              sum + Math.hypot(point.x - wires[i].x, point.y - wires[i].y),
-            0,
-          ),
-    )
-  }
-  return [...lengths].map(([net, length]) => ({ net, length }))
-}
-
-/** A net and the distance along it from the start of its unrolled copper. */
-type UnrolledRoutePosition = {
-  net: RouteNet
-  distance: number
-}
-
-/** The length of each unrolled net and a lookup from a wire position to a net distance. */
-type UnrolledRoutes = {
-  lengths: Map<RouteNet, number>
-  along: RoutePositionLookup
-}
-
-/** A wire's starting distance on its net. */
-interface UnrolledWireOffset {
-  net: RouteNet
-  offset: number
-  start: number
-}
-
-/** Resolve a wire position into a distance from the start of its net. */
-type RoutePositionLookup = (location: {
-  id: TraceWire["wireIndex"]
-  position: number
-}) => UnrolledRoutePosition | undefined
-
-/** Bind a position lookup to the offsets of one unrolled route. */
-function routePositionLookup(
-  offsets: ReadonlyMap<TraceWire["wireIndex"], UnrolledWireOffset>,
-): RoutePositionLookup {
-  return ({
-    id,
-    position,
-  }: Parameters<RoutePositionLookup>[0]): UnrolledRoutePosition | undefined => {
-    const entry = offsets.get(id)
-    if (!entry) return undefined
-    return { net: entry.net, distance: entry.offset + position - entry.start }
-  }
-}
-
-/** Selected section wires laid end to end per net, so a position on a wire becomes a distance along its net. */
-export function routeUnrolled({
-  view,
-  wires,
-}: {
-  view: RouteView
-  wires: readonly Pick<
-    TraceWire,
-    | "wireIndex"
-    | "pcbTraceId"
-    | "sourceTraceId"
-    | "longitudinalMinMm"
-    | "longitudinalMaxMm"
-  >[]
-}): UnrolledRoutes {
-  const lengths = new Map<RouteNet, number>()
-  const offsets = new Map<TraceWire["wireIndex"], UnrolledWireOffset>()
-  for (const wire of wires) {
-    if (!view.traces.has(wire.pcbTraceId)) continue
-    const net = view.sources.get(wire.sourceTraceId)
-    if (!net) continue
-    offsets.set(wire.wireIndex, {
-      net,
-      offset: lengths.get(net) ?? 0,
-      start: wire.longitudinalMinMm,
-    })
-    lengths.set(
-      net,
-      (lengths.get(net) ?? 0) + wire.longitudinalMaxMm - wire.longitudinalMinMm,
-    )
-  }
-  return {
-    lengths,
-    along: routePositionLookup(offsets),
-  }
 }

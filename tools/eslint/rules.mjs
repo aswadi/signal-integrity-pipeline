@@ -222,10 +222,29 @@ function importedBindings(body) {
   )
 }
 
+/** Returns local bindings that an index forwards to its consumers. */
+function forwardedBindings(body) {
+  return new Set(
+    body.flatMap((statement) => {
+      if (statement.type === "ExportNamedDeclaration" && !statement.source)
+        return statement.specifiers.map(({ local }) => local.name)
+      if (
+        statement.type === "ExportDefaultDeclaration" &&
+        statement.declaration.type === "Identifier"
+      )
+        return [statement.declaration.name]
+      return []
+    }),
+  )
+}
+
 /** An index may forward exports directly or through an imported binding. */
-function isBarrelStatement({ statement, imported }) {
+function isBarrelStatement({ statement, imported, forwarded }) {
   if (statement.type === "ImportDeclaration")
-    return statement.specifiers.length > 0
+    return (
+      statement.specifiers.length > 0 &&
+      statement.specifiers.every(({ local }) => forwarded.has(local.name))
+    )
   if (statement.type === "ExportAllDeclaration") return true
   if (statement.type === "ExportDefaultDeclaration")
     return (
@@ -302,8 +321,9 @@ const oneExportPerFile = {
       Program({ body }) {
         if (basename(context.filename) === "index.ts") {
           const imported = importedBindings(body)
+          const forwarded = forwardedBindings(body)
           for (const statement of body) {
-            if (!isBarrelStatement({ statement, imported }))
+            if (!isBarrelStatement({ statement, imported, forwarded }))
               context.report({ node: statement, messageId: "barrelOnly" })
           }
           return

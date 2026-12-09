@@ -1,137 +1,25 @@
-import type { PolygonEdge } from "@flatten-js/core"
-import { getPourPolygon } from "@tscircuit/circuit-json-util"
-import type { PcbCopperPour, Ring } from "circuit-json"
 import { hypotenuse } from "../kernel"
-import type { Copper } from "../model"
+import { containsReferenceInterval } from "./copper/contains-reference-interval"
+import { getWirePoint } from "./copper/get-wire-point"
+import { getWireReferenceSurfaces } from "./copper/get-wire-reference-surfaces"
+import type { LongitudinalInterval } from "./copper/longitudinal-interval"
+import { measurePourBoundsGapMm } from "./copper/measure-pour-bounds-gap-mm"
+import { measurePourGapMm } from "./copper/measure-pour-gap-mm"
+import type { PourSurface } from "./copper/pour-surface"
+import type { ReferenceGeometry } from "./copper/reference-geometry"
 import {
-  containsReferenceInterval,
   getEdgeCoverage,
-  type LongitudinalInterval,
   MAX_REFERENCE_EDGE_DISTANCE_MM,
-  measurePourBoundsGapMm,
-  measurePourGapMm,
 } from "./copper-geometry-reference-range"
-import type {
-  ReferencePour,
-  ReferenceSurface,
-  TraceWire,
-} from "./copper-geometry-types"
-import { getWirePoint } from "./copper-geometry-wire"
-import { polygonContains, polygonCutoutContains } from "./geometry/polygon"
+import type { ReferenceSurface, TraceWire } from "./copper-geometry-types"
+import { polygonContains } from "./geometry/polygon"
 import type { CopperPoint } from "./geometry/types"
-import type { LayerRef } from "./schema"
 import type { CopperLayer } from "./stackup"
-
-/** One micrometre limits the polygonal approximation of curved pour boundaries. */
-const POUR_CHORD_TOLERANCE_MM = 0.001
-
-/** Tessellate a pour edge with bounded sagitta, preserving its start and axis extrema. */
-function samplePourEdge(edge: PolygonEdge): CopperPoint[] {
-  const shape = edge.shape
-  if (!("r" in shape)) return [[shape.start.x, shape.start.y]]
-  return shape.breakToFunctional().flatMap((arc) => {
-    const maxAngle =
-      4 *
-      Math.asin(Math.min(1, Math.sqrt(POUR_CHORD_TOLERANCE_MM / (2 * arc.r))))
-    const steps = Math.max(1, Math.ceil(arc.sweep / maxAngle))
-    if (!Number.isFinite(steps))
-      throw new Error("Reference pour has an unusable arc")
-    const points: CopperPoint[] = [[arc.start.x, arc.start.y]]
-    for (let index = 1; index < steps; index++) {
-      const point = arc.pointAtLength((index * arc.length) / steps)
-      if (point) points.push([point.x, point.y])
-    }
-    return points
-  })
-}
-
-/** Keep shallow arcs as chords before converting bulges to ill-conditioned circle centers. */
-function flattenShallowArcs(ring: Ring): Ring {
-  return {
-    ...ring,
-    vertices: ring.vertices.map((start, index) => {
-      if (start.bulge === undefined) return start
-      const end = ring.vertices[(index + 1) % ring.vertices.length]
-      const chordMm = hypotenuse(end.x - start.x, end.y - start.y)
-      if ((Math.abs(start.bulge) * chordMm) / 2 > POUR_CHORD_TOLERANCE_MM)
-        return start
-      return { ...start, bulge: 0 }
-    }),
-  }
-}
-
-/** Normalize all Circuit JSON pour encodings using the same geometry as copper scope. */
-export function normalizeReferencePour(pour: PcbCopperPour): ReferencePour[] {
-  if (pour.source_net_id === undefined) return []
-  let referencePour = pour
-  if (pour.shape === "brep") {
-    const { outer_ring, inner_rings } = pour.brep_shape
-    if (outer_ring.vertices.length < 2) return []
-    referencePour = {
-      ...pour,
-      brep_shape: {
-        outer_ring: flattenShallowArcs(outer_ring),
-        inner_rings: inner_rings?.map(flattenShallowArcs),
-      },
-    }
-  }
-  const outline = getPourPolygon(referencePour)
-  const polygon = [...outline.faces].map((face) =>
-    face.edges.flatMap(samplePourEdge),
-  )
-  if (!polygon[0]?.length) return []
-  return [
-    {
-      pcbCopperPourId: pour.pcb_copper_pour_id,
-      sourceNetId: pour.source_net_id,
-      layer: pour.layer,
-      polygon,
-    },
-  ]
-}
 
 /** A reference candidate with the actual distance used to select it. */
 interface ReferenceCandidate {
   reference: ReferenceSurface
   distanceMm: number
-}
-
-/** An eligible reference and its position relative to the signal copper. */
-interface PourSurface {
-  pour: ReferencePour
-  reference: ReferenceSurface
-  isAboveSignal: boolean
-  verticalGapMm: number
-}
-
-/** Resolve the nearer face of a reference layer. */
-function getReferenceSurface({
-  signal,
-  pour,
-  layer,
-}: {
-  signal: CopperLayer
-  pour: ReferencePour
-  layer: CopperLayer
-}): PourSurface {
-  const isAboveSignal = layer.zMinMm > signal.zMaxMm
-  let surfaceZMm = layer.zMaxMm
-  let verticalGapMm = signal.zMinMm - surfaceZMm
-  if (isAboveSignal) {
-    surfaceZMm = layer.zMinMm
-    verticalGapMm = surfaceZMm - signal.zMaxMm
-  }
-  return {
-    pour,
-    reference: {
-      pcbCopperPourId: pour.pcbCopperPourId,
-      sourceNetId: pour.sourceNetId,
-      layer: pour.layer,
-      surfaceZMm,
-    },
-    isAboveSignal,
-    verticalGapMm,
-  }
 }
 
 /** Find the nearest reference edge when the centerline crosses no reference copper. */
@@ -178,70 +66,6 @@ function findEdgeReference({
   return [nearest.reference]
 }
 
-/** Stackup and pours used to locate reference surfaces. */
-type ReferenceGeometry = Pick<Copper, "stackup" | "pours">
-
-/** Twice the distance to copper on each layer with an enclosed opening at the via. */
-export function findViaAntipads({
-  point,
-  pours,
-}: {
-  point: CopperPoint
-  pours: ReferenceGeometry["pours"]
-}): ReadonlyMap<LayerRef, number> {
-  const aperturedLayers = new Set(
-    pours
-      .filter(({ polygon }) => polygonCutoutContains({ point, polygon }))
-      .map(({ layer }) => layer),
-  )
-  const diameters = new Map<LayerRef, number>()
-  for (const layer of aperturedLayers) {
-    const layerPours = pours.filter((pour) => pour.layer === layer)
-    if (layerPours.some(({ polygon }) => polygonContains({ point, polygon })))
-      continue
-    let radiusMm = Infinity
-    for (const pour of layerPours) {
-      if (measurePourBoundsGapMm({ point, pour }) >= radiusMm) continue
-      radiusMm = Math.min(radiusMm, measurePourGapMm({ point, pour }))
-    }
-    diameters.set(layer, 2 * radiusMm)
-  }
-  return diameters
-}
-
-/** A wire's copper layer and the available reference surfaces on other layers. */
-interface WireReferenceSurfaces {
-  signal: CopperLayer
-  surfaces: PourSurface[]
-}
-
-/** Resolve and validate the copper layer for the wire and each eligible pour. */
-function getWireReferenceSurfaces({
-  geometry,
-  wire,
-}: {
-  geometry: ReferenceGeometry
-  wire: TraceWire
-}): WireReferenceSurfaces {
-  const signal = geometry.stackup.copperLayers.find(
-    (layer) => layer.name === wire.layer,
-  )
-  if (!signal)
-    throw new Error(`${wire.pcbTraceId}: unknown copper layer ${wire.layer}`)
-  const surfaces = geometry.pours.flatMap((pour) => {
-    if (pour.layer === wire.layer) return []
-    const layer = geometry.stackup.copperLayers.find(
-      (copperLayer) => copperLayer.name === pour.layer,
-    )
-    if (!layer)
-      throw new Error(
-        `${pour.pcbCopperPourId}: unknown copper layer ${pour.layer}`,
-      )
-    return [getReferenceSurface({ signal, pour, layer })]
-  })
-  return { signal, surfaces }
-}
-
 /** Find the nearest occupied reference surface above and below the wire. */
 export function findWireReferences({
   geometry,
@@ -271,18 +95,4 @@ export function findWireReferences({
   if (above) occupied.push(above.reference)
   if (occupied.length) return occupied
   return findEdgeReference({ point, surfaces, signal, wire, interval })
-}
-
-/** The intervals within range of at least one of the wire's reference edges. */
-export function getReferenceCoverage({
-  geometry,
-  wire,
-}: {
-  geometry: ReferenceGeometry
-  wire: TraceWire
-}): LongitudinalInterval[] {
-  const { surfaces } = getWireReferenceSurfaces({ geometry, wire })
-  return surfaces.flatMap(({ pour, verticalGapMm }) =>
-    getEdgeCoverage({ wire, pour, verticalGapMm }),
-  )
 }
