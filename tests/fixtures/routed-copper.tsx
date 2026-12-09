@@ -1,17 +1,17 @@
 import { cju } from "@tscircuit/circuit-json-util"
 import {
   type CircuitJson,
-  type CopperScope,
   channelCopperScope,
   getSourcePortConnectivityMapFromCircuitJson,
   sourceNetMembers,
 } from "../../src/board"
+import type { Scope } from "../../src/model"
 import { renderCoreSignals } from "../support/core-render"
 
 /** A rendered fixture board and the copper scoped for field checks. */
 interface RoutedCopper {
   circuitJson: CircuitJson
-  copperScope: CopperScope
+  copperScope: Scope
 }
 
 /** Real TSX geometry without vendor assets, for pure geometry and field checks. */

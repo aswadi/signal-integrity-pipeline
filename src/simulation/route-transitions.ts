@@ -4,7 +4,6 @@ import type { LayerRef, PcbSmtPad, PcbVia, Point } from "circuit-json"
 import {
   type CircuitJson,
   type CopperPoint,
-  type CopperScope,
   type ExtractedCopper,
   findPadContactWire,
   findWireReferences,
@@ -18,6 +17,7 @@ import {
 } from "../board"
 import { type Matrix, validateMatrix } from "../extraction"
 import { hypotenuse, type Snapshot } from "../kernel"
+import type { Scope } from "../model"
 import type { RouteEndpoint } from "./channel-network-assembly"
 import { spanAntipad, viaPlaneAntipads } from "./via-antipads"
 
@@ -273,7 +273,7 @@ export function routeTransitions({
   groundPort,
 }: {
   circuit: CircuitJson
-  scope: Snapshot<CopperScope>
+  scope: Snapshot<Scope>
   geometry: Snapshot<ExtractedCopper>
   endpoint: RouteEndpoint
   groundPort: SourcePortId | SourceNetId

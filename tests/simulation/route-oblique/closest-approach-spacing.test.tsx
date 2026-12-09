@@ -6,10 +6,10 @@ import {
   getSourcePortConnectivityMapFromCircuitJson,
   sourceNetMembers,
 } from "../../../src/board"
+import type { Dielectric } from "../../../src/model"
 import {
   buildCrossSection,
   calculateCapacitanceMatrix,
-  type DielectricMaterials,
   TransmissionLineRlgcSolver,
 } from "../../../src/rlgc"
 import { routeLadder, routeOblique } from "../../../src/simulation"
@@ -46,7 +46,7 @@ test("projects oblique wire pairs onto their closest-approach transverse spacing
     distanceMm: 1,
   })
   const geometry = extractCopperGeometry({ circuit, copperScope: scope })
-  const materials: DielectricMaterials = {
+  const materials: Dielectric = {
     maskThicknessMm: 0.02,
     maskRelativePermittivity: 3.3,
     maskLossTangent: 0.025,

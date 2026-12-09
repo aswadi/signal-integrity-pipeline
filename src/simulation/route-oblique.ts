@@ -1,15 +1,10 @@
 import { Box } from "@flatten-js/core"
-import type {
-  CopperPoint,
-  CopperScope,
-  ExtractedCopper,
-  TraceWire,
-} from "../board"
+import type { CopperPoint, ExtractedCopper, TraceWire } from "../board"
 import type { Snapshot } from "../kernel"
+import type { Dielectric, Scope } from "../model"
 import {
   buildCrossSection,
   calculateCapacitanceMatrix,
-  type DielectricMaterials,
   type TransmissionLineRlgc,
 } from "../rlgc"
 import type { RouteLadder } from "./route-ladder"
@@ -91,8 +86,8 @@ export function routeOblique({
   geometry: Snapshot<ExtractedCopper>
   extracted: TransmissionLineRlgc
   ladder: RouteLadder
-  scope: Snapshot<CopperScope>
-  materials: DielectricMaterials
+  scope: Snapshot<Scope>
+  materials: Dielectric
   panels?: number
 }): ObliqueRouteCorrection {
   const lines: string[] = []

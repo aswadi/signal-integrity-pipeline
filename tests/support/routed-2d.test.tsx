@@ -3,7 +3,6 @@ import assert from "node:assert/strict"
 import { cju } from "@tscircuit/circuit-json-util"
 import {
   type CircuitJson,
-  type CopperScope,
   channelCopperScope,
   type ExtractedCopper,
   extractCopperGeometry,
@@ -14,8 +13,8 @@ import {
   type SourcePortId,
   sourceNetMembers,
 } from "../../src/board"
+import type { Dielectric, Scope } from "../../src/model"
 import {
-  type DielectricMaterials,
   type TransmissionLineRlgc,
   TransmissionLineRlgcSolver,
 } from "../../src/rlgc"
@@ -39,7 +38,7 @@ function endpointName(name: string): string {
 interface RouteFixture {
   geometry: ExtractedCopper
   circuitJson: CircuitJson
-  scope: CopperScope
+  scope: Scope
   ground: ReturnType<typeof sourceNetMembers>
   groundId: SourceNetId
   portId: SourcePortId
@@ -88,7 +87,7 @@ async function routeFixture(): Promise<RouteFixture> {
 }
 
 /** Assumed materials for the routed 2D fixture. */
-const materials: DielectricMaterials = {
+const materials: Dielectric = {
   maskThicknessMm: 0.02,
   maskRelativePermittivity: 3.3,
   maskLossTangent: 0.025,
@@ -287,7 +286,7 @@ test("solves overlapping copper as equipotential patches", async () => {
 
 describe("oblique route", () => {
   let circuit: CircuitJson
-  let scope: CopperScope
+  let scope: Scope
   let geometry: ExtractedCopper
   let groundId: SourceNetId
 
@@ -359,7 +358,7 @@ describe("oblique route", () => {
 
 describe("via-in-pad route", () => {
   let viaCircuit: CircuitJson
-  let viaScope: CopperScope
+  let viaScope: Scope
   let viaGeometry: ExtractedCopper
 
   beforeAll(async () => {

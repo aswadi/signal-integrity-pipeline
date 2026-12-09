@@ -17,15 +17,14 @@ test("names both contacts and every routed trace in a bypassed receiver path", a
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
-  const [receiverPath] = bindings.receiverPaths
+  const [plan] = solver.getOutput().experiments!
+  const [receiverPath] = plan.receiverPaths
   assert.equal(receiverPath.sourceTraceIds?.length, 2)
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     {
       domain: "simulation",

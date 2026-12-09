@@ -1,7 +1,7 @@
 /* eslint-disable local/max-file-lines -- The module checks share AST parsing, diagnostics and reporting. */
 /**
  * bun run check:modules [--write]
- * The module list is the filesystem. Nothing here enumerates modules by name.
+ * The module list is the filesystem. The type-only model module has no diagnostics or runtime tests.
  *
  * A module is a directory src/<dir>/ containing index.ts.
  * Fails the build (exit 1, one line per violation) unless, for EVERY module:
@@ -12,13 +12,14 @@
  *   M3  every code in the module's diagnostics tuple is raised by at least one test in tests/<dir>/
  *       (grep for the literal in an assertion: rejects(..., {code:'x'})) — no declared-but-untested failure
  *   EX  tools/exemptions.json may waive M1-M3 for a module with an ISO expiry date; expired => fail (migration)
- * and for src/ as a whole:
+ * For src/ as a whole:
  *   S1  no directory under src/ without index.ts (no unowned code); src/*.ts only index.ts + modules.generated.ts
  *   S2  a cross-module import must target the module folder `../<other>` (internals unreachable)
  *   S3  the module import graph is acyclic (derived from imports; there is no declared layer list)
  *   S4  `node:*` and fs/child_process imports appear only in src/adapters/**
  *   S5  src/index.ts imports only `./<module>` and ./modules.generated
  *   S6  src/modules.generated.ts equals the generated DomainName + DiagnosticCode unions (--write regenerates)
+ *   S7  the model module may only import its own files and external types
  *
  * Migration (tools/exemptions.json, see ARCHITECTURE.md "Staged migration"):
  *   { "legacy":  { "expires": "YYYY-MM-DD", "paths": ["src/old.ts", "src/legacy/", ...] },
@@ -46,7 +47,7 @@ export interface ModuleInfo {
   root: string
   tests: string
 }
-export type Rule = `M${1 | 2 | 3}` | "EX" | `S${1 | 2 | 3 | 4 | 5 | 6}`
+export type Rule = `M${1 | 2 | 3}` | "EX" | `S${1 | 2 | 3 | 4 | 5 | 6 | 7}`
 export interface Violation {
   rule: Rule
   module?: string
@@ -428,7 +429,7 @@ interface ModuleViolation {
   message: string
 }
 
-/** Checks one module against M1-M3, skipping rules its exemption waives. */
+/** Checks one runtime module against M1-M3, skipping rules its exemption waives. */
 export function checkModule({
   m,
   options = {},
@@ -436,6 +437,7 @@ export function checkModule({
   m: ModuleInfo
   options?: CheckOptions
 }): Violation[] {
+  if (m.dir === "model") return []
   const { waivers } = activeExemptions({
     ex: options.exemptions ?? {},
     today: options.today,
@@ -555,7 +557,7 @@ function sourceModule({
 }
 
 /**
- * Checks src/ as a whole against S1-S6: ownership, import boundaries, cycles, Node built-ins, entry imports
+ * Checks src/ as a whole against S1-S7: ownership, import boundaries, cycles, Node built-ins, entry imports
  * and generated unions.
  */
 export function checkSource({
@@ -616,6 +618,14 @@ export function checkSource({
       if (!owner || !edge.target) continue
       const targetModule = sourceModule({ src, absolute: edge.target, names })
       if (targetModule === owner) continue
+      if (owner === "model") {
+        out.push({
+          rule: "S7",
+          module: owner,
+          message: `${path} imports '${edge.specifier}'; model must be a leaf module`,
+        })
+        continue
+      }
       if (stem(edge.target) === stem(resolve(src, "modules.generated.ts")))
         continue
       if (!targetModule) {

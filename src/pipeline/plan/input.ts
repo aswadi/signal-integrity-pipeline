@@ -1,29 +1,15 @@
 import {
-  type CircuitJson,
   type SimulationPcbTransientChannelSimulation,
-  type SourcePortId,
   validateCircuitRecords,
 } from "../../board"
 import {
   captureIbisSources,
-  type IbisSources,
   validateIbisSwitchingCoefficientTolerance,
 } from "../../buffers"
 import { type SafeId, safeId, snapshot } from "../../kernel"
-import type { DielectricMaterials } from "../../rlgc"
-import { listChannelSimulations, validateNearbyGapMm } from "../signals"
+import type { Board } from "../../model"
 
-/** Board and model sources supplied to channel simulation planning. */
-export interface TransientChannelSimulationPlanInput {
-  readonly circuitJson: CircuitJson
-  readonly ibisSources: Readonly<IbisSources>
-  /** Maximum absolute IBIS switching-coefficient interpolation error. Defaults to 0.001. Use 0 to retain all knots. */
-  readonly ibisSwitchingCoefficientTolerance?: number
-  readonly nearbyGapMm?: number
-  readonly captureDrivers?: boolean
-  readonly disabledAggressorPorts?: readonly SourcePortId[]
-  readonly materials?: DielectricMaterials
-}
+import { listChannelSimulations, validateNearbyGapMm } from "../signals"
 
 /** A named simulation declaration and its validated artifact ID. */
 export interface ValidatedChannelSimulation {
@@ -42,7 +28,7 @@ export function validatePlanningBoard({
   circuitJson,
   ibisSwitchingCoefficientTolerance,
   nearbyGapMm,
-}: TransientChannelSimulationPlanInput): ValidatedBoard {
+}: Board): ValidatedBoard {
   validateCircuitRecords(circuitJson)
   validateIbisSwitchingCoefficientTolerance(ibisSwitchingCoefficientTolerance)
   const channelSimulations = listChannelSimulations(circuitJson).map(
@@ -61,9 +47,7 @@ export function validatePlanningBoard({
 }
 
 /** Isolate the board while leaving IBIS validation to the referenced model loader. */
-export function capturePlanInput(
-  input: TransientChannelSimulationPlanInput,
-): TransientChannelSimulationPlanInput {
+export function captureBoard(input: Board): Board {
   return Object.freeze({
     circuitJson: structuredClone(input.circuitJson),
     nearbyGapMm: input.nearbyGapMm,

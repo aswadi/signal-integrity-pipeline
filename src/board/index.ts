@@ -41,14 +41,13 @@ export type {
 export { getWirePoint } from "./copper-geometry-wire"
 export { polygonContains } from "./geometry/polygon"
 export { resolveRouteVias, selectPort } from "./geometry/ports"
-export { type CopperScope, channelCopperScope } from "./geometry/scope"
+export { channelCopperScope } from "./geometry/scope"
 export type {
   CopperPoint,
   CopperPolygon,
   LaneModeling,
   PcbTrace,
   PortSelector,
-  ReceiverTracePath,
   RoutedPoint,
   RoutePoint,
   SourcePort,

@@ -13,7 +13,8 @@ import {
 } from "../board"
 import type { InspectedPin } from "../buffers"
 import { Diagnostic } from "../kernel"
-import type { RunControls } from "../simulation"
+import type { Control } from "../model"
+
 import type { Aggressors } from "./aggressors"
 import { defaultDurationSeconds, prbsPatterns } from "./timing"
 
@@ -210,7 +211,7 @@ function driverStimulus({
   port: SourcePortId
   bits: string
   inverted: boolean
-}): RunControls["stimuli"][number] {
+}): Control["stimuli"][number] {
   let initialState: 0 | 1 = 0
   if (bits[0] === "1") initialState = 1
   let startTimeMs = signal.offset_ms
@@ -229,7 +230,7 @@ function driverStimulus({
 /** Circuit with the lowered experiment and probes, plus their pin states and stimuli. */
 interface ChannelSimulationControls {
   circuit: CircuitJson
-  controls: RunControls
+  controls: Control
 }
 
 /** Lower pin states, stimuli, an experiment and its probes for one channel simulation. */
@@ -245,7 +246,8 @@ export function withChannelSimulationControls({
   stepSeconds,
   captureDrivers,
 }: ChannelSimulationControlOptions): ChannelSimulationControls {
-  const controls: RunControls = { states: [], stimuli: [] }
+  const states: Control["states"][number][] = []
+  const stimuli: Control["stimuli"][number][] = []
   const db = cju([...circuit])
   const scope = db.pcb_board.getWhere({})?.subcircuit_id
   const records: CircuitJson[number][] = []
@@ -264,16 +266,16 @@ export function withChannelSimulationControls({
   for (const pin of pins.values()) {
     const signal = driven.get(pin.port)
     const aggressor = aggressors.get(pin.port)
-    const state: RunControls["states"][number] = {
+    const state: Control["states"][number] = {
       source_port_id: pin.port,
       is_output: signal !== undefined || aggressor !== undefined,
     }
     if (signal) state.is_output_enabled = !signal.driver_disabled
     else if (aggressor !== undefined)
       state.is_output_enabled = aggressor !== null
-    controls.states.push(state)
+    states.push(state)
     if (!aggressor) continue
-    controls.stimuli.push(
+    stimuli.push(
       driverStimulus({
         name: pin.port,
         signal: aggressor,
@@ -289,7 +291,7 @@ export function withChannelSimulationControls({
     for (const [index, port] of endpointPorts(signal.driver).entries()) {
       const pin = pins.get(port)!
       const inverted = Boolean(index) !== (pin.buffer.polarity === "inverting")
-      controls.stimuli.push(
+      stimuli.push(
         driverStimulus({ name: signal.name, signal, port, bits, inverted }),
       )
     }
@@ -313,5 +315,5 @@ export function withChannelSimulationControls({
       })
     }
   }
-  return { circuit: [...circuit, ...records], controls }
+  return { circuit: [...circuit, ...records], controls: { states, stimuli } }
 }

@@ -14,7 +14,8 @@ import {
   type InspectedPin,
 } from "../buffers"
 import { type SafeId, safeId } from "../kernel"
-import type { RunControls } from "../simulation"
+import type { Control } from "../model"
+
 import { planAggressors } from "./aggressors"
 import { listChannelSimulations } from "./channel-simulation-declarations"
 import { prepareTraceContacts } from "./channel-traces"
@@ -54,7 +55,7 @@ export interface PreparedChannelSimulation {
   channelSimulation: SimulationPcbTransientChannelSimulation
   driverReceiverChannels: SimulationPcbDriverReceiverChannel[]
   circuit: CircuitJson
-  controls: Record<string, RunControls>
+  controls: Record<string, Control>
   pins: Map<SourcePortId, InspectedPin>
   settings: NumericalSettings
 }

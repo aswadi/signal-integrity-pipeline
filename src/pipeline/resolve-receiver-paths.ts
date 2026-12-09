@@ -1,10 +1,7 @@
 import { cju } from "@tscircuit/circuit-json-util"
-import { endpointPorts, type ReceiverTracePath } from "../board"
-import {
-  buildReceiverGraphs,
-  findReceiverPath,
-  type TraceContacts,
-} from "../simulation"
+import { endpointPorts } from "../board"
+import type { Channel, Contact } from "../model"
+import { buildReceiverGraphs, findReceiverPath } from "../simulation"
 import { fail } from "./diagnostics"
 import type { PreparedChannelSimulation } from "./signals"
 
@@ -14,8 +11,8 @@ export function resolveReceiverTracePaths({
   traceContacts,
 }: {
   prepared: PreparedChannelSimulation
-  traceContacts: readonly TraceContacts[]
-}): ReceiverTracePath[] {
+  traceContacts: readonly Contact[]
+}): Channel[] {
   const { circuit, settings, driverReceiverChannels } = prepared
   const graphs = buildReceiverGraphs({
     db: cju([...circuit]),
@@ -25,7 +22,7 @@ export function resolveReceiverTracePaths({
     traceContacts,
     channels: driverReceiverChannels,
   })
-  const receiverPaths: ReceiverTracePath[] = []
+  const receiverPaths: Channel[] = []
   for (const { name, driver, receivers } of prepared.driverReceiverChannels) {
     const driverPorts = endpointPorts(driver)
     for (const receiver of receivers) {
@@ -55,7 +52,7 @@ export function resolveReceiverTracePaths({
         })
         const [sourceTraceId] = sourceTraceIds
         if (sourceTraceId === undefined) continue
-        const receiverPathRecord: ReceiverTracePath = {
+        const receiverPathRecord: Channel = {
           channelName: name,
           fromSourcePortId,
           toSourcePortId,

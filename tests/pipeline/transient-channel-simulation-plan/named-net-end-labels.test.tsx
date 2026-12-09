@@ -18,15 +18,14 @@ test("end labels describe a linear path through an unlabeled contact", async () 
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
-  assert.equal(bindings.traceContacts.length, 2)
-  assert.equal(bindings.receiverPaths.length, 2)
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.traceContacts.length, 2)
+  assert.equal(plan.receiverPaths.length, 2)
   const { node } = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
-  assert.equal(new Set(plan.sections.requiredSourcePortIds.map(node)).size, 3)
+  assert.equal(new Set(plan.requiredSourcePortIds.map(node)).size, 3)
   expectPlanPcbSnapshot({
     circuitJson,
     plan,

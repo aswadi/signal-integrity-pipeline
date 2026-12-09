@@ -18,14 +18,13 @@ test("a named path leaves a separate unlabeled branch trace intact", async () =>
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
+  const [plan] = solver.getOutput().experiments!
   const { node } = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
-  assert.equal(bindings.traceContacts.length, 3)
-  assert.equal(new Set(plan.sections.requiredSourcePortIds.map(node)).size, 4)
+  assert.equal(plan.traceContacts.length, 3)
+  assert.equal(new Set(plan.requiredSourcePortIds.map(node)).size, 4)
   expectPlanPcbSnapshot({
     circuitJson,
     plan,
@@ -34,7 +33,7 @@ test("a named path leaves a separate unlabeled branch trace intact", async () =>
     caption: "The unlabeled branch shares the ideal junction with DATA",
   })
   assert.deepEqual(
-    bindings.receiverPaths.map(({ sourceTraceIds }) => sourceTraceIds?.length),
+    plan.receiverPaths.map(({ sourceTraceIds }) => sourceTraceIds?.length),
     [undefined, 2, 2],
   )
 })

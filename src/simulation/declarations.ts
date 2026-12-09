@@ -1,3 +1,4 @@
+import type { Control } from "../model"
 /* eslint-disable local/max-file-lines -- Experiment declaration checks share Circuit JSON and IBIS plan types. */
 // Experiment declarations and IBIS run definitions.
 
@@ -22,7 +23,6 @@ import { transmittedBits } from "./stimulus"
 import type {
   Declarations,
   PipelineIbisModel,
-  RunControls,
   SimulationPlan,
   VoltageProbePlan,
 } from "./types"
@@ -110,7 +110,7 @@ export function generalDeclarations({
   modeling,
   controls,
 }: CircuitNodesInput & {
-  controls: Snapshot<Record<string, RunControls>>
+  controls: Snapshot<Record<string, Control>>
 }): Declarations {
   const referencedTypes = [
     "simulation_experiment",
@@ -300,7 +300,7 @@ export function generalDeclarations({
           "simulation_timing",
           `${experiment.name}: recording must have positive duration and a smaller maximum timestep`,
         )
-      let runControls: Snapshot<RunControls> = { states: [], stimuli: [] }
+      let runControls: Snapshot<Control> = { states: [], stimuli: [] }
       if (Object.hasOwn(controls, id)) runControls = controls[id]
       const { states, stimuli: controlsForRun } = runControls
       const stimuli = controlsForRun.map((stimulus) => ({

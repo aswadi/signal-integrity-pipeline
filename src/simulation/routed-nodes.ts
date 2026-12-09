@@ -2,13 +2,13 @@ import { type CircuitJsonUtilObjects, cju } from "@tscircuit/circuit-json-util"
 import {
   type CircuitJson,
   endpointPorts,
-  type ReceiverTracePath,
   type SimulationPcbDriverReceiverChannel,
   type SourcePortId,
   type SourceTraceId,
   selectPort,
 } from "../board"
 import type { DiagnosticSubject, Snapshot } from "../kernel"
+import type { Channel, Contact, Modeling } from "../model"
 import { findConnectionBridges } from "./connection-paths"
 import { fail } from "./diagnostics"
 import { listDifferentialContacts } from "./differential-contacts"
@@ -25,16 +25,16 @@ import {
   findReceiverPath,
   type ReceiverGraphs,
 } from "./receiver-paths"
-import type { TraceContacts } from "./route-inputs"
+
 import { connectTraces, validateChannelBridge } from "./trace-connections"
-import type { CircuitNodes, SimulationModeling, SpiceNodeName } from "./types"
+import type { CircuitNodes, SpiceNodeName } from "./types"
 
 /** Board, trace contacts, and source selectors for SPICE node resolution. */
 export interface CircuitNodesInput {
   circuit: CircuitJson
-  receiverPaths: readonly ReceiverTracePath[]
-  traceContacts?: readonly TraceContacts[]
-  modeling: Snapshot<SimulationModeling>
+  receiverPaths: readonly Channel[]
+  traceContacts?: readonly Contact[]
+  modeling: Snapshot<Modeling>
 }
 
 /** Extract physical contacts from the traces in receiver paths. */
@@ -43,9 +43,9 @@ function extractTraceContacts({
   receiverPaths,
 }: {
   db: CircuitJsonUtilObjects
-  receiverPaths: readonly ReceiverTracePath[]
-}): TraceContacts[] {
-  const contactsBySourceTraceId = new Map<SourceTraceId, TraceContacts>()
+  receiverPaths: readonly Channel[]
+}): Contact[] {
+  const contactsBySourceTraceId = new Map<SourceTraceId, Contact>()
   for (const { sourceTraceId, sourceTraceIds } of receiverPaths) {
     for (const pathSourceTraceId of sourceTraceIds ?? [sourceTraceId]) {
       if (contactsBySourceTraceId.has(pathSourceTraceId)) continue
@@ -212,7 +212,7 @@ function validateReceiverPaths({
   receiverPaths,
   node,
 }: {
-  receiverPaths: readonly ReceiverTracePath[]
+  receiverPaths: readonly Channel[]
   node: CircuitNodes["node"]
 }): void {
   for (const {
@@ -279,7 +279,7 @@ function validateSingleEndedGround({
 /** Trace contacts and SPICE nodes shared by validation. */
 interface ResolvedRoutedNodes {
   nodes: CircuitNodes
-  traceContacts: readonly TraceContacts[]
+  traceContacts: readonly Contact[]
 }
 
 /** Number one SPICE node per ideal group in source port order. */
@@ -331,7 +331,7 @@ function validateTraceContacts({
   node,
   hasImplicitTraceContacts,
 }: {
-  traceContacts: readonly TraceContacts[]
+  traceContacts: readonly Contact[]
   node: CircuitNodes["node"]
   hasImplicitTraceContacts: boolean
 }): void {
@@ -401,8 +401,8 @@ export function validateRoutedNodes({
   node,
   hasImplicitTraceContacts,
 }: {
-  traceContacts: readonly TraceContacts[]
-  receiverPaths: readonly ReceiverTracePath[]
+  traceContacts: readonly Contact[]
+  receiverPaths: readonly Channel[]
   graphs: ReceiverGraphs
   channels: readonly SimulationPcbDriverReceiverChannel[]
   node: CircuitNodes["node"]

@@ -1,7 +1,8 @@
 import { cju } from "@tscircuit/circuit-json-util"
 import type { GraphicsObject, Point, Viewbox } from "graphics-debug"
 import type { Snapshot } from "../kernel"
-import type { CopperScope } from "./geometry/scope"
+import type { Scope } from "../model"
+
 import type { PcbTraceId, SourcePortId } from "./ids"
 import { getBoardBounds as planBoardBox } from "./plan-view"
 import {
@@ -160,7 +161,7 @@ export function routeBoardDrawing({
   color,
 }: {
   circuit: CircuitJson
-  scope: Snapshot<CopperScope> | undefined
+  scope: Snapshot<Scope> | undefined
   color?: RouteNetColor
 }): RouteDrawing {
   if (!scope) return routeCanvas()

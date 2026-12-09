@@ -1,5 +1,6 @@
 import { cju } from "@tscircuit/circuit-json-util"
 import type { Snapshot } from "../kernel"
+import type { Scope } from "../model"
 import { getSourcePortConnectivityMapFromCircuitJson } from "./connectivity"
 import { resolvePadContacts } from "./copper-geometry-contacts"
 import { MAX_REFERENCE_EDGE_DISTANCE_MM } from "./copper-geometry-reference-range"
@@ -14,7 +15,7 @@ import type {
 } from "./copper-geometry-types"
 import { unionWires } from "./copper-geometry-union"
 import { collectCopperVias, readCopperVia } from "./copper-geometry-vias"
-import type { CopperScope } from "./geometry/scope"
+
 import type { CircuitJson } from "./schema"
 import { stackupFromCircuitJson } from "./stackup"
 
@@ -24,7 +25,7 @@ const CHORD_TOLERANCE_MM = 0.001
 /** Board records and the copper scope selected for extraction. */
 interface CopperGeometryExtractionOptions {
   circuit: CircuitJson
-  copperScope: Snapshot<CopperScope>
+  copperScope: Snapshot<Scope>
 }
 
 /** Work completed before computing sections and contacts. */

@@ -7,16 +7,15 @@ import {
   type SourceTraceId,
 } from "../../board"
 import { Diagnostic } from "../../kernel"
+import type { Contact, Experiment } from "../../model"
 import {
   buildReceiverGraphs,
   type CircuitNodes,
   findReceiverPath,
   numberCircuitNodes,
   type ReceiverGraphs,
-  type TraceContacts,
   validateRoutedNodes,
 } from "../../simulation"
-import type { TransientChannelSimulationPlan } from "../transient-channel-simulation-plan"
 import type { PlanPath } from "./visual"
 import { buildTopologyOverlays } from "./visual-topology-overlays"
 
@@ -112,7 +111,7 @@ function orientPlanTraces({
   traceContacts,
 }: {
   paths: readonly ResolvedPlanPath[]
-  traceContacts: readonly TraceContacts[]
+  traceContacts: readonly Contact[]
 }): PlanTrace[] {
   const oriented = new Map<SourceTraceId, SourcePortId>()
   for (const { pathSegments } of paths)
@@ -153,7 +152,7 @@ export function resolvePlanTopology({
   paths,
   placedSourcePortIds,
 }: {
-  plan: TransientChannelSimulationPlan
+  plan: Experiment
   paths: readonly PlanPath[]
   placedSourcePortIds: ReadonlySet<SourcePortId>
 }): PlanTopology {
@@ -162,7 +161,7 @@ export function resolvePlanTopology({
     receiverPaths,
     traceContacts,
     modeling,
-  } = plan.bindings
+  } = plan
   const circuitJson = cloneCircuitJson(plannedCircuitJson)
   const db = cju(circuitJson)
   const channels = db.simulation_pcb_driver_receiver_channel.list()

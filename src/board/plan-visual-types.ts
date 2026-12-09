@@ -1,7 +1,8 @@
 import type { CircuitJsonUtilObjects } from "@tscircuit/circuit-json-util"
 import type { Line, Point, Polygon } from "graphics-debug"
 import type { Snapshot } from "../kernel"
-import type { CopperScope } from "./geometry/scope"
+import type { Scope } from "../model"
+
 import type { SourcePortId, SourceTraceId } from "./ids"
 import type { PlanHeaderRow } from "./plan-header"
 import type { PlanPorts } from "./plan-view"
@@ -96,7 +97,7 @@ export interface PlanVisualScene {
   ports: PlanPorts
   title: string
   diagnostic?: PlanVisualDiagnostic
-  copperScope?: Snapshot<CopperScope>
+  copperScope?: Snapshot<Scope>
   traces: readonly PlanTrace[]
   endpoints: readonly PlanVisualEndpoint[]
   overlays: readonly PlanOverlay[]

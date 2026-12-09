@@ -41,7 +41,7 @@ test("shows a search envelope while copper selection follows layers and referenc
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const { copperScope } = solver.getOutput().value[0].sections
+  const { scope: copperScope } = solver.getOutput().experiments![0]
   assert.ok(copperScope.extractedPcbViaIds.includes(pcbVia.pcb_via_id))
   assert.ok(!copperScope.extractedPcbTraceIds.includes(pcbTrace.pcb_trace_id))
   const drawing = solver.visualize()

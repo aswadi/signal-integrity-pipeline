@@ -2,7 +2,6 @@ import type { GraphicsObject, Point, Viewbox } from "graphics-debug"
 import {
   type CircuitJson,
   type CopperPoint,
-  type CopperScope,
   type ExtractedCopper,
   getPointBounds,
   getWirePoint,
@@ -22,8 +21,9 @@ import {
   withRouteDrawing,
 } from "../board"
 import type { Snapshot } from "../kernel"
+import type { Dielectric, Scope } from "../model"
 import type { CrossSection, RlgcMatrices } from "./cross-section"
-import type { DielectricMaterials } from "./dielectric-materials"
+
 import type { SolvedWireSection } from "./transmission-line-rlgc-types"
 
 /** Characteristic impedance of conductor `i` from its self terms. */
@@ -119,8 +119,8 @@ function drawCopper({
 export interface TransmissionLineRlgcDrawing {
   geometry: Snapshot<ExtractedCopper>
   circuitJson?: CircuitJson
-  scope?: Snapshot<CopperScope>
-  materials: DielectricMaterials
+  scope?: Snapshot<Scope>
+  materials: Dielectric
   solved: SolvedWireSection[]
   /** The slice on screen and its cross-section; when solving has finished, the most informative selected slice. */
   slice?: Snapshot<WireSection>
@@ -389,7 +389,7 @@ function stackPane({
     label?: string
   }[]
   line?: Snapshot<RlgcMatrices>
-  materials: DielectricMaterials
+  materials: Dielectric
 }): GraphicsObject {
   const drawing = routeCanvas()
   const unit = Math.max(pane.maxX - pane.minX, pane.maxY - pane.minY) / 100

@@ -15,10 +15,10 @@ test("dual terminations do not send the positive receiver path down the negative
     ibisSources: { "models/sn65hvd72.ibs": differentialIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
-  const [positive, negative] = bindings.receiverPaths
+  const [plan] = solver.getOutput().experiments!
+  const [positive, negative] = plan.receiverPaths
   assert.ok(positive && negative)
-  assert.equal(bindings.traceContacts.length, 6)
+  assert.equal(plan.traceContacts.length, 6)
   assert.equal(positive.sourceTraceIds?.length, 5)
   assert.ok(!positive.sourceTraceIds?.includes(negative.sourceTraceId))
 })

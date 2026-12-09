@@ -17,14 +17,14 @@ test("a collapsed receiver reports cycle evidence without fabricating a receiver
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
-  const [contacts] = bindings.traceContacts
-  assert.equal(bindings.receiverPaths.length, 0)
+  const [plan] = solver.getOutput().experiments!
+  const [contacts] = plan.traceContacts
+  assert.equal(plan.receiverPaths.length, 0)
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     {
       code: "channel_short",

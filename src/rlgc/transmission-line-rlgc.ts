@@ -7,6 +7,7 @@ import {
   type WireSection,
 } from "../board"
 import { type Produced, rootScope, type Snapshot, snapshot } from "../kernel"
+import type { Dielectric } from "../model"
 import {
   type CrossSection,
   calculateRlgc,
@@ -14,7 +15,6 @@ import {
   resolvePanelsPerEdge,
 } from "./cross-section"
 import {
-  type DielectricMaterials,
   type MaskThicknessSource,
   resolveMaterials,
 } from "./dielectric-materials"
@@ -41,7 +41,7 @@ const PARALLEL_COUPLING_WARNING = [
 /** Copper geometry, material overrides, and the artifact location. */
 export interface TransmissionLineRlgcInput {
   readonly copperGeometry: Snapshot<CopperGeometry>
-  readonly materials?: DielectricMaterials
+  readonly materials?: Dielectric
   readonly panelsPerEdge?: number
   readonly artifactPrefix: string
 }
@@ -114,7 +114,7 @@ interface TransmissionLineRlgcFactory {
 /** One pair screen or coupled-group calculation per step. */
 export class TransmissionLineRlgcSolver extends BaseSolver {
   override MAX_ITERATIONS = Infinity
-  readonly materials: DielectricMaterials
+  readonly materials: Dielectric
   private readonly input: TransmissionLineRlgcInput
   private readonly panelsPerEdge: number
   private readonly maskThicknessSource: MaskThicknessSource

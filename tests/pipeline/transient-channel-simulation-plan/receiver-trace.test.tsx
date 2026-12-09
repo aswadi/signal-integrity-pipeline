@@ -17,13 +17,13 @@ test("a routed receiver segment survives an ideal driver segment", async () => {
     ibisSources: { [inverterModelPath]: routedVisualIbis },
   })
   solver.solve()
-  const [{ bindings, sections }] = solver.getOutput().value
-  const [pcbTraceId] = sections.copperScope.channelPcbTraceIds
+  const [plan] = solver.getOutput().experiments!
+  const [pcbTraceId] = plan.scope.channelPcbTraceIds
   const trace = cju(circuitJson).pcb_trace.get(pcbTraceId)
   assert.ok(trace?.type === "pcb_trace" && trace.source_trace_id)
-  assert.equal(sections.copperScope.channelPcbTraceIds.length, 1)
+  assert.equal(plan.scope.channelPcbTraceIds.length, 1)
   assert.deepEqual(
-    bindings.receiverPaths.map((receiverPath) => receiverPath.sourceTraceId),
+    plan.receiverPaths.map((receiverPath) => receiverPath.sourceTraceId),
     [trace.source_trace_id],
   )
 })

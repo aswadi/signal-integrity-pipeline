@@ -1,9 +1,9 @@
-import type { CopperScope, SourcePortId } from "../board"
-import type { SimulationModeling, TraceContacts } from "../simulation"
+import type { SourcePortId } from "../board"
+import type { Contact, Modeling, Scope } from "../model"
 
 /** Private channel simulation planning settings derived from the board and selected IBIS buffers. */
-export type NumericalSettings = SimulationModeling & {
-  traceContacts: TraceContacts[]
+export type NumericalSettings = Modeling & {
+  traceContacts: Contact[]
   channelReference: { sourcePortId: SourcePortId }
-  copperScope: CopperScope
+  copperScope: Scope
 }

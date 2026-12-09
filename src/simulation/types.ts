@@ -1,3 +1,4 @@
+import type { Control } from "../model"
 // Declaration and plan shapes the routed bindings and deck consume.
 
 import type { SourcePort } from "circuit-json"
@@ -9,20 +10,6 @@ import type {
   SourcePortId,
 } from "../board"
 import type { Snapshot } from "../kernel"
-
-/** simulation's slice of the flat public `Modeling`. (`channelReference` is shared with board's slice.) */
-export interface SimulationModeling {
-  channelReference?: PortSelector
-  supplies?: {
-    positive: PortSelector
-    negative: PortSelector
-    voltageV: number
-  }[]
-  passiveComponents?: {
-    sourceComponentId?: string
-    component?: string
-  }[]
-}
 
 /** A SPICE node name in the generated circuit. */
 export type SpiceNodeName = string
@@ -50,28 +37,7 @@ export interface VoltageProbePlan {
   signalNode: string
   referenceNode: string
 }
-/** Run controls lowered from channel declarations for the IBIS converter. */
-export interface RunControls {
-  states: {
-    source_port_id: SourcePortId
-    is_output: boolean
-    is_output_enabled?: boolean
-  }[]
-  stimuli: {
-    name: string
-    source_port_id: SourcePortId
-    bit_duration_ms: number
-    start_time_ms: number
-    initial_state: 0 | 1
-    inverted?: boolean
-    transmission_pattern: {
-      transmission_type: "bits"
-      bits: string
-      repeat: boolean
-    }
-  }[]
-}
-export interface SimulationPlan extends RunControls {
+export interface SimulationPlan extends Control {
   simulationExperimentId: string
   name: string
   subcircuitId: string | null

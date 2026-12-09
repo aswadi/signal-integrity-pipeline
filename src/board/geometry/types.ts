@@ -4,6 +4,7 @@ import type {
   PcbTraceRoutePointWire,
   SourceTrace,
 } from "circuit-json"
+import type { Modeling } from "../../model"
 import type { SourcePortId } from "../ids"
 
 export type {
@@ -12,17 +13,8 @@ export type {
   SourcePort,
 } from "circuit-json"
 
-export type PortSelector =
-  | {
-      sourcePortId: SourcePortId
-      component?: never
-      port?: never
-    }
-  | {
-      sourcePortId?: never
-      component: string
-      port: string
-    }
+/** A source port selected by its record id or component and port names. */
+export type PortSelector = NonNullable<Modeling["channelReference"]>
 export interface LaneModeling {
   port: string
   from: PortSelector
@@ -31,15 +23,6 @@ export interface LaneModeling {
 }
 /** A trace route point on a wire or via. */
 export type RoutedPoint = PcbTraceRoutePointWire | PcbTraceRoutePointVia
-
-/** One driver-to-receiver path; `sourceTraceIds` lists its routed traces in path order. */
-export interface ReceiverTracePath {
-  readonly channelName: string
-  readonly sourceTraceId: SourceTrace["source_trace_id"]
-  readonly fromSourcePortId: SourcePortId
-  readonly toSourcePortId: SourcePortId
-  readonly sourceTraceIds?: readonly SourceTrace["source_trace_id"][]
-}
 
 /** Copper outlines in mm. */
 export type CopperPoint = [number, number]

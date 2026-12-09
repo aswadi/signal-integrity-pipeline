@@ -20,8 +20,6 @@ test("planning captures and hashes unused IBIS bytes without decoding them", asy
   })
   unusedBytes[0] = 0x00
   solver.solve()
-  const {
-    artifacts: [manifest],
-  } = solver.getOutput()
+  const [manifest] = solver.getArtifacts()
   assert.equal(JSON.parse(manifest.body).models[unusedPath], capturedHash)
 })

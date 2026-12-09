@@ -153,7 +153,7 @@ export function plannedAggressors({
     throw new Error(
       planner.error ?? "Transient channel simulation planning failed.",
     )
-  const [plan] = planner.getOutput().value
+  const [plan] = planner.getOutput().experiments!
   const db = cju([...input.circuit])
   const declaredDrivers = new Set(
     db.simulation_pcb_driver_receiver_channel
@@ -163,9 +163,7 @@ export function plannedAggressors({
       })
       .flatMap(({ driver }) => endpointPorts(driver)),
   )
-  return plan.bindings.controls[
-    plan.simulationPcbTransientChannelSimulationId
-  ].states.flatMap((state) => {
+  return plan.controls[plan.id].states.flatMap((state) => {
     if (!state.is_output || declaredDrivers.has(state.source_port_id)) return []
     return [
       { port: state.source_port_id, enabled: state.is_output_enabled === true },
@@ -302,9 +300,7 @@ export async function runLocalSimulation({
 
     const [result] = solver.getOutput().channelSimulations
     if (!result) throw new Error("The selected simulation produced no capture.")
-    for (const plan of solver.stageOutput(
-      "TransientChannelSimulationPlanSolver",
-    ).value)
+    for (const plan of solver.plannedExperiments())
       for (const warning of plan.warnings)
         log({ stage: "Channel plan", level: "Warning", message: warning })
     const { models, receiverPaths } = solver.stageOutput("ChannelNetlistSolver")

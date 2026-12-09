@@ -41,7 +41,6 @@ export type {
   RoutedCapture,
   RoutedDeck,
   RouteNetworkInput,
-  TraceContacts,
 } from "./route-inputs"
 export { type RouteLadder, routeLadder } from "./route-ladder"
 export { routeOblique } from "./route-oblique"
@@ -67,8 +66,6 @@ export type {
   Declarations,
   ElectricalSources,
   PipelineIbisModel,
-  RunControls,
-  SimulationModeling,
   SimulationPlan,
   VoltageProbePlan,
 } from "./types"

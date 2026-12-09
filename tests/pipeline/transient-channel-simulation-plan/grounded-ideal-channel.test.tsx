@@ -18,20 +18,20 @@ test("a wholly ideal single-ended channel still rejects a grounded signal contac
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
+  const [plan] = solver.getOutput().experiments!
   const [{ driver }] = cju(
-    cloneCircuitJson(bindings.circuitJson),
+    cloneCircuitJson(plan.circuitJson),
   ).simulation_pcb_driver_receiver_channel.list()
   assert.ok("source_port_id" in driver)
-  assert.deepEqual(bindings.receiverPaths, [])
-  assert.deepEqual(bindings.traceContacts, [])
+  assert.deepEqual(plan.receiverPaths, [])
+  assert.deepEqual(plan.traceContacts, [])
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
         modeling: {
-          ...bindings.modeling,
+          ...plan.modeling,
           channelReference: { sourcePortId: driver.source_port_id },
         },
       }),

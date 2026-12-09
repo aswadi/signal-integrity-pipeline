@@ -1,6 +1,7 @@
 import type { CopperGeometry, SourcePortId, SourceTraceId } from "../board"
 import type { Snapshot } from "../kernel"
-import type { DielectricMaterials, TransmissionLineRlgc } from "../rlgc"
+import type { Dielectric } from "../model"
+import type { TransmissionLineRlgc } from "../rlgc"
 import type { ChannelNetlist } from "./channel-netlist"
 import type { VoltageProbePlan } from "./types"
 
@@ -13,12 +14,6 @@ export interface RouteCompileOptions {
   cellsPerRise?: number
 }
 
-/** One physical conductor removed from ideal connectivity for routed extraction. */
-export interface TraceContacts {
-  readonly sourceTraceId: SourceTraceId
-  readonly fromSourcePortId: SourcePortId
-  readonly toSourcePortId: SourcePortId
-}
 /** Scoped copper, extracted fields and channel netlist for a routed deck. */
 export interface RouteNetworkInput {
   simulationPcbTransientChannelSimulationId: string
@@ -26,7 +21,7 @@ export interface RouteNetworkInput {
   copperGeometry: CopperGeometry
   extracted: TransmissionLineRlgc
   channelNetlist: ChannelNetlist
-  materials: DielectricMaterials
+  materials: Dielectric
   options: RouteCompileOptions
   warnings: readonly string[]
   artifactPrefix: string

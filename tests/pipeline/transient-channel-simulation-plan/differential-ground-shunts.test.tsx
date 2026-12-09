@@ -30,19 +30,19 @@ test("ground shunts load the partial differential path without joining it", asyn
     ibisSources: { "models/sn65hvd72.ibs": differentialIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
-  assert.equal(bindings.receiverPaths[0].sourceTraceIds?.length, 2)
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.receiverPaths[0].sourceTraceIds?.length, 2)
   const { node } = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
-  const db = cju(cloneCircuitJson(bindings.circuitJson))
+  const db = cju(cloneCircuitJson(plan.circuitJson))
   for (const name of ["RSHUNT_TX_A", "RSHUNT_RX_A"]) {
     const component = db.source_component.getWhere({ name })
     assert.ok(component)
     const sourceComponentId = component.source_component_id
     assert.ok(
-      bindings.modeling.passiveComponents?.some(
+      plan.modeling.passiveComponents?.some(
         (selection) => selection.sourceComponentId === sourceComponentId,
       ),
     )

@@ -4,9 +4,7 @@ import type { PcbComponent, PcbPort } from "circuit-json"
 import type { GraphicsObject } from "graphics-debug"
 import {
   type CircuitJson,
-  type CopperScope,
   cloneCircuitJson,
-  type ReceiverTracePath,
   routeBoardDrawing,
   routeBuffers,
   routeFailure,
@@ -35,24 +33,20 @@ import {
   type Snapshot,
   snapshot,
 } from "../kernel"
+import type { Channel, Contact, Control, Modeling, Scope } from "../model"
 import { generalDeclarations, modelRunDefinition } from "./declarations"
 import { fail } from "./diagnostics"
 import { electricalSources } from "./netlist"
-import type { TraceContacts } from "./route-inputs"
-import type {
-  CircuitNodes,
-  RunControls,
-  SimulationModeling,
-  SimulationPlan,
-} from "./types"
+
+import type { CircuitNodes, SimulationPlan } from "./types"
 
 /** The planner's scoped board and lowered inputs for one channel simulation. */
 export interface ChannelNetlistInput {
   readonly circuitJson: Snapshot<CircuitJson>
-  readonly receiverPaths: readonly ReceiverTracePath[]
-  readonly traceContacts: readonly TraceContacts[]
-  readonly modeling: Snapshot<SimulationModeling>
-  readonly controls: Snapshot<Record<string, RunControls>>
+  readonly receiverPaths: readonly Channel[]
+  readonly traceContacts: readonly Contact[]
+  readonly modeling: Snapshot<Modeling>
+  readonly controls: Snapshot<Record<string, Control>>
   readonly ibisSources: Readonly<IbisSources>
   readonly ibisSwitchingCoefficientTolerance?: number
   readonly artifactPrefix: string
@@ -245,9 +239,7 @@ export class ChannelNetlistSolver extends BaseSolver {
    * Draw compiled buffers at their signal pins and rail pins as grey dots.
    * Missing buffers are outlined in red.
    */
-  protected visualizeNetlist(
-    copperScope: Snapshot<CopperScope>,
-  ): GraphicsObject {
+  protected visualizeNetlist(copperScope: Snapshot<Scope>): GraphicsObject {
     const circuit = cloneCircuitJson(this.input.circuitJson)
     const view = routeView({ circuit, scope: copperScope })
     let drawing = routeBoardDrawing({ circuit, scope: copperScope })

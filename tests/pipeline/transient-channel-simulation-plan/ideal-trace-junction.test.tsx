@@ -19,8 +19,7 @@ test("an ideal connection can join successive traces on one partial receiver pat
     ibisSources: { [inverterModelPath]: routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
+  const [plan] = solver.getOutput().experiments!
   const middlePort = selectPort({
     circuit: circuitJson,
     selector: { component: "MID", port: "A" },
@@ -30,12 +29,12 @@ test("an ideal connection can join successive traces on one partial receiver pat
     selector: { component: "JOIN", port: "A" },
   })
   const { node } = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
   const middleNode = node(middlePort.source_port_id)
   assert.equal(middleNode, node(junctionPort.source_port_id))
-  assert.equal(bindings.receiverPaths[1]?.sourceTraceIds?.length, 2)
+  assert.equal(plan.receiverPaths[1]?.sourceTraceIds?.length, 2)
   expectPlanPcbSnapshot({
     circuitJson,
     plan,

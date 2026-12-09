@@ -31,15 +31,15 @@ test("an interior short cannot divert the partial positive leg through the far t
     ibisSources: { "models/sn65hvd72.ibs": differentialIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
-  const [positive, negative] = bindings.receiverPaths
+  const [plan] = solver.getOutput().experiments!
+  const [positive, negative] = plan.receiverPaths
   assert.equal(positive.sourceTraceIds?.length, 2)
   assert.ok(!positive.sourceTraceIds?.includes(negative.sourceTraceId))
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     { code: "channel_short", message: new RegExp(contact.source_port_id) },
   )

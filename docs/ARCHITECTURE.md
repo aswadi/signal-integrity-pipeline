@@ -8,7 +8,7 @@ transient records are private and never appear in the input Circuit JSON.
 The stack retains Circuit JSON validation, physical stackup and stimulus helpers, IBIS asset loading and the ngspice adapter.
 Declare transient channels in Circuit JSON. Signal preparation validates endpoint topology, selected IBIS capabilities,
 timing, pseudo-random binary sequence (PRBS) patterns and declared aggressor states.
-TransientChannelSimulationPlanSolver lowers each declared channel simulation into immutable inputs for copper geometry extraction and channel netlist generation.
+`TransientChannelSimulationPlanSolver` reads the `Board` and attaches one immutable `Experiment` per declared channel simulation. An experiment carries its lowered Circuit JSON, copper scope, receiver paths and controls.
 Ideal wires, named nets and internal pin ties form the source groups used by SPICE.
 A named net can span the extracted traces connecting its own contacts, including multipoint ideal junctions.
 Channel planning and netlist generation use the same receiver graph. Its paths traverse ideal junctions, extracted traces and series passives.
@@ -27,10 +27,11 @@ The internal `ChannelNetlistSolver` uses the planner's lowered experiment for ti
 
 ```mermaid
 flowchart LR
-  source["Circuit JSON SI records"] --> plan["pipeline: channel planning and declared aggressor states<br/>buffers: package admission, unlisted-pin hierarchy and passivity"]
+  source["Board · Circuit JSON and IBIS sources"] --> plan["pipeline: channel planning and declared aggressor states<br/>buffers: package admission, unlisted-pin hierarchy and passivity"]
   modelSources["IBIS sources"] --> plan
   plan --> manifest["Transient channel simulation plan manifest"]
-  plan --> traceContacts["pipeline: trace contacts"]
+  plan --> experiments["Board with ordered experiments"]
+  experiments --> traceContacts["pipeline: trace contacts"]
   traceContacts --> sections["board: copper scope, straight sections and reference planes"]
   traceContacts --> groups["simulation: ideal source groups"]
   groups --> receiverPaths["pipeline: routed receiver paths"]
@@ -46,8 +47,9 @@ flowchart LR
 ```
 
 Module boundaries remain enforced by `check:modules`: modules import one another
-through their index, never internals; imports are acyclic; only adapters import
-Node facilities. Domain modules return owned artifacts. The pipeline ledger
+through their index, imports are acyclic, and only adapters import
+Node facilities. The type-only `model` module may be imported by any module
+and has no internal dependencies outside its own directory. Domain modules return owned artifacts. The pipeline ledger
 rejects path collisions and seals files in sorted order. Channel simulations have separate
 artifact prefixes.
 
@@ -127,12 +129,13 @@ Regenerate with `bun scripts/document-routed-stages.ts`.
 
 ```mermaid
 flowchart LR
-  s0["TransientChannelSimulationPlanSolver<br/>Plan one transient channel simulation per step"]
+  s0["TransientChannelSimulationPlanSolver<br/>Attach one Experiment per declared run"]
   s1["CopperGeometryExtractionSolver<br/>All planned channel simulations, one item per step"]
   s2["TransmissionLineRlgcSolver<br/>All planned channel simulations, one item per step"]
   s3["ChannelNetlistSolver<br/>Compile one IBIS model per step"]
   s4["ChannelNetworkAssemblySolver<br/>All planned channel simulations, one item per step"]
   s5["ChannelTransientAnalysisSolver<br/>Run a bounded batch per async step"]
+  board["Board"] --> s0
   s0 --> s1
   s1 --> s2
   s2 --> s3

@@ -8,6 +8,7 @@ import {
 } from "@tscircuit/circuit-json-util"
 import type { PcbPort } from "circuit-json"
 import type { Snapshot } from "../kernel"
+import type { Scope } from "../model"
 import {
   type ConnectivityMap,
   getTraceMembers,
@@ -28,7 +29,7 @@ import type {
 } from "./copper-geometry-types"
 import type { UnionedWire } from "./copper-geometry-union"
 import { getViaMembers } from "./copper-geometry-vias"
-import type { CopperScope } from "./geometry/scope"
+
 import type { LayerRef } from "./schema"
 
 /** A pad outline in contact with zero or more planar conductors. */
@@ -157,7 +158,7 @@ export function resolvePadContacts({
   chords: WireChord[]
   mergedWires: UnionedWire[]
   vias: CopperVia[]
-  copperScope: Snapshot<CopperScope>
+  copperScope: Snapshot<Scope>
 }): PadContacts {
   const pads = getPadOutlines(db)
   const wireOutlines = getWireOutlines({ mergedWires, chords, copperScope })

@@ -1,10 +1,8 @@
 import type { WireSection } from "../board"
 import type { Snapshot } from "../kernel"
+import type { Dielectric } from "../model"
 import type { RlgcMatrices } from "./cross-section"
-import type {
-  DielectricMaterials,
-  MaskThicknessSource,
-} from "./dielectric-materials"
+import type { MaskThicknessSource } from "./dielectric-materials"
 import type { PairCoupling } from "./wire-coupling"
 
 /** Serialized relative conductor geometry, reference planes, and dielectric layers. */
@@ -28,7 +26,7 @@ export type TransmissionLineRlgc = Snapshot<{
   solvedWireSections: SolvedWireSection[]
   crossSectionSolutions: CrossSectionSolution[]
   pairCouplings: PairCoupling[]
-  materials: DielectricMaterials
+  materials: Dielectric
   maskThicknessSource: MaskThicknessSource
   panelsPerEdge: number
   warnings: string[]

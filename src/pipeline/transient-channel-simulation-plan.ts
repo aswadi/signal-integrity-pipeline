@@ -1,17 +1,12 @@
 import { BaseSolver } from "@tscircuit/solver-utils"
 import type { GraphicsObject } from "graphics-debug"
+import { renderPlanDrawing } from "../board"
+import { hashIbisSource } from "../buffers"
+import { type Artifact, Diagnostic, rootScope, snapshot } from "../kernel"
+import type { Board, Experiment } from "../model"
+
 import {
-  type CopperGeometryExtractionInput,
-  renderPlanDrawing,
-  type SimulationPcbTransientChannelSimulationId,
-} from "../board"
-import { hashIbisSource, type IbisSources } from "../buffers"
-import { Diagnostic, type Produced, rootScope, snapshot } from "../kernel"
-import type { DielectricMaterials } from "../rlgc"
-import type { ChannelNetlistInput, RouteCompileOptions } from "../simulation"
-import {
-  capturePlanInput,
-  type TransientChannelSimulationPlanInput,
+  captureBoard,
   type ValidatedBoard,
   type ValidatedChannelSimulation,
   validatePlanningBoard,
@@ -24,30 +19,16 @@ import { prepareChannelSimulation } from "./signals"
 /** Planning starts with the base route mesh resolution. */
 const BASE_REFINEMENT = 1
 
-/** Frozen stage inputs for one planned transient channel simulation. */
-export interface TransientChannelSimulationPlan {
-  readonly simulationPcbTransientChannelSimulationId: SimulationPcbTransientChannelSimulationId
-  readonly name: string
-  readonly sections: CopperGeometryExtractionInput
-  readonly materials?: DielectricMaterials
-  readonly bindings: ChannelNetlistInput
-  readonly networkOptions: RouteCompileOptions
-  readonly warnings: readonly string[]
-}
-
-/** The completed channel plans and their plan manifest. */
-type PlanOutput = Produced<readonly TransientChannelSimulationPlan[]>
-
-/** Lower the validated declaration into sectioning, netlist and route mesh inputs. */
-function buildChannelPlan({
+/** Lower a validated declaration into one routed experiment. */
+function buildExperiment({
   input,
   nearbyGapMm,
   validatedChannelSimulation,
 }: {
-  input: TransientChannelSimulationPlanInput
+  input: Board
   nearbyGapMm: number
   validatedChannelSimulation: ValidatedChannelSimulation
-}): TransientChannelSimulationPlan {
+}): Experiment {
   const { channelSimulation, simulationPcbTransientChannelSimulationId } =
     validatedChannelSimulation
   const prepared = prepareChannelSimulation({
@@ -59,7 +40,7 @@ function buildChannelPlan({
     disabledAggressorPorts: input.disabledAggressorPorts,
   })
   const artifactPrefix = `channelSimulations/${simulationPcbTransientChannelSimulationId}`
-  const circuitJson = snapshot(prepared.circuit)
+  const circuitJson = snapshot(prepared.circuit) as Experiment["circuitJson"]
   const { copperScope, traceContacts, ...modeling } = prepared.settings
   const requiredSourcePortIds = Object.freeze([
     ...new Set(
@@ -73,49 +54,40 @@ function buildChannelPlan({
     resolveReceiverTracePaths({ prepared, traceContacts }),
   )
   return Object.freeze({
-    simulationPcbTransientChannelSimulationId,
+    id: simulationPcbTransientChannelSimulationId,
     name: channelSimulation.name ?? simulationPcbTransientChannelSimulationId,
-    warnings: snapshot(prepared.warnings || []),
-    materials: input.materials,
-    sections: Object.freeze({
-      circuitJson,
-      copperScope: snapshot(copperScope),
-      requiredSourcePortIds,
-      artifactPrefix,
-    }),
-    networkOptions: Object.freeze({
+    circuitJson,
+    scope: snapshot(copperScope),
+    requiredSourcePortIds,
+    receiverPaths,
+    traceContacts: snapshot(traceContacts),
+    modeling: snapshot(modeling),
+    controls: snapshot(prepared.controls),
+    timing: Object.freeze({
       fastestEdgeSeconds: prepared.fastestEdgeSeconds,
       refinement: BASE_REFINEMENT,
     }),
-    bindings: Object.freeze({
-      circuitJson,
-      receiverPaths,
-      traceContacts: snapshot(traceContacts),
-      modeling: snapshot(modeling),
-      controls: snapshot(prepared.controls),
-      ibisSwitchingCoefficientTolerance:
-        input.ibisSwitchingCoefficientTolerance,
-      ibisSources: input.ibisSources,
-      artifactPrefix,
-    }),
+    warnings: snapshot(prepared.warnings || []),
+    artifactPrefix,
+    ibisSwitchingCoefficientTolerance: input.ibisSwitchingCoefficientTolerance,
+    ibisSources: input.ibisSources,
+    materials: input.materials,
   })
 }
 
-/** Publish the manifest and the completed plans as one immutable output. */
-function finalizePlans({
-  channelSimulationPlans,
+/** Record the planned simulations and their exact IBIS source hashes. */
+function experimentManifest({
+  experiments,
   ibisSources,
 }: {
-  channelSimulationPlans: readonly TransientChannelSimulationPlan[]
-  ibisSources: Readonly<IbisSources>
-}): PlanOutput {
-  const channelSimulations = channelSimulationPlans.map(
-    ({ simulationPcbTransientChannelSimulationId, name, warnings }) => ({
-      simulationPcbTransientChannelSimulationId,
-      name,
-      warnings,
-    }),
-  )
+  experiments: readonly Experiment[]
+  ibisSources: Board["ibisSources"]
+}): Artifact {
+  const channelSimulations = experiments.map(({ id, name, warnings }) => ({
+    simulationPcbTransientChannelSimulationId: id,
+    name,
+    warnings,
+  }))
   const assetPaths = Object.keys(ibisSources).sort((a, b) =>
     compareNames({ a, b }),
   )
@@ -125,32 +97,28 @@ function finalizePlans({
       hashIbisSource({ sources: ibisSources, path: assetPath }),
     ]),
   )
-  const artifact = rootScope("pipeline").json(
-    "transient-channel-simulation-plan.json",
-    {
+  return Object.freeze(
+    rootScope("pipeline").json("transient-channel-simulation-plan.json", {
       channelSimulations,
       models,
-    },
+    }),
   )
-  return Object.freeze({
-    value: Object.freeze([...channelSimulationPlans]),
-    artifacts: Object.freeze([Object.freeze(artifact)]),
-  })
 }
 
 /** The plan solver performs exactly one channel simulation's lowering per step. */
 export class TransientChannelSimulationPlanSolver extends BaseSolver {
   override MAX_ITERATIONS = Infinity
-  private readonly input: TransientChannelSimulationPlanInput
+  private readonly input: Board
   private validatedBoard?: ValidatedBoard
-  private readonly channelSimulationPlans: TransientChannelSimulationPlan[] = []
+  private readonly experiments: Experiment[] = []
   private totalChannelPcbTraceCount = 0
-  private output?: PlanOutput
+  private output?: Board
+  private artifacts: readonly Artifact[] = []
   private failedAttempt?: FailedPlanAttempt
   /** Capture a single board and model version for the whole planning run. */
-  constructor(input: TransientChannelSimulationPlanInput) {
+  constructor(input: Board) {
     super()
-    this.input = capturePlanInput(input)
+    this.input = captureBoard(input)
   }
   /** Prepare the next channel simulation and finalize once all plans are ready. */
   override _step(): void {
@@ -162,17 +130,16 @@ export class TransientChannelSimulationPlanSolver extends BaseSolver {
     }
     const { channelSimulations, nearbyGapMm } = this.validatedBoard
     const validatedChannelSimulation =
-      channelSimulations[this.channelSimulationPlans.length]
+      channelSimulations[this.experiments.length]
     if (validatedChannelSimulation) {
       try {
-        const plan = buildChannelPlan({
+        const plan = buildExperiment({
           input: this.input,
           nearbyGapMm,
           validatedChannelSimulation,
         })
-        this.channelSimulationPlans.push(plan)
-        this.totalChannelPcbTraceCount +=
-          plan.sections.copperScope.channelPcbTraceIds.length
+        this.experiments.push(plan)
+        this.totalChannelPcbTraceCount += plan.scope.channelPcbTraceIds.length
       } catch (error) {
         this.failedAttempt = {
           channelSimulation: validatedChannelSimulation.channelSimulation,
@@ -181,17 +148,21 @@ export class TransientChannelSimulationPlanSolver extends BaseSolver {
         throw error
       }
     }
-    const channelSimulationCount = this.channelSimulationPlans.length
+    const channelSimulationCount = this.experiments.length
     this.stats = {
       channelSimulationCount,
       totalChannelPcbTraceCount: this.totalChannelPcbTraceCount,
     }
     if (channelSimulationCount !== channelSimulations.length) return
     try {
-      this.output = finalizePlans({
-        channelSimulationPlans: this.channelSimulationPlans,
-        ibisSources: this.input.ibisSources,
-      })
+      const experiments = Object.freeze([...this.experiments])
+      this.artifacts = Object.freeze([
+        experimentManifest({
+          experiments,
+          ibisSources: this.input.ibisSources,
+        }),
+      ])
+      this.output = Object.freeze({ ...this.input, experiments })
     } catch (error) {
       this.failedAttempt = { error }
       throw error
@@ -199,10 +170,14 @@ export class TransientChannelSimulationPlanSolver extends BaseSolver {
     this.solved = true
   }
   /** No partially planned channel simulation list escapes. */
-  override getOutput(): PlanOutput {
+  override getOutput(): Board {
     if (!this.output)
       throw new Error("Transient channel simulation plan is incomplete")
     return this.output
+  }
+  /** The manifest is emitted once for the whole board. */
+  getArtifacts(): readonly Artifact[] {
+    return this.artifacts
   }
   /** The input captured at construction. */
   override getConstructorParams(): ConstructorParameters<
@@ -224,7 +199,7 @@ export class TransientChannelSimulationPlanSolver extends BaseSolver {
     return renderPlanDrawing(
       buildPlanVisualScene({
         circuitJson,
-        plan: this.channelSimulationPlans.at(-1),
+        plan: this.experiments.at(-1),
         failed: this.failedAttempt,
         error: this.error || null,
         solved: this.solved,

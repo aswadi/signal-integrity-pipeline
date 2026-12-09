@@ -1,14 +1,11 @@
 import type { CircuitJsonUtilObjects } from "@tscircuit/circuit-json-util"
-import {
-  hasBuiltInPassiveModel,
-  type ReceiverTracePath,
-  type SourcePortId,
-} from "../board"
+import { hasBuiltInPassiveModel, type SourcePortId } from "../board"
 import type { Snapshot } from "../kernel"
+import type { Channel, Contact, Modeling } from "../model"
 import { fail } from "./diagnostics"
 import { passiveSelectionComponents, placedSubcircuitPins } from "./netlist"
-import type { TraceContacts } from "./route-inputs"
-import type { PipelineIbisModel, SimulationModeling } from "./types"
+
+import type { PipelineIbisModel } from "./types"
 
 /** The source contact IDs and the receiver paths or traces that require each contact. */
 type RequiredContacts = ReadonlyMap<SourcePortId, string>
@@ -18,8 +15,8 @@ export function collectRequiredContacts({
   receiverPaths,
   traceContacts,
 }: {
-  receiverPaths: readonly ReceiverTracePath[]
-  traceContacts: readonly TraceContacts[]
+  receiverPaths: readonly Channel[]
+  traceContacts: readonly Contact[]
 }): RequiredContacts {
   const endpoints = new Map<SourcePortId, string>()
   for (const {
@@ -54,7 +51,7 @@ export function collectPassiveModelContacts({
   modeling,
 }: {
   db: CircuitJsonUtilObjects
-  modeling: Snapshot<SimulationModeling>
+  modeling: Snapshot<Modeling>
 }): PassiveModelSourcePortIds {
   const components = db.source_component.list()
   const contacts = new Set<SourcePortId>()

@@ -194,12 +194,13 @@ where each async step awaits a batch of independent ngspice runs.
 
 ```mermaid
 flowchart LR
-  s0["TransientChannelSimulationPlanSolver<br/>Plan one transient channel simulation per step"]
+  s0["TransientChannelSimulationPlanSolver<br/>Attach one Experiment per declared run"]
   s1["CopperGeometryExtractionSolver<br/>All planned channel simulations, one item per step"]
   s2["TransmissionLineRlgcSolver<br/>All planned channel simulations, one item per step"]
   s3["ChannelNetlistSolver<br/>Compile one IBIS model per step"]
   s4["ChannelNetworkAssemblySolver<br/>All planned channel simulations, one item per step"]
   s5["ChannelTransientAnalysisSolver<br/>Run a bounded batch per async step"]
+  board["Board"] --> s0
   s0 --> s1
   s1 --> s2
   s2 --> s3

@@ -15,8 +15,8 @@ test("a routed load past the declared receiver remains an extracted trace", asyn
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { requiredSourcePortIds } = plan.sections
+  const [plan] = solver.getOutput().experiments!
+  const { requiredSourcePortIds } = plan
   assert.equal(requiredSourcePortIds.length, 3)
   assert.equal(new Set(requiredSourcePortIds).size, 3)
   expectPlanPcbSnapshot({

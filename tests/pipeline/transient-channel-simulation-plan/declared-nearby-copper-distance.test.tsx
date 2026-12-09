@@ -41,7 +41,7 @@ test("a declared nearby copper inclusion distance scopes the plan", async () => 
       "The simulation declares a 1 mm nearby copper inclusion distance. The search envelope should stop 1 mm from the channel and leave the trace 3 mm away out of scope.",
   })
   assert.equal(simulation.nearby_copper_inclusion_distance, 1)
-  const { copperScope } = solver.getOutput().value[0].sections
+  const { scope: copperScope } = solver.getOutput().experiments![0]
   assert.equal(copperScope.nearbyGapMm, 1)
   assert.ok(!copperScope.extractedPcbTraceIds.includes(pcbTrace.pcb_trace_id))
 })

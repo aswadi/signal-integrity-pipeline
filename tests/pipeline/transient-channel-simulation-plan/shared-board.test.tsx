@@ -6,7 +6,7 @@ import { routedVisualIbis } from "../../fixtures/routed-visual-fixture"
 import { inverterModelPath } from "../../fixtures/two-trace-plan-input"
 import { renderCoreSignals } from "../../support/core-render"
 
-test("sectioning and binding share one board in a frozen output", async () => {
+test("planning returns one lowered board and a separate frozen manifest", async () => {
   const circuitJson = await renderCoreSignals(<TwoTraceBoard />)
   const solver = new TransientChannelSimulationPlanSolver({
     circuitJson,
@@ -14,9 +14,11 @@ test("sectioning and binding share one board in a frozen output", async () => {
   })
   solver.solve()
   const output = solver.getOutput()
-  const { value, artifacts } = output
+  const { experiments: value } = output
+  const artifacts = solver.getArtifacts()
+  assert.ok(value)
   const [plan] = value
-  assert.ok(plan.sections.circuitJson === plan.bindings.circuitJson)
+  assert.notEqual(plan.circuitJson, output.circuitJson)
   assert.ok(Object.isFrozen(value))
   assert.ok(Object.isFrozen(output))
   assert.ok(Object.isFrozen(artifacts))

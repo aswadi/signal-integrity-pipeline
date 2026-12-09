@@ -2,7 +2,6 @@ import { type CircuitJsonUtilObjects, cju } from "@tscircuit/circuit-json-util"
 import type { PcbTrace } from "circuit-json"
 import {
   type CircuitJson,
-  type CopperScope,
   getSourcePortConnectivityMapFromCircuitJson,
   hasBuiltInPassiveModel,
   type SourceNetId,
@@ -10,6 +9,7 @@ import {
   sourceNetMembers,
 } from "../board"
 import type { InspectedPin } from "../buffers"
+import type { Scope } from "../model"
 import { voltageSourceTerminals } from "../simulation"
 import type { NumericalSettings } from "./modeling"
 
@@ -24,7 +24,7 @@ function routedLoadTraceIds({
   copperScope,
 }: {
   pcbTraces: readonly PcbTrace[]
-  copperScope: CopperScope
+  copperScope: Scope
 }): RoutedLoadTraceIds {
   const scoped = new Set(copperScope.extractedPcbTraceIds)
   const railTraces = new Set(copperScope.nearbyRailPcbTraceIds)
@@ -45,7 +45,7 @@ function loadNodes({
   pins,
 }: {
   db: CircuitJsonUtilObjects
-  copperScope: CopperScope
+  copperScope: Scope
   pins: Map<SourcePortId, InspectedPin>
 }): LoadNodeIds {
   const routed = routedLoadTraceIds({
@@ -94,7 +94,7 @@ export function retainedPassiveComponents({
   rails,
 }: {
   circuit: CircuitJson
-  copperScope: CopperScope
+  copperScope: Scope
   pins: Map<SourcePortId, InspectedPin>
   retained: ReadonlySet<SourcePortId | SourceNetId>
   rails: ReadonlySet<SourcePortId | SourceNetId>

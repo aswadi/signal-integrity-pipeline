@@ -1,4 +1,5 @@
 import type { Snapshot } from "../kernel"
+import type { Scope } from "../model"
 import {
   findEdgeHandoffsMm,
   type LongitudinalInterval,
@@ -22,7 +23,6 @@ import {
   roundWireCoordinate,
 } from "./copper-geometry-wire"
 import { getRingBounds } from "./geometry/polygon"
-import type { CopperScope } from "./geometry/scope"
 
 /** Ignore negligible intervals and treat adjacent boundaries within this tolerance as coincident. */
 const SECTION_TOLERANCE_MM = 1e-6
@@ -44,7 +44,7 @@ function groupSectionReferences({
   geometry: SectionSweepGeometry
   wires: TraceWire[]
   interval: LongitudinalInterval
-  copperScope: Snapshot<CopperScope>
+  copperScope: Snapshot<Scope>
 }): Iterable<SectionProfile> {
   const profiles = new Map<ReferenceProfileKey, SectionProfile>()
   const positionMm = (interval.startMm + interval.endMm) / 2
@@ -187,7 +187,7 @@ function sweepDirection({
 }: {
   geometry: SectionSweepGeometry
   wires: TraceWire[]
-  copperScope: Snapshot<CopperScope>
+  copperScope: Snapshot<Scope>
 }): WireSection[] {
   const positionsMm = wires.flatMap((wire) => [
     wire.longitudinalMinMm,
@@ -260,7 +260,7 @@ export function sweepWireSections({
   copperScope,
 }: {
   geometry: SectionSweepGeometry
-  copperScope: Snapshot<CopperScope>
+  copperScope: Snapshot<Scope>
 }): WireSection[] {
   const directions = new Map<DirectionKey, TraceWire[]>()
   for (const wire of geometry.wires) {

@@ -7,6 +7,7 @@ import {
   type SourcePortId,
   sourcePinTies,
 } from "../board"
+import type { Contact } from "../model"
 import {
   buildConnectionGraph,
   type ConnectionGraph,
@@ -14,7 +15,7 @@ import {
   findConnectionPath,
 } from "./connection-paths"
 import { fail } from "./diagnostics"
-import type { TraceContacts } from "./route-inputs"
+
 import {
   buildPhysicalTraceGraph,
   connectTraces,
@@ -61,7 +62,7 @@ export function failShortedTrace({
   contacts,
   reason,
 }: {
-  contacts: TraceContacts
+  contacts: Contact
   reason: string
 }): never {
   return fail(
@@ -90,7 +91,7 @@ function splitNamedNets({
   db: CircuitJsonUtilObjects
   ideal: readonly SourceTrace[]
   explicitGroups: IdealGroups
-  traceContacts: readonly TraceContacts[]
+  traceContacts: readonly Contact[]
 }): SplitSourceNetIds {
   const traceConnectionsByIdealGroup = connectTraces({
     traceContacts,
@@ -160,7 +161,7 @@ function findConnectingTraces({
   traceGroups,
 }: {
   traceGroups: IdealGroups
-  traceGraph: ConnectionGraph<SourceContactId, TraceContacts>
+  traceGraph: ConnectionGraph<SourceContactId, Contact>
   contacts: ReadonlySet<SourceContactId>
 }): TraceConnection<SourceContactId>[] {
   const contactsByTraceGroupId = new Map<SourceContactId, SourceContactId>()
@@ -257,7 +258,7 @@ export function resolveIdealConnectivity({
   passiveShorts,
 }: {
   db: CircuitJsonUtilObjects
-  traceContacts: readonly TraceContacts[]
+  traceContacts: readonly Contact[]
   passiveShorts: readonly PassiveBridge[]
 }): IdealConnectivity {
   const extracted = new Set(

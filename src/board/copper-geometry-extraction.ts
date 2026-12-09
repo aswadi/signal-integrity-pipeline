@@ -2,6 +2,7 @@ import { cju } from "@tscircuit/circuit-json-util"
 import { BaseSolver } from "@tscircuit/solver-utils"
 import type { GraphicsObject } from "graphics-debug"
 import { type Produced, rootScope, type Snapshot, snapshot } from "../kernel"
+import type { Scope } from "../model"
 import type { CopperGeometryExtractionInput } from "./copper-geometry-extraction-input"
 import {
   type CopperGeometryExtractionProgress,
@@ -11,13 +12,13 @@ import { findPadContactWire } from "./copper-geometry-pad-contact"
 import { getSoldermaskThicknessMm } from "./copper-geometry-soldermask"
 import type { ExtractedCopper } from "./copper-geometry-types"
 import { drawCopperGeometry } from "./copper-geometry-visual"
-import type { CopperScope } from "./geometry/scope"
+
 import { type CircuitJson, cloneCircuitJson } from "./schema"
 
 /** Extracted copper geometry and its outer soldermask thickness when declared. */
 export interface CopperGeometry {
   readonly circuitJson: Snapshot<CircuitJson>
-  readonly copperScope: Snapshot<CopperScope>
+  readonly copperScope: Snapshot<Scope>
   readonly geometry: Snapshot<ExtractedCopper>
   readonly maskThicknessMm: number | null
 }

@@ -16,25 +16,25 @@ test("a modeled endpoint beyond the receiver needs its own run state", async () 
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [{ bindings, sections, simulationPcbTransientChannelSimulationId }] =
-    solver.getOutput().value
-  const receiverPorts = bindings.receiverPaths.flatMap(
+  const [plan] = solver.getOutput().experiments!
+  const { id: simulationPcbTransientChannelSimulationId } = plan
+  const receiverPorts = plan.receiverPaths.flatMap(
     ({ fromSourcePortId: from, toSourcePortId: to }) => [from, to],
   )
-  const loadSourcePortId = sections.requiredSourcePortIds.find(
+  const loadSourcePortId = plan.requiredSourcePortIds.find(
     (port) => !receiverPorts.includes(port),
   )
   assert.ok(loadSourcePortId)
   const { states, stimuli } =
-    bindings.controls[simulationPcbTransientChannelSimulationId]
+    plan.controls[simulationPcbTransientChannelSimulationId]
   assert.ok(
     states.some(({ source_port_id }) => source_port_id === loadSourcePortId),
   )
   assert.throws(
     () =>
       generalDeclarations({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
         controls: {
           [simulationPcbTransientChannelSimulationId]: {
             states: states.filter(

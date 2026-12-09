@@ -10,12 +10,9 @@ import {
   selectPort,
 } from "../board"
 import type { Snapshot } from "../kernel"
+import type { Modeling } from "../model"
 import { fail } from "./diagnostics"
-import type {
-  CircuitNodes,
-  ElectricalSources,
-  SimulationModeling,
-} from "./types"
+import type { CircuitNodes, ElectricalSources } from "./types"
 
 /** This many significant digits preserve double-precision values in SPICE decks. */
 const SPICE_SIGNIFICANT_DIGITS = 17
@@ -347,9 +344,7 @@ type PassiveSourceComponent = Extract<
   CircuitJson[number],
   { type: "source_component" }
 >
-type PassiveSelection = NonNullable<
-  SimulationModeling["passiveComponents"]
->[number]
+type PassiveSelection = NonNullable<Modeling["passiveComponents"]>[number]
 
 /** Match the same explicit passive selection during contact validation and deck generation. */
 export function passiveSelectionComponents({
@@ -377,7 +372,7 @@ export function selectedPassiveShorts({
   modeling,
 }: {
   db: CircuitJsonUtilObjects
-  modeling: Snapshot<SimulationModeling>
+  modeling: Snapshot<Modeling>
 }): PassiveBridge[] {
   const components = db.source_component.list()
   return (modeling.passiveComponents ?? []).flatMap(
@@ -404,7 +399,7 @@ export function electricalSources({
   nodes,
 }: {
   circuit: CircuitJson
-  modeling: Snapshot<SimulationModeling>
+  modeling: Snapshot<Modeling>
   nodes: CircuitNodes
 }): ElectricalSources {
   const sources: string[] = []

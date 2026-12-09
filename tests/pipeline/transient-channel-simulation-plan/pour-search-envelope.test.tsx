@@ -44,10 +44,8 @@ test("shows a channel pour and the copper it reaches in the search envelope", as
     ibisSources: { [inverterModelPath]: routedVisualIbis },
   })
   solver.solve()
-  const [{ sections }] = solver.getOutput().value
-  assert.ok(
-    sections.copperScope.extractedPcbTraceIds.includes(pcbTrace.pcb_trace_id),
-  )
+  const [plan] = solver.getOutput().experiments!
+  assert.ok(plan.scope.extractedPcbTraceIds.includes(pcbTrace.pcb_trace_id))
   const drawing = solver.visualize()
   const envelope = drawing.lines?.filter(
     ({ label }) => label === "Copper search envelope",

@@ -18,7 +18,7 @@ test("redundant named nets do not short routed series segments", async () => {
   solver.solve()
   resolvePlanTraces({
     db: cju([...circuitJson]),
-    plan: solver.getOutput().value[0],
+    plan: solver.getOutput().experiments![0],
     expectedTraceCount: 2,
   })
 })

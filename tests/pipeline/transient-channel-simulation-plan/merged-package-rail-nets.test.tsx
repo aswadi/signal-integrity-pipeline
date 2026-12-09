@@ -146,7 +146,7 @@ test("requires one board net per merged package rail, even when the matrix pin i
       ibisSources,
     })
     sameNet.solve()
-    assert.equal(sameNet.getOutput().value.length, 1)
+    assert.equal(sameNet.getOutput().experiments!.length, 1)
 
     const splitNet = new TransientChannelSimulationPlanSolver({
       circuitJson: splitNetBoard,

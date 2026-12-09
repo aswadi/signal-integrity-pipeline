@@ -17,15 +17,14 @@ test("rejects a short from an interior series contact to the opposite leg", asyn
     ibisSources: { "models/sn65hvd72.ibs": differentialIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
-  assert.equal(bindings.traceContacts.length, 6)
-  assert.equal(bindings.receiverPaths[0].sourceTraceIds?.length, 5)
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.traceContacts.length, 6)
+  assert.equal(plan.receiverPaths[0].sourceTraceIds?.length, 5)
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     { domain: "simulation", code: "channel_short" },
   )

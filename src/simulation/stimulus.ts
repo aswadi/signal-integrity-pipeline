@@ -1,14 +1,14 @@
 // Was src/stimulus.ts.
 import type { Snapshot } from "../kernel"
+import type { Control } from "../model"
 import { fail, type SimulationCode } from "./diagnostics"
-import type { RunControls } from "./types"
 
 /** Milliseconds per second. */
 const MILLISECONDS_PER_SECOND = 1000
 
 /** The longest bit run estimates half of the lowest significant cycle. */
 export function lowestStimulusFrequencyHz(
-  stimuli: Snapshot<RunControls["stimuli"]>,
+  stimuli: Snapshot<Control["stimuli"]>,
 ): number {
   let lowest = Infinity
   for (const stimulus of stimuli) {

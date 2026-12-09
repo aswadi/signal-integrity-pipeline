@@ -27,16 +27,12 @@ test.skipIf(!vendorAvailable(vendorModels.cmos.file))(
     const solver = new TransientChannelSimulationPlanSolver(input)
     solver.step()
     assert.equal(solver.solved, true)
-    const [plan] = solver.getOutput().value
-    assert.deepEqual(plan.sections.circuitJson, channelSimulation.circuit)
-    assert.deepEqual(
-      plan.sections.copperScope,
-      channelSimulation.settings.copperScope,
-    )
+    const [plan] = solver.getOutput().experiments!
+    assert.deepEqual(plan.circuitJson, channelSimulation.circuit)
+    assert.deepEqual(plan.scope, channelSimulation.settings.copperScope)
     assert.deepEqual(plan.warnings, [])
     assert.equal(
-      solver.getOutput().value[0].sections.copperScope.channelPcbTraceIds
-        .length,
+      solver.getOutput().experiments![0].scope.channelPcbTraceIds.length,
       2,
     )
     const drawing = solver.visualize()

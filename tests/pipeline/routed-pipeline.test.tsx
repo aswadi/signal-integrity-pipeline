@@ -7,12 +7,12 @@ import { TwoTraceBoard } from "../../examples/routed/two-trace-board"
 import type { CircuitJson } from "../../src/board"
 import { boardPictureView } from "../../src/board/board-picture"
 import { sha256 } from "../../src/kernel"
+import type { Board } from "../../src/model"
 import { formatSpiceVectors } from "../../src/observation"
 import {
   RoutedPipelineSolver,
   type RoutedStageSolver,
   routedStages,
-  type TransientChannelSimulationPlanInput,
 } from "../../src/pipeline"
 import {
   ChannelNetworkAssemblySolver,
@@ -379,10 +379,7 @@ test("actual two-channel simulation TSX advances every flat stage and runs both 
     },
   })
   root.solveUntilStage("ChannelNetlistSolver")
-  assert.equal(
-    root.stageOutput("TransientChannelSimulationPlanSolver").value.length,
-    2,
-  )
+  assert.equal(root.plannedExperiments().length, 2)
   assert.equal(
     root.stageOutput("CopperGeometryExtractionSolver").value.length,
     2,
@@ -448,7 +445,7 @@ function assertDrawing({
 /** Load the synthetic two-trace input or the optional local differential model. */
 async function drawingInput(
   name: "two-trace" | "level1-differential",
-): Promise<TransientChannelSimulationPlanInput> {
+): Promise<Board> {
   if (name === "two-trace")
     return (await routedVisualFixture()).root.inputProblem
   const modelDirectory = process.env.IBIS_MODEL_DIR

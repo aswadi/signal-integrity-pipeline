@@ -2,7 +2,6 @@ import { cju } from "@tscircuit/circuit-json-util"
 import {
   type CircuitJson,
   type ConnectivityMap,
-  type CopperScope,
   channelCopperScope,
   endpointPorts,
   getSourcePortConnectivityMapFromCircuitJson,
@@ -21,6 +20,7 @@ import {
   pinCapabilities,
 } from "../buffers"
 import { safeId } from "../kernel"
+import type { Scope } from "../model"
 import { collectSignalRailIds, type SignalRailIds } from "../simulation"
 import { signalTopology, validateSignalGraph } from "./topology"
 
@@ -225,7 +225,7 @@ export function inspectSignalPins({
 
 /** Copper scope, retained source IDs and the pins needed inside the scope. */
 export interface ScopedSignalPins {
-  copperScope: CopperScope
+  copperScope: Scope
   retained: ReadonlySet<SourcePortId | SourceNetId>
   pins: Map<SourcePortId, InspectedPin>
 }

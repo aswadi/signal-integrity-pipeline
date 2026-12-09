@@ -17,14 +17,13 @@ test("rejects a differential short through internally connected pins", async () 
     ibisSources: { "models/sn65hvd72.ibs": differentialIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
-  assert.equal(bindings.traceContacts.length, 2)
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.traceContacts.length, 2)
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     { domain: "simulation", code: "channel_short" },
   )

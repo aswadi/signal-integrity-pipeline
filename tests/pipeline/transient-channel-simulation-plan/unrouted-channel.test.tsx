@@ -19,9 +19,9 @@ test("allowed unrouted channels retain ideal source connectivity", async () => {
     ibisSources: { [inverterModelPath]: routedVisualIbis },
   })
   solver.solve()
-  const [{ bindings, sections }] = solver.getOutput().value
-  assert.deepEqual(bindings.receiverPaths, [])
-  assert.deepEqual(sections.requiredSourcePortIds, [])
+  const [plan] = solver.getOutput().experiments!
+  assert.deepEqual(plan.receiverPaths, [])
+  assert.deepEqual(plan.requiredSourcePortIds, [])
   const [signal] =
     cju(circuitJson).simulation_pcb_driver_receiver_channel.list()
   assert.ok(
@@ -30,8 +30,8 @@ test("allowed unrouted channels retain ideal source connectivity", async () => {
       "source_port_id" in signal.receivers[0],
   )
   const { node } = circuitNodes({
-    ...bindings,
-    circuit: cloneCircuitJson(bindings.circuitJson),
+    ...plan,
+    circuit: cloneCircuitJson(plan.circuitJson),
   })
   assert.equal(
     node(signal.driver.source_port_id),

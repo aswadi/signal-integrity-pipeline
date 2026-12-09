@@ -6,6 +6,7 @@ import {
   type PcbVia,
   type SourceTrace,
 } from "circuit-json"
+import type { Scope } from "../../model"
 import {
   type ConnectivityMap,
   getTraceMembers,
@@ -39,26 +40,6 @@ import {
 /** Nearby copper can be one layer above or below the channel copper. */
 const ADJACENT_LAYER_OFFSET = 1
 
-/** Copper and electrical nets kept by the channel proximity screen. */
-export interface CopperScope {
-  /** Largest XY gap between copper bounds that counts as nearby. */
-  nearbyGapMm: number
-  /** Envelope of the channel copper used as the seed of the nearby search. */
-  channelCopperBounds?: CopperBounds
-  /** The channel's own traces. */
-  channelPcbTraceIds: PcbTraceId[]
-  /** Traces from the channel, nearby signal nets and nearby rails. */
-  extractedPcbTraceIds: PcbTraceId[]
-  /** Vias for field extraction, including reference vias across the board. */
-  extractedPcbViaIds: PcbViaId[]
-  /** Pours on the declared reference and supply nets. */
-  referencePcbCopperPourIds: PcbCopperPourId[]
-  /** Supply or ground traces near the channel, kept as local copper only. */
-  nearbyRailPcbTraceIds: PcbTraceId[]
-  /** Source ports and nets included with their full electrical nets. */
-  extractedSourceIds: SourceConnectionGroup
-}
-
 /** Ports and nets associated with PCB traces and their routed vias. */
 interface CopperAssociations {
   sources: Map<SourceTraceId, SourceTrace>
@@ -83,7 +64,7 @@ interface CopperScopeOptions {
 
 /** Scope result and the channel's occupied bounds used by its proximity screen. */
 interface CopperScopeWithBounds {
-  scope: CopperScope
+  scope: Scope
   channelBoxes: CopperBox[]
 }
 
@@ -198,7 +179,7 @@ function expandedSourceIds({
 }
 
 /** Select the channel's copper and its nearby copper. */
-export function channelCopperScope(options: CopperScopeOptions): CopperScope {
+export function channelCopperScope(options: CopperScopeOptions): Scope {
   return channelCopperScopeWithBounds(options).scope
 }
 

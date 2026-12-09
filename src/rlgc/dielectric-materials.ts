@@ -1,21 +1,14 @@
 import type { BoardStackup } from "../board"
 import { type Snapshot, snapshot } from "../kernel"
+import type { Dielectric } from "../model"
 import type { CrossSectionDielectricLayer } from "./cross-section"
 import { fail } from "./diagnostics"
-
-/** Laminate loss and planar soldermask properties. */
-export interface DielectricMaterials {
-  readonly maskThicknessMm: number
-  readonly maskRelativePermittivity: number
-  readonly maskLossTangent: number
-  readonly laminateLossTangent: number
-}
 
 /** Origin of the effective soldermask thickness. */
 export type MaskThicknessSource = "explicit" | "stackup" | "assumed"
 
 /** Nominal board loss and soldermask properties when the caller supplies none. */
-const assumedMaterials: DielectricMaterials = Object.freeze({
+const assumedMaterials: Dielectric = Object.freeze({
   maskThicknessMm: 0.02,
   maskRelativePermittivity: 3.3,
   maskLossTangent: 0.025,
@@ -24,7 +17,7 @@ const assumedMaterials: DielectricMaterials = Object.freeze({
 
 /** Effective material properties and the origin of their mask thickness. */
 interface ResolvedMaterials {
-  materials: DielectricMaterials
+  materials: Dielectric
   maskThicknessSource: MaskThicknessSource
 }
 
@@ -33,7 +26,7 @@ export function resolveMaterials({
   explicitMaterials,
   stackupMaskThicknessMm,
 }: {
-  explicitMaterials?: DielectricMaterials
+  explicitMaterials?: Dielectric
   stackupMaskThicknessMm: number | null
 }): ResolvedMaterials {
   let materials = assumedMaterials
@@ -120,7 +113,7 @@ export function buildDielectricLayers({
   materials,
 }: {
   stackup: Snapshot<BoardStackup>
-  materials: DielectricMaterials
+  materials: Dielectric
 }): CrossSectionDielectricLayer[] {
   const { dielectrics, copperLayers } = stackup
   const dielectricLayers: CrossSectionDielectricLayer[] = []

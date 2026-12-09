@@ -11,11 +11,8 @@ import { createNativeSolver } from "../src/adapters"
 import { type CircuitJson, routeTones } from "../src/board"
 import { boardPictureSvg } from "../src/board/board-picture"
 import { sha256 } from "../src/kernel"
-import {
-  RoutedPipelineSolver,
-  routedStages,
-  type TransientChannelSimulationPlanInput,
-} from "../src/pipeline"
+import type { Board } from "../src/model"
+import { RoutedPipelineSolver, routedStages } from "../src/pipeline"
 
 // Keep vendor assets, decks and renders outside Git.
 const output = resolve(
@@ -86,7 +83,7 @@ async function stages({
   input,
 }: {
   name: string
-  input: TransientChannelSimulationPlanInput
+  input: Board
 }): Promise<void> {
   const execute =
     name === "two-trace" && process.argv.includes("--native-two-trace")

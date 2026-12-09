@@ -1,5 +1,6 @@
 import type { SourcePortId, SourceTraceId } from "../board"
 import type { DiagnosticSubject } from "../kernel"
+import type { Contact } from "../model"
 import {
   buildConnectionGraph,
   type Connection,
@@ -7,7 +8,6 @@ import {
   findConnectionPath,
 } from "./connection-paths"
 import { fail } from "./diagnostics"
-import type { TraceContacts } from "./route-inputs"
 
 /** The physical contacts of an extracted trace or series passive. */
 export interface ChannelSegment {
@@ -17,14 +17,14 @@ export interface ChannelSegment {
 }
 
 /** Trace contacts with their corresponding graph vertices. */
-export type TraceConnection<VertexId> = Connection<VertexId, TraceContacts>
+export type TraceConnection<VertexId> = Connection<VertexId, Contact>
 
 /** Project trace contacts onto graph vertices. */
 export function connectTraces<VertexId>({
   traceContacts,
   getVertexId,
 }: {
-  traceContacts: readonly TraceContacts[]
+  traceContacts: readonly Contact[]
   getVertexId: (sourcePortId: SourcePortId) => VertexId
 }): TraceConnection<VertexId>[] {
   return traceContacts.map((contacts) => ({
@@ -36,8 +36,8 @@ export function connectTraces<VertexId>({
 
 /** Index trace contacts by source port. */
 export function buildPhysicalTraceGraph(
-  traceContacts: readonly TraceContacts[],
-): ConnectionGraph<SourcePortId, TraceContacts> {
+  traceContacts: readonly Contact[],
+): ConnectionGraph<SourcePortId, Contact> {
   return buildConnectionGraph(
     connectTraces({
       traceContacts,

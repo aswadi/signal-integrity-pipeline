@@ -10,7 +10,7 @@ export {
   type RlgcMatrices,
 } from "./cross-section"
 export { calculateMatrixInverse } from "./cross-section-matrix"
-export type { DielectricMaterials } from "./dielectric-materials"
+
 export {
   type TransmissionLineRlgcInput,
   TransmissionLineRlgcSolver,

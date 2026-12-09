@@ -10,7 +10,8 @@ import type { CircuitJsonUtilObjects } from "@tscircuit/circuit-json-util"
 import type { PcbTrace } from "circuit-json"
 import type { Line, Point, Viewbox } from "graphics-debug"
 import type { Snapshot } from "../kernel"
-import type { CopperScope } from "./geometry/scope"
+import type { Scope } from "../model"
+
 import type { SourcePortId } from "./ids"
 import type { PlanPolygon } from "./plan-visual-types"
 
@@ -221,7 +222,7 @@ export function getCopperSearchBox({
   copperScope,
 }: {
   board: Viewbox
-  copperScope: Snapshot<CopperScope>
+  copperScope: Snapshot<Scope>
 }): Viewbox | undefined {
   const { channelCopperBounds, nearbyGapMm } = copperScope
   if (!channelCopperBounds) return

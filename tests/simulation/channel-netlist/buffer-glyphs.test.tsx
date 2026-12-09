@@ -13,10 +13,10 @@ test.skipIf(!vendorAvailable("sn74lvc1g04.ibs"))(
       await renderTwoTracePlanInput(),
     )
     planner.solve()
-    const [plan] = planner.getOutput().value
+    const [plan] = planner.getOutput().experiments!
     const stage = new ChannelNetlistStage({
-      ...plan.bindings,
-      board: plan.sections,
+      ...plan,
+      board: { copperScope: plan.scope },
     })
     stage.solve()
     assert.ok(Object.isFrozen(stage.getOutput().value.nodeMap))

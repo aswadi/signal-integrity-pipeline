@@ -16,8 +16,8 @@ test("routed differential terminations stay electrically distinct", async () => 
     ibisSources: { "models/sn65hvd72.ibs": differentialIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { requiredSourcePortIds } = plan.sections
+  const [plan] = solver.getOutput().experiments!
+  const { requiredSourcePortIds } = plan
   assert.equal(requiredSourcePortIds.length, 6)
   assert.equal(new Set(requiredSourcePortIds).size, 6)
   expectPlanPcbSnapshot({

@@ -4,11 +4,11 @@ import {
   getTraceSegmentPolygon,
 } from "@tscircuit/circuit-json-util"
 import type { Snapshot } from "../kernel"
+import type { Scope } from "../model"
 import { CONTACT_TOLERANCE_MM } from "./copper-geometry-pad-contact"
 import type { WireChord } from "./copper-geometry-simplify"
 import type { TraceWire } from "./copper-geometry-types"
 import type { UnionedWire } from "./copper-geometry-union"
-import type { CopperScope } from "./geometry/scope"
 
 /** Actual copper contributing to a modeled wire interval. */
 export interface WireOutline {
@@ -111,7 +111,7 @@ export function getWireOutlines({
 }: {
   mergedWires: UnionedWire[]
   chords: WireChord[]
-  copperScope: Snapshot<CopperScope>
+  copperScope: Snapshot<Scope>
 }): WireOutline[] {
   const outlines: WireOutline[] = []
   for (const { wire: modeledWire, contributingWires } of mergedWires) {

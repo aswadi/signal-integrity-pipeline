@@ -11,6 +11,7 @@ import {
   selectPort,
 } from "../board"
 import type { Snapshot } from "../kernel"
+import type { Contact, Modeling } from "../model"
 import {
   buildConnectionGraph,
   type Connection,
@@ -30,10 +31,9 @@ import {
   type SourceContactId,
 } from "./ideal-connectivity"
 import { selectedPassiveShorts } from "./netlist"
-import type { TraceContacts } from "./route-inputs"
+
 import { collectSignalRailIds } from "./signal-rails"
 import { type ChannelSegment, connectTraces } from "./trace-connections"
-import type { SimulationModeling } from "./types"
 
 /** One traversal step with its physical contacts. */
 type ReceiverConnection = Connection<SourceContactId, ChannelSegment>
@@ -226,8 +226,8 @@ export function buildReceiverGraphs({
   db: CircuitJsonUtilObjects
   circuit: CircuitJson
   groundSourcePortId: SourcePortId
-  modeling: Snapshot<SimulationModeling>
-  traceContacts: readonly TraceContacts[]
+  modeling: Snapshot<Modeling>
+  traceContacts: readonly Contact[]
   channels: readonly SimulationPcbDriverReceiverChannel[]
 }): ReceiverGraphs {
   const passiveShorts = selectedPassiveShorts({ db, modeling })

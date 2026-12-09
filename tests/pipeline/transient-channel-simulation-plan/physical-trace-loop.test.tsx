@@ -86,13 +86,13 @@ test("a pre-existing routed loop has a routed topology diagnostic", async () => 
     ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
   })
   solver.solve()
-  const [{ bindings }] = solver.getOutput().value
-  assert.equal(bindings.traceContacts.length, 3)
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.traceContacts.length, 3)
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     {
       domain: "simulation",

@@ -17,16 +17,15 @@ test("names the physical driver contacts shorted between P and N", async () => {
     ibisSources: { "models/sn65hvd72.ibs": differentialIbis },
   })
   solver.solve()
-  const [plan] = solver.getOutput().value
-  const { bindings } = plan
-  const [positive, negative] = bindings.receiverPaths
+  const [plan] = solver.getOutput().experiments!
+  const [positive, negative] = plan.receiverPaths
   assert.ok(positive)
   assert.ok(negative)
   assert.throws(
     () =>
       circuitNodes({
-        ...bindings,
-        circuit: cloneCircuitJson(bindings.circuitJson),
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
       }),
     {
       domain: "simulation",
