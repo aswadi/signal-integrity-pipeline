@@ -1,5 +1,5 @@
 import { type Matrix, symmetrize } from "../kernel"
-import { evaluatePanelKernel } from "./cross-section-kernel"
+import { createPanelKernel } from "./cross-section-kernel"
 import {
   calculateReciprocityResidual,
   createZeroMatrix,
@@ -34,19 +34,17 @@ export function calculateRegionField(mesh: RegionMeshInput): RegionField {
     !isVacuum &&
     region.dielectricLayers.some((layer) => layer.lossTangent > 0)
   const panels = buildRegionPanels(mesh)
+  const kernel = createPanelKernel({
+    panels,
+    planeSpacingMm: region.planeSpacingMm,
+  })
   const size = region.conductors.length
   const rightHandSides = panels.map((panel) =>
     Array.from({ length: size }, (_, j) => Number(panel.conductorIndex === j)),
   )
   const fields: Float64Array[] = []
   const matrix = panels.map((targetPanel, i) => {
-    const row = Float64Array.from(panels, (sourcePanel) =>
-      evaluatePanelKernel({
-        targetPanel,
-        sourcePanel,
-        planeSpacingMm: region.planeSpacingMm,
-      }),
-    )
+    const row = Float64Array.from(panels, (_, j) => kernel(i, j))
     if (targetPanel.conductorIndex >= 0) return row
     if (hasLoss) fields[i] = row.slice()
     for (let j = 0; j < panels.length; j++)

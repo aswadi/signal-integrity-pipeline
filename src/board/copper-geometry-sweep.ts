@@ -104,6 +104,14 @@ function findSurfaceBoundariesMm({
     )
       continue
     for (const ring of pour.polygon) {
+      const [ringMinX, ringMinY, ringMaxX, ringMaxY] = getRingBounds(ring)
+      if (
+        ringMinX > wireMaxX ||
+        ringMaxX < wireMinX ||
+        ringMinY > wireMaxY ||
+        ringMaxY < wireMinY
+      )
+        continue
       for (const [index, startPoint] of ring.entries()) {
         const endPoint = ring[(index + 1) % ring.length]
         const startOffsetMm =

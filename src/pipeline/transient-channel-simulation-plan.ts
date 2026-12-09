@@ -5,14 +5,8 @@ import {
   renderPlanDrawing,
   type SimulationPcbTransientChannelSimulationId,
 } from "../board"
-import type { IbisSources } from "../buffers"
-import {
-  Diagnostic,
-  type Produced,
-  rootScope,
-  sha256,
-  snapshot,
-} from "../kernel"
+import { hashIbisSource, type IbisSources } from "../buffers"
+import { Diagnostic, type Produced, rootScope, snapshot } from "../kernel"
 import type { DielectricMaterials } from "../rlgc"
 import type { ChannelNetlistInput, RouteCompileOptions } from "../simulation"
 import {
@@ -99,6 +93,8 @@ function buildChannelPlan({
       traceContacts: snapshot(traceContacts),
       modeling: snapshot(modeling),
       controls: snapshot(prepared.controls),
+      ibisSwitchingCoefficientTolerance:
+        input.ibisSwitchingCoefficientTolerance,
       ibisSources: input.ibisSources,
       artifactPrefix,
     }),
@@ -124,7 +120,10 @@ function finalizePlans({
     compareNames({ a, b }),
   )
   const models = Object.fromEntries(
-    assetPaths.map((assetPath) => [assetPath, sha256(ibisSources[assetPath])]),
+    assetPaths.map((assetPath) => [
+      assetPath,
+      hashIbisSource({ sources: ibisSources, path: assetPath }),
+    ]),
   )
   const artifact = rootScope("pipeline").json(
     "transient-channel-simulation-plan.json",

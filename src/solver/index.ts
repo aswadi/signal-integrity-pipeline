@@ -22,12 +22,28 @@ export interface SolverResult {
   exitCode?: number
 }
 /** Reject on an unsuccessful exit. The library also validates diagnostics and outputs. */
-export type RunSolver = (request: SolverRequest) => Promise<SolverResult>
+export interface RunSolver {
+  (request: SolverRequest, signal?: AbortSignal): Promise<SolverResult>
+  /** Preferred concurrent submissions for this runner. Defaults to one. */
+  readonly maxConcurrentRuns?: number
+}
+
+/** Cap default concurrent runs to limit solver CPU and memory use. */
+export const DEFAULT_MAX_CONCURRENT_RUNS = 4
+
+/** Reject invalid limits before a stage or process queue can start work. */
+export function validateMaxConcurrentRuns(limit: number): number {
+  if (!Number.isSafeInteger(limit) || limit < 1)
+    throw new RangeError("maxConcurrentRuns must be a positive safe integer")
+  return limit
+}
 
 /** What a solver-spending operation is handed. Only post-validation pipeline stages can build one. */
 export interface SolverContext {
   readonly runSolver: RunSolver
   readonly progress: (message: string) => void
+  /** Maximum concurrent transients submitted by one routed pipeline. */
+  readonly maxConcurrentRuns?: number
 }
 
 /** A result that passed the protocol checks: required outputs are present strings, exit was 0. */
@@ -57,18 +73,24 @@ export async function invoke<const O extends string>({
   context,
   scope,
   request,
+  signal,
 }: {
   context: SolverContext
   scope: ArtifactScope
   request: SolverRequest & { outputFiles: readonly O[] }
+  signal?: AbortSignal
 }): Promise<Produced<AcceptedRun<O>>> {
   const supplied = { ...request.files }
-  const result = await context.runSolver({
-    ...request,
-    files: { ...supplied },
-    args: [...request.args],
-    outputFiles: [...request.outputFiles],
-  })
+  const result = await context.runSolver(
+    {
+      ...request,
+      files: { ...supplied },
+      args: [...request.args],
+      outputFiles: [...request.outputFiles],
+    },
+    signal,
+  )
+  signal?.throwIfAborted()
   if (
     !result ||
     typeof result.stdout !== "string" ||
