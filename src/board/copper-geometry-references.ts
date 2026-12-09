@@ -2,6 +2,7 @@ import type { PolygonEdge } from "@flatten-js/core"
 import { getPourPolygon } from "@tscircuit/circuit-json-util"
 import type { PcbCopperPour, Ring } from "circuit-json"
 import { hypotenuse, type Snapshot } from "../kernel"
+import type { Copper } from "../model"
 import {
   containsReferenceInterval,
   getEdgeCoverage,
@@ -11,7 +12,6 @@ import {
   measurePourGapMm,
 } from "./copper-geometry-reference-range"
 import type {
-  ExtractedCopper,
   ReferencePour,
   ReferenceSurface,
   TraceWire,
@@ -179,7 +179,7 @@ function findEdgeReference({
 }
 
 /** Stackup and pours used to locate reference surfaces. */
-type ReferenceGeometry = Snapshot<Pick<ExtractedCopper, "stackup" | "pours">>
+type ReferenceGeometry = Snapshot<Pick<Copper, "stackup" | "pours">>
 
 /** Twice the distance to copper on each layer with an enclosed opening at the via. */
 export function findViaAntipads({

@@ -92,9 +92,14 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
   }
   /** Preserve the original compiler's exact node and SPICE ordering. */
   private *build(): Generator<void, Produced<RoutedDeck>> {
-    const { copperGeometry, extracted, channelNetlist, options, materials } =
-      this.input
-    const { geometry, copperScope: scope } = copperGeometry
+    const {
+      copper: geometry,
+      scope,
+      extracted,
+      channelNetlist,
+      options,
+      materials,
+    } = this.input
     const { models, receiverPaths, plan } = channelNetlist
     const { durationSeconds, maxStepSeconds: stepSeconds } = plan
     const probes = [...plan.probes]
@@ -488,9 +493,8 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
    * copper, and every modelled via with the shared glyph.
    */
   override visualize(): GraphicsObject {
-    const { copperGeometry, extracted } = this.input
-    const { copperScope: scope, geometry } = copperGeometry
-    const circuit = cloneCircuitJson(copperGeometry.circuitJson)
+    const { copper: geometry, scope, extracted, channelNetlist } = this.input
+    const circuit = cloneCircuitJson(channelNetlist.circuitJson)
     const view = routeView({ circuit, scope })
     let drawing = routeBoardDrawing({ circuit, scope })
     let built: Set<number> | undefined
@@ -715,7 +719,7 @@ function createRouteEndpoint({
   scope,
   known,
 }: {
-  scope: RouteNetworkInput["copperGeometry"]["copperScope"]
+  scope: RouteNetworkInput["scope"]
   known: ReadonlyMap<RouteContactKey, string>
 }): RouteEndpoint {
   const nodes = new Map(known)

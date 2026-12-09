@@ -4,7 +4,7 @@ import { extractCopperGeometry } from "../../../src/board"
 import { roundWireCoordinate } from "../../../src/board/copper-geometry-wire"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -22,7 +22,7 @@ test("rounds a slightly negative boundary to unsigned zero", async () => {
   })
   const { wires } = extractCopperGeometry({
     circuit,
-    copperScope: getCopperGeometryExtractionInput({ circuit }).copperScope,
+    copperScope: copperExperiment({ circuit }).scope,
   })
   assert.equal(roundWireCoordinate(wires[0].longitudinalMinMm), 0)
 })

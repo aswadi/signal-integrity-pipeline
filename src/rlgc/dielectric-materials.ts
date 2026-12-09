@@ -1,11 +1,10 @@
-import type { BoardStackup } from "../board"
 import { type Snapshot, snapshot } from "../kernel"
-import type { Dielectric } from "../model"
+import type { Dielectric, Rlgc, Stackup } from "../model"
 import type { CrossSectionDielectricLayer } from "./cross-section"
 import { fail } from "./diagnostics"
 
 /** Origin of the effective soldermask thickness. */
-export type MaskThicknessSource = "explicit" | "stackup" | "assumed"
+export type MaskThicknessSource = Rlgc["maskThicknessSource"]
 
 /** Nominal board loss and soldermask properties when the caller supplies none. */
 const assumedMaterials: Dielectric = Object.freeze({
@@ -63,7 +62,7 @@ export function resolveMaterials({
   return { materials: snapshot(materials), maskThicknessSource }
 }
 
-type LaminateLayer = Snapshot<BoardStackup["dielectrics"][number]>
+type LaminateLayer = Snapshot<Stackup["dielectrics"][number]>
 
 /** Use the adjacent laminate whose center is closer to the interior copper slot. */
 function findNearestLaminate({
@@ -112,7 +111,7 @@ export function buildDielectricLayers({
   stackup,
   materials,
 }: {
-  stackup: Snapshot<BoardStackup>
+  stackup: Snapshot<Stackup>
   materials: Dielectric
 }): CrossSectionDielectricLayer[] {
   const { dielectrics, copperLayers } = stackup

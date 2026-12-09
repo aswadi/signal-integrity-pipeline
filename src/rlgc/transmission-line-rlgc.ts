@@ -1,15 +1,15 @@
 import { BaseSolver } from "@tscircuit/solver-utils"
 import type { GraphicsObject } from "graphics-debug"
+import { cloneCircuitJson, type PcbTrace, type WireSection } from "../board"
+import { type Artifact, rootScope, type Snapshot, snapshot } from "../kernel"
+import type {
+  Copper,
+  CrossSection,
+  Dielectric,
+  Experiment,
+  Rlgc,
+} from "../model"
 import {
-  type CopperGeometry,
-  cloneCircuitJson,
-  type PcbTrace,
-  type WireSection,
-} from "../board"
-import { type Produced, rootScope, type Snapshot, snapshot } from "../kernel"
-import type { Dielectric } from "../model"
-import {
-  type CrossSection,
   calculateRlgc,
   type RlgcMatrices,
   resolvePanelsPerEdge,
@@ -22,7 +22,6 @@ import type {
   CrossSectionKey,
   CrossSectionSolution,
   SolvedWireSection,
-  TransmissionLineRlgc,
 } from "./transmission-line-rlgc-types"
 import { drawTransmissionLineRlgc } from "./transmission-line-rlgc-visual"
 import {
@@ -37,14 +36,6 @@ const PARALLEL_COUPLING_WARNING = [
   "Pair screening does not bound aggregate waveform error.",
   "The copper scope and adjacent-layer model limit which interactions are considered.",
 ].join(" ")
-
-/** Copper geometry, material overrides, and the artifact location. */
-export interface TransmissionLineRlgcInput {
-  readonly copperGeometry: Snapshot<CopperGeometry>
-  readonly materials?: Dielectric
-  readonly panelsPerEdge?: number
-  readonly artifactPrefix: string
-}
 
 /** A wire pair or coupled wire group tied to its input section. */
 interface IndexedWireSection {
@@ -107,7 +98,7 @@ class StageCrossSectionCache extends Map<string, Snapshot<RlgcMatrices>> {
 
 /** Construct channel solvers and release their shared cache at stage exit. */
 interface TransmissionLineRlgcFactory {
-  create(input: TransmissionLineRlgcInput): TransmissionLineRlgcSolver
+  create(input: Experiment): TransmissionLineRlgcSolver
   clear(): void
 }
 
@@ -115,7 +106,8 @@ interface TransmissionLineRlgcFactory {
 export class TransmissionLineRlgcSolver extends BaseSolver {
   override MAX_ITERATIONS = Infinity
   readonly materials: Dielectric
-  private readonly input: TransmissionLineRlgcInput
+  private readonly input: Experiment
+  private readonly copper: Copper
   private readonly panelsPerEdge: number
   private readonly maskThicknessSource: MaskThicknessSource
   private cache: CrossSectionCache = new Map()
@@ -124,7 +116,8 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
   private readonly solvedWireSections: SolvedWireSection[] = []
   private readonly wirePairs: IterableIterator<IndexedWireSection>
   private coupledSections?: IterableIterator<IndexedWireSection>
-  private output?: Produced<TransmissionLineRlgc>
+  private output?: Experiment
+  private artifacts: readonly Artifact[] = []
   private screenedPairCount = 0
   private uniqueSolveCount = 0
   private cacheHitCount = 0
@@ -134,28 +127,31 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
   private currentRlgcMatrices?: Snapshot<RlgcMatrices>
 
   /** Snapshot the board and options and validate the effective settings before stepping. */
-  constructor(input: TransmissionLineRlgcInput) {
+  constructor(input: Experiment) {
     super()
-    this.input = snapshot(input)
+    if (!input.copper)
+      throw new Error(`Experiment ${input.id} is missing copper`)
+    this.copper = snapshot(input.copper)
+    this.input = Object.freeze({
+      ...input,
+      copper: this.copper,
+      materials: snapshot(input.materials),
+    })
     this.panelsPerEdge = resolvePanelsPerEdge(this.input.panelsPerEdge)
     const { materials, maskThicknessSource } = resolveMaterials({
       explicitMaterials: this.input.materials,
-      stackupMaskThicknessMm: this.input.copperGeometry.maskThicknessMm,
+      stackupMaskThicknessMm: this.copper.maskThicknessMm,
     })
     this.materials = materials
     this.maskThicknessSource = maskThicknessSource
-    this.wirePairs = enumerateWirePairs(
-      this.input.copperGeometry.geometry.sections,
-    )
+    this.wirePairs = enumerateWirePairs(this.copper.sections)
   }
 
   /** Share exact cross-sections within one routed stage, at the same mesh resolution. */
   static createStageItemFactory(): TransmissionLineRlgcFactory {
     const cache = new StageCrossSectionCache()
     return {
-      create: (
-        input: TransmissionLineRlgcInput,
-      ): TransmissionLineRlgcSolver => {
+      create: (input: Experiment): TransmissionLineRlgcSolver => {
         // biome-ignore lint/complexity/noThisInStatic: Construct the subclass supplied to the stage.
         const solver = new this(input)
         solver.cache = cache
@@ -170,7 +166,7 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
     wireSection: Snapshot<WireSection>,
   ): CrossSectionSolution {
     const crossSection = buildCrossSection({
-      geometry: this.input.copperGeometry.geometry,
+      geometry: this.copper,
       wireSection,
       materials: this.materials,
     })
@@ -220,7 +216,7 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
     for (const [
       wireSectionIndex,
       inputSection,
-    ] of this.input.copperGeometry.geometry.sections.entries()) {
+    ] of this.copper.sections.entries()) {
       const pairCouplings = this.pairCouplingsBySection.get(wireSectionIndex)
       if (!pairCouplings) {
         yield { wireSectionIndex, wireSection: inputSection }
@@ -275,10 +271,7 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
 
   /** Publish the solved groups and the geometry entries they reference. */
   private finish(): void {
-    const warnings = [
-      ...this.input.copperGeometry.geometry.warnings,
-      PARALLEL_COUPLING_WARNING,
-    ]
+    const warnings = [...this.copper.warnings, PARALLEL_COUPLING_WARNING]
     const pairCouplings = Array.from(
       this.pairCouplingsBySection.values(),
     ).flat()
@@ -305,21 +298,24 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
         }),
       ),
     })
-    this.output = Object.freeze({
-      value: solvedSections,
-      artifacts: snapshot([artifact]),
-    })
+    this.artifacts = snapshot([artifact])
+    this.output = Object.freeze({ ...this.input, rlgc: solvedSections })
     this.cache = new Map()
     this.solved = true
   }
 
   /** The completed immutable matrices and coupling decisions. */
-  override getOutput(): Produced<TransmissionLineRlgc> {
+  override getOutput(): Experiment {
     if (!this.output) throw new Error("Wire sections are not solved")
     return this.output
   }
 
-  /** Replay options independent of solver progress. */
+  /** Files emitted by the field solve. */
+  getArtifacts(): readonly Artifact[] {
+    return this.artifacts
+  }
+
+  /** Replay the experiment independent of solver progress. */
   override getConstructorParams(): ConstructorParameters<
     typeof TransmissionLineRlgcSolver
   > {
@@ -328,8 +324,9 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
 
   /** Draw the current section, or the completed section with the most channel wires. */
   override visualize(): GraphicsObject {
-    const { geometry, circuitJson, copperScope } = this.input.copperGeometry
-    const channelPcbTraceIds = new Set(copperScope.channelPcbTraceIds)
+    const { circuitJson, scope } = this.input
+    const geometry = this.copper
+    const channelPcbTraceIds = new Set(scope.channelPcbTraceIds)
     let bestSection: SolvedWireSection | undefined
     if (this.solved) {
       bestSection = [...this.solvedWireSections].sort(
@@ -351,7 +348,7 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
     return drawTransmissionLineRlgc({
       geometry,
       circuitJson: cloneCircuitJson(circuitJson),
-      scope: copperScope,
+      scope,
       materials: this.materials,
       solved: this.solvedWireSections,
       slice: wireSection,

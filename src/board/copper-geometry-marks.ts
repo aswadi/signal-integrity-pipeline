@@ -1,6 +1,7 @@
 import type { Circle, Line, Point } from "graphics-debug"
 import type { Snapshot } from "../kernel"
-import type { ExtractedCopper, WireJoin } from "./copper-geometry-types"
+import type { Copper } from "../model"
+import type { WireJoin } from "./copper-geometry-types"
 import type { CopperPoint } from "./geometry/types"
 import { planColors } from "./plan-visual-types"
 
@@ -35,7 +36,7 @@ export function drawContacts({
   geometry,
   unitMm,
 }: {
-  geometry: Snapshot<ExtractedCopper>
+  geometry: Snapshot<Copper>
   unitMm: number
 }): Circle[] {
   const borderMm = unitMm * 0.2

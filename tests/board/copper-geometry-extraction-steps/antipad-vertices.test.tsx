@@ -4,7 +4,7 @@ import { cju } from "@tscircuit/circuit-json-util"
 import { extractCopperGeometry } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -33,7 +33,7 @@ test("splits the wire section at both antipad vertices on the wire", async () =>
   const rightMm = Math.max(...hole.vertices.map(({ x }) => x))
   const { sections } = extractCopperGeometry({
     circuit,
-    copperScope: getCopperGeometryExtractionInput({ circuit }).copperScope,
+    copperScope: copperExperiment({ circuit }).scope,
   })
   assert.deepEqual(
     sections.map(({ startMm, endMm }) => [startMm, endMm]),

@@ -1,5 +1,6 @@
 import { defaultCopperConductivitySm } from "../board"
-import type { CrossSection, FieldRegion } from "./cross-section-types"
+import type { CrossSection } from "../model"
+import type { FieldRegion } from "./cross-section-types"
 
 /** Ignore sub-femtometer differences between dielectric boundaries after projection or clipping, in millimeters. */
 export const DIELECTRIC_BOUNDARY_TOLERANCE_MM = 1e-12

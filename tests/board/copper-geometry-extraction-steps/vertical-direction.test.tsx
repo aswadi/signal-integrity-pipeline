@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -25,10 +25,10 @@ test("groups near-vertical wires and labels them beside the copper", async () =>
     ),
   })
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({ circuit }),
+    copperExperiment({ circuit }),
   )
   solver.solve()
-  const { sections } = solver.getOutput().value.geometry
+  const { sections } = solver.getOutput().copper!
   assert.deepEqual(
     sections.map(({ wires }) => wires.length),
     [2],

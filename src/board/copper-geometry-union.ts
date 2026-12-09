@@ -139,7 +139,7 @@ function mergeWires({
     ...new Set(orderedWires.map(({ pcbTraceId }) => pcbTraceId)),
   ]
   if (contributingPcbTraceIds.length > 1)
-    merged.contributingPcbTraceIds = contributingPcbTraceIds
+    return { ...merged, contributingPcbTraceIds }
   return merged
 }
 

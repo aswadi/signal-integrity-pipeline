@@ -5,7 +5,7 @@ import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperPad,
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -32,10 +32,10 @@ test("uses the full barrel span on a board without blind vias", async () => {
   assert(via)
   assert(!via.layers.includes("inner2"))
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({ circuit, required: ["Contact"] }),
+    copperExperiment({ circuit, required: ["Contact"] }),
   )
   solver.solve()
-  const { vias } = solver.getOutput().value.geometry
+  const { vias } = solver.getOutput().copper!
   assert(
     vias
       .find(({ pcbViaId }) => pcbViaId === via.pcb_via_id)

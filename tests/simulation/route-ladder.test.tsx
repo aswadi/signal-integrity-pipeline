@@ -2,11 +2,10 @@ import { beforeAll, describe, setDefaultTimeout, test } from "bun:test"
 import assert from "node:assert/strict"
 import type { CopperPoint, TraceWire } from "../../src/board"
 import type { Snapshot } from "../../src/kernel"
+import type { CrossSection, Rlgc } from "../../src/model"
 import {
-  type CrossSection,
   calculateRlgc,
   type RlgcMatrices,
-  type TransmissionLineRlgc,
   TransmissionLineRlgcSolver,
 } from "../../src/rlgc"
 import type { RouteEndpoint } from "../../src/simulation/channel-network-assembly"
@@ -14,8 +13,11 @@ import {
   type RouteLadder,
   routeLadder,
 } from "../../src/simulation/route-ladder"
-import { renderRoutedCopper } from "../fixtures/routed-copper"
-import { solveBoardCopperGeometry } from "../fixtures/transmission-line-rlgc"
+import {
+  fixtureExperiment,
+  renderRoutedCopper,
+} from "../fixtures/routed-copper"
+import { solveCopperExperiment } from "../fixtures/transmission-line-rlgc"
 import {
   conductorLossTolerance,
   crossingTime,
@@ -51,15 +53,17 @@ describe("large routed TSX ladder", () => {
   beforeAll(async () => {
     const { circuitJson, copperScope: scope } = await renderRoutedCopper()
     const fields = new TransmissionLineRlgcSolver({
-      copperGeometry: solveBoardCopperGeometry({
-        circuitJson,
-        copperScope: scope,
-      }),
+      ...solveCopperExperiment(
+        fixtureExperiment({
+          circuitJson,
+          copperScope: scope,
+        }),
+      ),
       artifactPrefix: "test",
     })
     fields.solve()
     result = routeLadder({
-      extracted: fields.getOutput().value,
+      extracted: fields.getOutput().rlgc!,
       endpoint,
       riseSeconds: 1e-12,
     })
@@ -171,7 +175,7 @@ function straightLine({
     longitudinalMaxMm: lengthMm,
     lateralOffsetMm: conductor.xMm,
   }))
-  const extracted: TransmissionLineRlgc = {
+  const extracted: Rlgc = {
     solvedWireSections: [
       {
         wires,

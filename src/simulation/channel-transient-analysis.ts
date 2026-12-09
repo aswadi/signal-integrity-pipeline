@@ -1,7 +1,8 @@
 import { BaseSolver } from "@tscircuit/solver-utils"
 import type { GraphicsObject } from "graphics-debug"
-import type { CopperGeometry, SourcePortId } from "../board"
+import type { SourcePortId } from "../board"
 import { type Produced, rootScope, sha256, snapshot } from "../kernel"
+import type { Experiment } from "../model"
 import { type SpiceProbeRow, spiceProbeRows } from "../observation"
 import { invoke, type SolverContext, type SolverRequest } from "../solver"
 import { fail } from "./diagnostics"
@@ -18,7 +19,7 @@ export interface RouteTransientInput {
   compiled: RoutedDeck
   artifactPrefix: string
   context: SolverContext
-  board?: CopperGeometry
+  board?: Pick<Experiment, "circuitJson" | "scope">
   threshold?: ReceiverThreshold
 }
 

@@ -1,20 +1,18 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
+import type { Experiment } from "../../../src/model"
 import { RoutedStageSolver } from "../../../src/pipeline"
-import {
-  type TransmissionLineRlgcInput,
-  TransmissionLineRlgcSolver,
-} from "../../../src/rlgc"
-import { renderTransmissionLineRlgcInput } from "../../fixtures/transmission-line-rlgc"
+import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
+import { renderTransmissionLineExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("the routed field stage constructs and steps the supplied subclass", async () => {
-  const input = await renderTransmissionLineRlgcInput()
+  const input = await renderTransmissionLineExperiment()
   let constructed = 0
   let stepped = 0
 
   class TrackingSolver extends TransmissionLineRlgcSolver {
     /** Count each channel solver constructed by the stage. */
-    constructor(input: TransmissionLineRlgcInput) {
+    constructor(input: Experiment) {
       super(input)
       constructed++
     }

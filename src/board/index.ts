@@ -17,11 +17,7 @@ export {
   sourceNetMembers,
   sourcePinTies,
 } from "./connectivity"
-export {
-  type CopperGeometry,
-  CopperGeometryExtractionSolver,
-} from "./copper-geometry-extraction"
-export type { CopperGeometryExtractionInput } from "./copper-geometry-extraction-input"
+export { CopperGeometryExtractionSolver } from "./copper-geometry-extraction"
 export { CopperGeometryExtractionStage } from "./copper-geometry-extraction-stage"
 export {
   extractCopperGeometry,
@@ -33,7 +29,6 @@ export {
   findWireReferences,
 } from "./copper-geometry-references"
 export type {
-  ExtractedCopper,
   ReferenceSurface,
   TraceWire,
   WireSection,
@@ -126,7 +121,6 @@ export {
   type SimulationPcbTransientChannelSimulation,
 } from "./signals"
 export {
-  type BoardStackup,
   type CopperLayer,
   type DielectricLayer,
   defaultCopperConductivitySm,

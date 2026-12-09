@@ -3,8 +3,11 @@ import assert from "node:assert/strict"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
 import type { RouteEndpoint } from "../../../src/simulation/channel-network-assembly"
 import { routeLadder } from "../../../src/simulation/route-ladder"
-import { renderRoutedCopper } from "../../fixtures/routed-copper"
-import { solveBoardCopperGeometry } from "../../fixtures/transmission-line-rlgc"
+import {
+  fixtureExperiment,
+  renderRoutedCopper,
+} from "../../fixtures/routed-copper"
+import { solveCopperExperiment } from "../../fixtures/transmission-line-rlgc"
 
 /** Give each TSX copper point a distinct node within the route. */
 function endpoint({ wire, point }: Parameters<RouteEndpoint>[0]): string {
@@ -14,11 +17,11 @@ function endpoint({ wire, point }: Parameters<RouteEndpoint>[0]): string {
 test("keeps nine poles when the integrated conductor crossover is too high", async () => {
   const { circuitJson, copperScope } = await renderRoutedCopper()
   const fields = new TransmissionLineRlgcSolver({
-    copperGeometry: solveBoardCopperGeometry({ circuitJson, copperScope }),
+    ...solveCopperExperiment(fixtureExperiment({ circuitJson, copperScope })),
     artifactPrefix: "test",
   })
   fields.solve()
-  const extracted = fields.getOutput().value
+  const extracted = fields.getOutput().rlgc!
   const band = {
     riseSeconds: 300e-12,
     lowestStimulusFrequencyHz: 50e6,

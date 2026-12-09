@@ -4,7 +4,7 @@ import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
 import { routeLadder, routeOblique } from "../../../src/simulation"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -25,11 +25,11 @@ test("includes an oblique wire pair at the copper-edge cutoff", async () => {
       </>
     ),
   })
-  const input = getCopperGeometryExtractionInput({ circuit, distanceMm: 1 })
+  const input = copperExperiment({ circuit, distanceMm: 1 })
   const geometrySolver = new CopperGeometryExtractionSolver(input)
   geometrySolver.solve()
-  const copperGeometry = geometrySolver.getOutput().value
-  expect(copperGeometry.geometry.wires).toHaveLength(2)
+  const experiment = geometrySolver.getOutput()
+  expect(experiment.copper!.wires).toHaveLength(2)
 
   const materials = {
     maskThicknessMm: 0.02,
@@ -38,19 +38,19 @@ test("includes an oblique wire pair at the copper-edge cutoff", async () => {
     laminateLossTangent: 0.02,
   }
   const rlgcSolver = new TransmissionLineRlgcSolver({
-    copperGeometry,
+    ...experiment,
     materials,
     artifactPrefix: "test",
   })
   rlgcSolver.solve()
-  const extracted = rlgcSolver.getOutput().value
+  const extracted = rlgcSolver.getOutput().rlgc!
   const ladder = routeLadder({
     extracted,
     endpoint: ({ wire, point }) => `n${wire.wireIndex}_${point.join("_")}`,
     riseSeconds: 230e-12,
   })
   const obliqueInput = {
-    geometry: copperGeometry.geometry,
+    geometry: experiment.copper!,
     extracted,
     ladder,
     materials,
@@ -58,11 +58,11 @@ test("includes an oblique wire pair at the copper-edge cutoff", async () => {
   const cutoffMm = 0.5
   const atCutoff = routeOblique({
     ...obliqueInput,
-    scope: { ...input.copperScope, nearbyGapMm: cutoffMm },
+    scope: { ...input.scope, nearbyGapMm: cutoffMm },
   })
   const belowCutoff = routeOblique({
     ...obliqueInput,
-    scope: { ...input.copperScope, nearbyGapMm: cutoffMm - 1e-7 },
+    scope: { ...input.scope, nearbyGapMm: cutoffMm - 1e-7 },
   })
 
   expect(atCutoff.records).toHaveLength(1)

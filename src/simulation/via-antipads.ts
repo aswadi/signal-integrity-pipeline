@@ -1,11 +1,8 @@
 import log from "@stdlib/math/base/special/ln/lib/index.js"
 import type { LayerRef } from "circuit-json"
-import {
-  type CopperPoint,
-  type ExtractedCopper,
-  findViaAntipads,
-} from "../board"
+import { type CopperPoint, findViaAntipads } from "../board"
 import type { Snapshot } from "../kernel"
+import type { Copper } from "../model"
 
 /** Diameter of the largest circle around the barrel clear of a crossed plane. */
 export interface PlaneAntipad {
@@ -23,7 +20,7 @@ export function viaPlaneAntipads({
   highMm,
   diameterMm,
 }: {
-  geometry: Snapshot<ExtractedCopper>
+  geometry: Snapshot<Copper>
   point: CopperPoint
   connectedLayers: readonly LayerRef[]
   lowMm: number

@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -11,13 +11,13 @@ test("publishes the immutable circuit and copper scope supplied by planning", as
   const circuit = await renderCopperGeometryBoard({
     children: <CopperTrace name="Signal" />,
   })
-  const input = getCopperGeometryExtractionInput({ circuit })
+  const input = copperExperiment({ circuit })
   const solver = new CopperGeometryExtractionSolver(input)
   solver.solve()
   const produced = solver.getOutput()
-  assert.equal(produced.value.circuitJson, input.circuitJson)
-  assert.equal(produced.value.copperScope, input.copperScope)
+  assert.equal(produced.circuitJson, input.circuitJson)
+  assert.equal(produced.scope, input.scope)
   assert(Object.isFrozen(produced))
-  assert(Object.isFrozen(produced.artifacts))
-  assert(produced.artifacts.every((artifact) => Object.isFrozen(artifact)))
+  assert(Object.isFrozen(solver.getArtifacts()))
+  assert(solver.getArtifacts().every((artifact) => Object.isFrozen(artifact)))
 })

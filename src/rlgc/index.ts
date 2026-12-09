@@ -1,6 +1,5 @@
 /** Calculates per-unit-length electrical matrices from 2D cross-sections. */
 export {
-  type CrossSection,
   type CrossSectionConductor,
   type CrossSectionDielectricLayer,
   type CrossSectionOptions,
@@ -11,12 +10,6 @@ export {
 } from "./cross-section"
 export { calculateMatrixInverse } from "./cross-section-matrix"
 
-export {
-  type TransmissionLineRlgcInput,
-  TransmissionLineRlgcSolver,
-} from "./transmission-line-rlgc"
-export type {
-  SolvedWireSection,
-  TransmissionLineRlgc,
-} from "./transmission-line-rlgc-types"
+export { TransmissionLineRlgcSolver } from "./transmission-line-rlgc"
+export type { SolvedWireSection } from "./transmission-line-rlgc-types"
 export { buildCrossSection } from "./wire-cross-section"

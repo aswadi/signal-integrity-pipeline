@@ -4,7 +4,7 @@ import { cju } from "@tscircuit/circuit-json-util"
 import { extractCopperGeometry } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -53,7 +53,7 @@ test("keeps separate copper pour identities on the same reference net", async ()
   assert.equal(pourIds.length, 2)
   const { sections } = extractCopperGeometry({
     circuit,
-    copperScope: getCopperGeometryExtractionInput({ circuit }).copperScope,
+    copperScope: copperExperiment({ circuit }).scope,
   })
   assert.deepEqual(
     sections.map(({ references }) => references[0].pcbCopperPourId).sort(),

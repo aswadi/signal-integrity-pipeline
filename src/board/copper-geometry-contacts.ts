@@ -8,7 +8,7 @@ import {
 } from "@tscircuit/circuit-json-util"
 import type { PcbPort } from "circuit-json"
 import type { Snapshot } from "../kernel"
-import type { Scope } from "../model"
+import type { Copper, Scope } from "../model"
 import {
   type ConnectivityMap,
   getTraceMembers,
@@ -21,12 +21,7 @@ import {
 } from "./copper-geometry-contact-outlines"
 import { CONTACT_TOLERANCE_MM } from "./copper-geometry-pad-contact"
 import type { WireChord } from "./copper-geometry-simplify"
-import type {
-  CopperVia,
-  ExtractedCopper,
-  PadContact,
-  TraceWire,
-} from "./copper-geometry-types"
+import type { CopperVia, PadContact, TraceWire } from "./copper-geometry-types"
 import type { UnionedWire } from "./copper-geometry-union"
 import { getViaMembers } from "./copper-geometry-vias"
 
@@ -40,7 +35,7 @@ interface PadOutline {
 }
 
 /** Physical pad contacts and modeled wires with their endpoint flags. */
-type PadContacts = Pick<ExtractedCopper, "wires" | "padContacts">
+type PadContacts = Pick<Copper, "wires" | "padContacts">
 
 /** Read physical pads and plated holes connected to PCB ports. */
 function getPadOutlines(db: ReturnType<typeof cju>): PadOutline[] {

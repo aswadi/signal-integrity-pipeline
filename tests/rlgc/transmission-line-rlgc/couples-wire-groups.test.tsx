@@ -8,7 +8,8 @@ import {
 } from "../../../src/board"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
 import ReturnAgreement from "../../fixtures/return-agreement"
-import { solveBoardCopperGeometry } from "../../fixtures/transmission-line-rlgc"
+import { fixtureExperiment } from "../../fixtures/routed-copper"
+import { solveCopperExperiment } from "../../fixtures/transmission-line-rlgc"
 import { renderCoreSignals } from "../../support/core-render"
 
 test("screens pairs by electric and magnetic coupling", async () => {
@@ -70,18 +71,20 @@ test("screens pairs by electric and magnetic coupling", async () => {
       railSourceIds: new Set(),
       distanceMm: 32,
     })
-    const copperGeometry = solveBoardCopperGeometry({
-      circuitJson: circuit,
-      copperScope: scope,
-    })
+    const copperGeometry = solveCopperExperiment(
+      fixtureExperiment({
+        circuitJson: circuit,
+        copperScope: scope,
+      }),
+    )
     const solver = new TransmissionLineRlgcSolver({
-      copperGeometry,
+      ...copperGeometry,
       materials,
       artifactPrefix: "test",
     })
     solver.solve()
     const { solvedWireSections, pairCouplings, crossSectionSolutions } =
-      solver.getOutput().value
+      solver.getOutput().rlgc!
     assert.deepEqual(
       solvedWireSections.map(({ wires }) =>
         wires.map(({ wireIndex }) => wireIndex),

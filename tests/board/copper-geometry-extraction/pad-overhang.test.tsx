@@ -5,7 +5,7 @@ import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperPad,
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -24,10 +24,10 @@ test("keeps a pad contact beyond the end of a simplified chord", async () => {
     ),
   })
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({ circuit, required: ["Overhang"] }),
+    copperExperiment({ circuit, required: ["Overhang"] }),
   )
   solver.solve()
-  const { wires, padContacts } = solver.getOutput().value.geometry
+  const { wires, padContacts } = solver.getOutput().copper!
   assert.equal(wires.length, 1)
   assert.deepEqual(wires[0].startPoint, [0, 0])
   assert.equal(wires[0].startTouchesPad, true)

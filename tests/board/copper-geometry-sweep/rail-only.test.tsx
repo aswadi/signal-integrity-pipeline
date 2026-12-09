@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { extractCopperGeometry } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -16,7 +16,7 @@ test("keeps nearby rail copper without emitting rail-only sections", async () =>
       </>
     ),
   })
-  const { copperScope } = getCopperGeometryExtractionInput({
+  const { scope: copperScope } = copperExperiment({
     circuit,
     railNetName: "OTHER",
   })

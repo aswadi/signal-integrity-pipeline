@@ -1,12 +1,16 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
-import { renderRoutedCopper } from "../../fixtures/routed-copper"
-import { solveBoardCopperGeometry } from "../../fixtures/transmission-line-rlgc"
+import {
+  fixtureExperiment,
+  renderRoutedCopper,
+} from "../../fixtures/routed-copper"
+import { solveCopperExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("publishes stackup, explicit, and assumed mask thickness provenance", async () => {
   const board = await renderRoutedCopper()
-  const unmasked = solveBoardCopperGeometry(board)
+  const experiment = solveCopperExperiment(fixtureExperiment(board))
+  const unmasked = experiment.copper!
   assert.equal(unmasked.maskThicknessMm, null)
   const masked = { ...unmasked, maskThicknessMm: 0.031 }
   const cases = [
@@ -26,12 +30,13 @@ test("publishes stackup, explicit, and assumed mask thickness provenance", async
   ]
   for (const { copper, materials, source, thicknessMm } of cases) {
     const solver = new TransmissionLineRlgcSolver({
-      copperGeometry: copper,
+      ...experiment,
+      copper,
       materials,
       artifactPrefix: "test",
     })
     solver.solve()
-    const [artifact] = solver.getOutput().artifacts
+    const [artifact] = solver.getArtifacts()
     const published = JSON.parse(artifact.body)
     assert.equal(published.materials.maskThicknessMm, thicknessMm)
     assert.equal(published.maskThicknessSource, source)

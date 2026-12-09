@@ -1,7 +1,8 @@
 import type { CopperPoint, TraceWire } from "../board"
 import { causalLossPoles, causalLossResponse } from "../extraction"
 import { hypotenuse, type Snapshot } from "../kernel"
-import type { SolvedWireSection, TransmissionLineRlgc } from "../rlgc"
+import type { Rlgc } from "../model"
+import type { SolvedWireSection } from "../rlgc"
 import { projectAcGroundedSeries } from "./ac-grounded-series"
 import type { RouteEndpoint } from "./channel-network-assembly"
 import {
@@ -175,7 +176,7 @@ export function routeContactKey({
 }
 
 interface RouteLadderInput {
-  extracted: TransmissionLineRlgc
+  extracted: Rlgc
   endpoint: RouteEndpoint
   riseSeconds: number
   lowestStimulusFrequencyHz?: number

@@ -5,7 +5,7 @@ import { extractCopperGeometry } from "../../../src/board"
 import { measureChordDistanceMm } from "../../../src/board/copper-geometry-wire"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -21,7 +21,7 @@ test("reduces sampled curve points within one micrometre of the route", async ()
   assert(trace.route.length >= points.length + 2)
   const { wires } = extractCopperGeometry({
     circuit,
-    copperScope: getCopperGeometryExtractionInput({ circuit }).copperScope,
+    copperScope: copperExperiment({ circuit }).scope,
   })
   assert(wires.length > 1 && wires.length < points.length / 2)
   for (const point of trace.route) {

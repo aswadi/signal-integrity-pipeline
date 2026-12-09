@@ -4,7 +4,7 @@ import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperPad,
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -26,7 +26,7 @@ test("rejects a required pad that only reaches the wire through a ground via", a
     ),
   })
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({ circuit, required: ["Bottom"] }),
+    copperExperiment({ circuit, required: ["Bottom"] }),
   )
   assert.throws(() => solver.solve(), /no physical wire or via contact/)
 })

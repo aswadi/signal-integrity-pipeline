@@ -4,7 +4,6 @@ import { cju } from "@tscircuit/circuit-json-util"
 import {
   type CircuitJson,
   channelCopperScope,
-  type ExtractedCopper,
   extractCopperGeometry,
   findPadContactWire,
   findWireReferences,
@@ -13,11 +12,8 @@ import {
   type SourcePortId,
   sourceNetMembers,
 } from "../../src/board"
-import type { Dielectric, Scope } from "../../src/model"
-import {
-  type TransmissionLineRlgc,
-  TransmissionLineRlgcSolver,
-} from "../../src/rlgc"
+import type { Copper, Dielectric, Rlgc, Scope } from "../../src/model"
+import { TransmissionLineRlgcSolver } from "../../src/rlgc"
 import {
   type RouteLadder,
   routeLadder,
@@ -27,6 +23,7 @@ import {
 import { projectAcGroundedSeries } from "../../src/simulation/ac-grounded-series"
 import type { RouteEndpoint } from "../../src/simulation/channel-network-assembly"
 import { RoutedBoard, ViaPadBoard } from "../fixtures/routed-2d"
+import { fixtureExperiment } from "../fixtures/routed-copper"
 import { renderCoreSignals } from "./core-render"
 
 /** Normalize coordinate punctuation when deriving synthetic SPICE endpoint names. */
@@ -36,7 +33,7 @@ function endpointName(name: string): string {
 
 /** The source IDs and geometry shared by the routed board variants. */
 interface RouteFixture {
-  geometry: ExtractedCopper
+  geometry: Copper
   circuitJson: CircuitJson
   scope: Scope
   ground: ReturnType<typeof sourceNetMembers>
@@ -109,25 +106,24 @@ function solveFields({
 }: {
   fixture: Pick<RouteFixture, "geometry" | "circuitJson" | "scope">
   panels?: number
-}): TransmissionLineRlgc {
+}): Rlgc {
   const solver = new TransmissionLineRlgcSolver({
-    copperGeometry: {
-      geometry: fixture.geometry,
+    ...fixtureExperiment({
       circuitJson: fixture.circuitJson,
       copperScope: fixture.scope,
-      maskThicknessMm: null,
-    },
+    }),
+    copper: { ...fixture.geometry, maskThicknessMm: null },
     materials,
     artifactPrefix: "test",
     panelsPerEdge: panels,
   })
   solver.solve()
-  return solver.getOutput().value
+  return solver.getOutput().rlgc!
 }
 
 describe("routed 2D board", () => {
   let fixture: RouteFixture
-  let extracted: TransmissionLineRlgc
+  let extracted: Rlgc
   let ladder: RouteLadder
   beforeAll(async () => {
     fixture = await routeFixture()
@@ -287,7 +283,7 @@ test("solves overlapping copper as equipotential patches", async () => {
 describe("oblique route", () => {
   let circuit: CircuitJson
   let scope: Scope
-  let geometry: ExtractedCopper
+  let geometry: Copper
   let groundId: SourceNetId
 
   beforeAll(async () => {
@@ -359,7 +355,7 @@ describe("oblique route", () => {
 describe("via-in-pad route", () => {
   let viaCircuit: CircuitJson
   let viaScope: Scope
-  let viaGeometry: ExtractedCopper
+  let viaGeometry: Copper
 
   beforeAll(async () => {
     const { ground } = await routeFixture()

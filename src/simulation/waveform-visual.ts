@@ -2,7 +2,6 @@
 import type { GraphicsObject, Point, Viewbox } from "graphics-debug"
 import {
   type CircuitJson,
-  type CopperGeometry,
   cloneCircuitJson,
   routeBoardDrawing,
   routeCanvas,
@@ -20,6 +19,7 @@ import {
 } from "../board"
 import type { IbisSources } from "../buffers"
 import { sha256 } from "../kernel"
+import type { Experiment } from "../model"
 import type { ChannelNetlist } from "./channel-netlist"
 import type { RoutedCapture } from "./route-inputs"
 import type { StringOffsets } from "./spice-header"
@@ -40,7 +40,7 @@ export interface ReceiverThreshold {
 
 /** Inputs for drawing a pending, completed or failed transient. */
 export interface WaveformState {
-  board?: CopperGeometry
+  board?: Pick<Experiment, "circuitJson" | "scope">
   probes: readonly WaveformProbe[]
   capture?: RoutedCapture
   durationSeconds: number
@@ -364,8 +364,7 @@ interface WaveformCurveContext {
 export function routeWaveformDrawing(state: WaveformState): GraphicsObject {
   const { board, probes, capture, durationSeconds } = state
   const circuit = board && cloneCircuitJson(board.circuitJson)
-  const view =
-    board && circuit && routeView({ circuit, scope: board.copperScope })
+  const view = board && circuit && routeView({ circuit, scope: board.scope })
   const frame =
     view ??
     routeFrame({
@@ -719,11 +718,11 @@ function waveformCanvas({
   circuit,
 }: {
   frame: ReturnType<typeof routeFrame>
-  board?: CopperGeometry
+  board?: Pick<Experiment, "circuitJson" | "scope">
   circuit?: CircuitJson
 }): GraphicsObject {
   if (board && circuit)
-    return routeBoardDrawing({ circuit, scope: board.copperScope })
+    return routeBoardDrawing({ circuit, scope: board.scope })
   return routeCanvas(frame)
 }
 

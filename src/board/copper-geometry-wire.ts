@@ -57,8 +57,8 @@ export function projectWire({
   endPoint,
   lengthMm,
 }: {
-  startPoint: CopperPoint
-  endPoint: CopperPoint
+  startPoint: readonly [number, number]
+  endPoint: readonly [number, number]
   lengthMm: number
 }): WireProjection {
   const dx = endPoint[0] - startPoint[0]

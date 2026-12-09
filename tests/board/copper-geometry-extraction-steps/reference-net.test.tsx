@@ -4,7 +4,7 @@ import { cju } from "@tscircuit/circuit-json-util"
 import { extractCopperGeometry } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -22,7 +22,7 @@ test("uses the reference net instead of nearer signal copper", async () => {
   assert.equal(db.pcb_copper_pour.list().length, 2)
   const { sections } = extractCopperGeometry({
     circuit,
-    copperScope: getCopperGeometryExtractionInput({ circuit }).copperScope,
+    copperScope: copperExperiment({ circuit }).scope,
   })
   assert.deepEqual(
     sections.flatMap(({ references }) => references.map(({ layer }) => layer)),

@@ -1,5 +1,5 @@
 import type { Snapshot } from "../kernel"
-import type { Scope } from "../model"
+import type { Copper, Scope } from "../model"
 import {
   findEdgeHandoffsMm,
   type LongitudinalInterval,
@@ -9,7 +9,6 @@ import {
   getReferenceCoverage,
 } from "./copper-geometry-references"
 import type {
-  ExtractedCopper,
   ReferencePour,
   TraceWire,
   WireSection,
@@ -29,10 +28,13 @@ const SECTION_TOLERANCE_MM = 1e-6
 
 type ReferenceProfileKey = string
 type SectionKey = string
-type SectionSweepGeometry = Pick<ExtractedCopper, "wires" | "pours" | "stackup">
+type SectionSweepGeometry = Pick<Copper, "wires" | "pours" | "stackup">
 
 /** Wires sharing the same physical reference profile along one interval. */
-type SectionProfile = Pick<WireSection, "wires" | "references">
+interface SectionProfile {
+  wires: TraceWire[]
+  references: WireSection["references"]
+}
 
 /** Collect active wires under each exact reference profile. */
 function groupSectionReferences({

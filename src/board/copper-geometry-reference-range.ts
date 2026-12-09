@@ -169,7 +169,10 @@ function computeEdgeCoverage({
       coverage.push(edgeInterval)
       continue
     }
-    previous.endMm = Math.max(previous.endMm, edgeInterval.endMm)
+    coverage[coverage.length - 1] = {
+      ...previous,
+      endMm: Math.max(previous.endMm, edgeInterval.endMm),
+    }
   }
   return coverage
 }

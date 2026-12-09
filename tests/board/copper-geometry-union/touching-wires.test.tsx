@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { extractCopperGeometry } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -18,7 +18,7 @@ test("touching same-net wires form one conductor", async () => {
   })
   const { wires } = extractCopperGeometry({
     circuit,
-    copperScope: getCopperGeometryExtractionInput({ circuit }).copperScope,
+    copperScope: copperExperiment({ circuit }).scope,
   })
   assert.equal(wires.length, 1)
   assert.ok(Math.abs(wires[0].widthMm - 0.6) < 1e-7)

@@ -1,13 +1,13 @@
 import type { LayerRef } from "circuit-json"
-import type { BoardStackup, ExtractedCopper, WireSection } from "../board"
+import type { WireSection } from "../board"
 import type { Snapshot } from "../kernel"
-import type { Dielectric } from "../model"
-import type { CrossSection } from "./cross-section"
+import type { Copper, CrossSection, Dielectric, Stackup } from "../model"
+
 import { DIELECTRIC_BOUNDARY_TOLERANCE_MM } from "./cross-section-regions"
 import { fail } from "./diagnostics"
 import { buildDielectricLayers } from "./dielectric-materials"
 
-type CopperLayer = Snapshot<BoardStackup["copperLayers"][number]>
+type CopperLayer = Snapshot<Stackup["copperLayers"][number]>
 
 /** Resolve the material and dimensions of a named board copper layer. */
 function getCopperLayer({
@@ -64,7 +64,7 @@ export function buildCrossSection({
   wireSection,
   materials,
 }: {
-  geometry: Snapshot<Pick<ExtractedCopper, "stackup">>
+  geometry: Snapshot<Pick<Copper, "stackup">>
   wireSection: Snapshot<WireSection>
   materials: Dielectric
 }): CrossSection {

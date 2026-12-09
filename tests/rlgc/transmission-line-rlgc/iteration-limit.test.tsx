@@ -1,11 +1,11 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
-import { renderTransmissionLineRlgcInput } from "../../fixtures/transmission-line-rlgc"
+import { renderTransmissionLineExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("completes the pair screen and group calculation in separate steps", async () => {
   const solver = new TransmissionLineRlgcSolver(
-    await renderTransmissionLineRlgcInput(),
+    await renderTransmissionLineExperiment(),
   )
   assert.equal(solver.MAX_ITERATIONS, Infinity)
   solver.step()

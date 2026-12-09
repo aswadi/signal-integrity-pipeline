@@ -5,13 +5,12 @@ import {
   calculateRlgc,
   TransmissionLineRlgcSolver,
 } from "../../../src/rlgc"
-import { renderTransmissionLineRlgcInput } from "../../fixtures/transmission-line-rlgc"
+import { renderTransmissionLineExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("publishes frozen matrices matching direct RLGC calculation", async () => {
-  const input = await renderTransmissionLineRlgcInput()
-  const {
-    copperGeometry: { geometry },
-  } = input
+  const input = await renderTransmissionLineExperiment()
+  const { copper: geometry } = input
+  assert.ok(geometry)
   const solver = new TransmissionLineRlgcSolver(input)
   solver.solve()
   const result = solver.getOutput()
@@ -25,12 +24,12 @@ test("publishes frozen matrices matching direct RLGC calculation", async () => {
     options: { panelsPerEdge: 12 },
   })
   assert.deepEqual(
-    result.value.solvedWireSections[0].rlgcMatrices.capacitanceFaradsPerMeter,
+    result.rlgc!.solvedWireSections[0].rlgcMatrices.capacitanceFaradsPerMeter,
     direct.capacitanceFaradsPerMeter,
   )
   assert.ok(
     Object.isFrozen(
-      result.value.solvedWireSections[0].rlgcMatrices.capacitanceFaradsPerMeter,
+      result.rlgc!.solvedWireSections[0].rlgcMatrices.capacitanceFaradsPerMeter,
     ),
   )
 })

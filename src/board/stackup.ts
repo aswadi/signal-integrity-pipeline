@@ -1,5 +1,6 @@
 import { cju } from "@tscircuit/circuit-json-util"
 import { type LayerRef, type PcbBoard, pcb_stackup } from "circuit-json"
+import type { Stackup } from "../model"
 import { fail } from "./diagnostics"
 import type { CircuitJson } from "./schema"
 
@@ -12,29 +13,14 @@ const LAYER_POSITION_SCALE = 1e10
 /** Rounds a layer position in millimetres to the stackup precision. */
 const roundLayerPosition = (value: number): number =>
   Math.round(value * LAYER_POSITION_SCALE) / LAYER_POSITION_SCALE
-export interface CopperLayer {
-  name: LayerRef
-  zMinMm: number
-  zMaxMm: number
-  conductivitySm: number
-}
-export interface DielectricLayer {
-  material?: string
-  zMinMm: number
-  zMaxMm: number
-  relativePermittivity?: number
-}
-/** Physical copper and dielectric layers in solver coordinates. */
-export interface BoardStackup {
-  pcbBoardId: PcbBoard["pcb_board_id"]
-  copperLayers: CopperLayer[]
-  dielectrics: DielectricLayer[]
-  relativePermittivity?: number
-  viaPlatingMm?: number
-}
+/** A copper layer in the extracted stackup. */
+export type CopperLayer = Stackup["copperLayers"][number]
+
+/** A laminate layer in the extracted stackup. */
+export type DielectricLayer = Stackup["dielectrics"][number]
 
 /** Public. Circuit JSON is top→bottom; solver z=0 is the upper face of bottom copper. */
-export function stackupFromCircuitJson(circuit: CircuitJson): BoardStackup {
+export function stackupFromCircuitJson(circuit: CircuitJson): Stackup {
   const db = cju([...circuit])
   const boards = db.pcb_board.list()
   const records = db.pcb_stackup.list()

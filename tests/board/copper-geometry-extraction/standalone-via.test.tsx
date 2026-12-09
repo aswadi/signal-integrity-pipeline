@@ -8,7 +8,7 @@ import {
 import {
   CopperPad,
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -32,14 +32,14 @@ test("connects a required bottom pad through a scoped standalone via", async () 
   })
   const [via] = cju(circuit).pcb_via.list()
   assert(via)
-  const input = getCopperGeometryExtractionInput({
+  const input = copperExperiment({
     circuit,
     required: ["Bottom"],
   })
-  assert(input.copperScope.extractedPcbViaIds.includes(via.pcb_via_id))
+  assert(input.scope.extractedPcbViaIds.includes(via.pcb_via_id))
   const solver = new CopperGeometryExtractionSolver(input)
   solver.solve()
-  const { geometry } = solver.getOutput().value
+  const geometry = solver.getOutput().copper!
   const contact = geometry.padContacts.find(({ layer }) => layer === "bottom")
   assert(contact)
   const wire = findPadContactWire({ geometry, ...contact })

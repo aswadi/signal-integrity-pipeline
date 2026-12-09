@@ -4,7 +4,7 @@ import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperPad,
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -32,15 +32,13 @@ test("marks no pad at a union endpoint outside both physical endcaps", async () 
     ),
   })
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({ circuit }),
+    copperExperiment({ circuit }),
   )
   solver.solve()
 
   const wire = solver
     .getOutput()
-    .value.geometry.wires.find(
-      ({ layer, joins }) => layer === "top" && joins?.length,
-    )
+    .copper!.wires.find(({ layer, joins }) => layer === "top" && joins?.length)
   assert(wire)
   assert.equal(wire.startTouchesPad, false)
 })

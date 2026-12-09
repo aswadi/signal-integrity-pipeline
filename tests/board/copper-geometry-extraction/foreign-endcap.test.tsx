@@ -4,7 +4,7 @@ import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperPad,
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -22,10 +22,10 @@ test("does not mark an unrelated pad as a signal wire endpoint", async () => {
       </>
     ),
   })
-  const input = getCopperGeometryExtractionInput({ circuit })
+  const input = copperExperiment({ circuit })
   const solver = new CopperGeometryExtractionSolver(input)
   solver.solve()
-  const { geometry } = solver.getOutput().value
+  const geometry = solver.getOutput().copper!
   const wire = geometry.wires.find(
     ({ endPoint }) => endPoint[0] === 0 && endPoint[1] === 0,
   )

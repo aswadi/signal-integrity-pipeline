@@ -1,5 +1,6 @@
 import { hypotenuse, type Snapshot } from "../kernel"
-import type { ExtractedCopper, TraceWire } from "./copper-geometry-types"
+import type { Copper } from "../model"
+import type { TraceWire } from "./copper-geometry-types"
 import type { CopperPoint } from "./geometry/types"
 import type { PcbPortId } from "./ids"
 import type { LayerRef } from "./schema"
@@ -28,7 +29,7 @@ export function findPadContactWire({
   point,
   pcbPortId,
 }: {
-  geometry: Snapshot<ExtractedCopper>
+  geometry: Snapshot<Copper>
   layer: LayerRef
   point: Snapshot<CopperPoint>
   pcbPortId?: PcbPortId

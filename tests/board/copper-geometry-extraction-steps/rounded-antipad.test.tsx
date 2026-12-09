@@ -4,7 +4,7 @@ import { cju } from "@tscircuit/circuit-json-util"
 import { extractCopperGeometry } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -23,7 +23,7 @@ test("sections the trace at a rounded antipad", async () => {
   assert(hole?.vertices.length)
   const { sections } = extractCopperGeometry({
     circuit,
-    copperScope: getCopperGeometryExtractionInput({ circuit }).copperScope,
+    copperScope: copperExperiment({ circuit }).scope,
   })
   assert.equal(sections.length, 3)
   assert.ok(sections[1].references[0].lateralGapMm)

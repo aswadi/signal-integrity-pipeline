@@ -162,7 +162,7 @@ flowchart TD
   chips[/"Chip models<br/>(IBIS files; coupled package validation)"/] --> s1
   s1 --> manifest["Transient channel simulation plan manifest"]
   s1 --> s2["2. Cut the scoped copper into straight sections over their reference planes<br/><small>board</small>"]
-  s2 --> s3["3. Calculate each unique cross-section's coupled RLGC matrices<br/><small>rlgc</small>"]
+  s2 -->|"Experiment with copper"| s3["3. Calculate each unique cross-section's coupled RLGC matrices<br/><small>rlgc</small>"]
   chips --> s4
   s1 --> s4["4. Allocate SPICE nodes and compile one IBIS model per step with fewer switching breakpoints<br/><small>buffers, simulation</small>"]
   s2 --> s5["5. Assemble delay-bounded coupled ladders with via and oblique corrections into one deck<br/><small>simulation</small>"]

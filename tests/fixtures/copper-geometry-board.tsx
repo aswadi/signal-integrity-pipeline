@@ -4,13 +4,14 @@ import type { LayerRef } from "circuit-json"
 import type { JSX, ReactElement, ReactNode } from "react"
 import {
   type CircuitJson,
-  type CopperGeometryExtractionInput,
   channelCopperScope,
   getSourcePortConnectivityMapFromCircuitJson,
   sourceNetMembers,
 } from "../../src/board"
 import { snapshot } from "../../src/kernel"
+import type { Experiment } from "../../src/model"
 import { renderCoreBoard } from "../support/core-render"
+import { fixtureExperiment } from "./routed-copper"
 
 interface CopperPadProps {
   name: string
@@ -144,7 +145,7 @@ export async function renderCopperGeometryBoard({
 }
 
 /** Build extraction input from the board and its required pad endpoints. */
-export function getCopperGeometryExtractionInput({
+export function copperExperiment({
   circuit,
   required = [],
   distanceMm = 1,
@@ -154,7 +155,7 @@ export function getCopperGeometryExtractionInput({
   required?: readonly string[]
   distanceMm?: number
   railNetName?: string
-}): CopperGeometryExtractionInput {
+}): Experiment {
   const db = cju([...circuit])
   const connectivity = getSourcePortConnectivityMapFromCircuitJson(circuit)
   const channel = db.source_net.getWhere({ name: "SIGNAL" })
@@ -193,8 +194,10 @@ export function getCopperGeometryExtractionInput({
     return port.source_port_id
   })
   return {
-    circuitJson: snapshot(circuit),
-    copperScope: snapshot(copperScope),
+    ...fixtureExperiment({
+      circuitJson: snapshot(circuit) as Experiment["circuitJson"],
+      copperScope: snapshot(copperScope),
+    }),
     requiredSourcePortIds,
     artifactPrefix: "copper-geometry-extraction-test",
   }

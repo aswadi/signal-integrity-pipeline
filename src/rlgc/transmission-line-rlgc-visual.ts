@@ -2,7 +2,6 @@ import type { GraphicsObject, Point, Viewbox } from "graphics-debug"
 import {
   type CircuitJson,
   type CopperPoint,
-  type ExtractedCopper,
   getPointBounds,
   getWirePoint,
   type RouteFrame,
@@ -21,8 +20,8 @@ import {
   withRouteDrawing,
 } from "../board"
 import type { Snapshot } from "../kernel"
-import type { Dielectric, Scope } from "../model"
-import type { CrossSection, RlgcMatrices } from "./cross-section"
+import type { Copper, CrossSection, Dielectric, Scope } from "../model"
+import type { RlgcMatrices } from "./cross-section"
 
 import type { SolvedWireSection } from "./transmission-line-rlgc-types"
 
@@ -88,7 +87,7 @@ function drawCopper({
   circuitJson,
   view,
 }: {
-  geometry: Snapshot<ExtractedCopper>
+  geometry: Snapshot<Copper>
   circuitJson?: CircuitJson
   view?: RouteView
 }): NonNullable<GraphicsObject["lines"]> {
@@ -117,7 +116,7 @@ function drawCopper({
 }
 
 export interface TransmissionLineRlgcDrawing {
-  geometry: Snapshot<ExtractedCopper>
+  geometry: Snapshot<Copper>
   circuitJson?: CircuitJson
   scope?: Snapshot<Scope>
   materials: Dielectric

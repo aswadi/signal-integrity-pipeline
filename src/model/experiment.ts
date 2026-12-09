@@ -7,8 +7,10 @@ import type { Board } from "./board"
 import type { Channel } from "./channel"
 import type { Contact } from "./contact"
 import type { Control } from "./control"
+import type { Copper } from "./copper"
 import type { Dielectric } from "./dielectric"
 import type { Modeling } from "./modeling"
+import type { Rlgc } from "./rlgc"
 import type { Scope } from "./scope"
 
 /** One transient run lowered from the board's channel simulation declarations. */
@@ -31,4 +33,7 @@ export interface Experiment {
   readonly ibisSources: Board["ibisSources"]
   readonly ibisSwitchingCoefficientTolerance?: number
   readonly materials?: Dielectric
+  readonly panelsPerEdge?: number
+  readonly copper?: Copper
+  readonly rlgc?: Rlgc
 }

@@ -4,7 +4,6 @@ import type { LayerRef, PcbSmtPad, PcbVia, Point } from "circuit-json"
 import {
   type CircuitJson,
   type CopperPoint,
-  type ExtractedCopper,
   findPadContactWire,
   findWireReferences,
   getSourcePortConnectivityMapFromCircuitJson,
@@ -17,7 +16,7 @@ import {
 } from "../board"
 import { type Matrix, validateMatrix } from "../extraction"
 import { hypotenuse, type Snapshot } from "../kernel"
-import type { Scope } from "../model"
+import type { Copper, Scope } from "../model"
 import type { RouteEndpoint } from "./channel-network-assembly"
 import { spanAntipad, viaPlaneAntipads } from "./via-antipads"
 
@@ -196,7 +195,7 @@ function layerHeight({
   layers,
   name,
 }: {
-  layers: Snapshot<ExtractedCopper["stackup"]["copperLayers"]>
+  layers: Snapshot<Copper["stackup"]["copperLayers"]>
   name: ReferenceSurface["layer"]
 }): number {
   const layer = layers.find((layer) => layer.name === name)!
@@ -228,7 +227,7 @@ function adjacentReferences({
   wire: Snapshot<TraceWire>
   layer: LayerRef
   via: Point
-  geometry: Snapshot<ExtractedCopper>
+  geometry: Snapshot<Copper>
 }): readonly ReferenceSurface[] {
   const slices = geometry.sections.filter((slice) => {
     return slice.wires.some(
@@ -274,7 +273,7 @@ export function routeTransitions({
 }: {
   circuit: CircuitJson
   scope: Snapshot<Scope>
-  geometry: Snapshot<ExtractedCopper>
+  geometry: Snapshot<Copper>
   endpoint: RouteEndpoint
   groundPort: SourcePortId | SourceNetId
 }): RouteTransitions {

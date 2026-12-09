@@ -1,5 +1,6 @@
 import type { TraceWire, WireSection } from "../board"
 import type { Snapshot } from "../kernel"
+import type { Rlgc } from "../model"
 import type { RlgcMatrices } from "./cross-section"
 
 /** A pair is coupled when either normalized mutual reaches 0.5%. */
@@ -8,13 +9,7 @@ const COUPLING_THRESHOLD = 0.005
 type WireIndex = TraceWire["wireIndex"]
 
 /** The pair's normalized mutuals and decision in its source wire section. */
-export interface PairCoupling {
-  wireSectionIndex: number
-  wireIndices: readonly [WireIndex, WireIndex]
-  normalizedMutualCapacitance: number
-  normalizedMutualInductance: number
-  isCoupled: boolean
-}
+export type PairCoupling = Rlgc["pairCouplings"][number]
 
 /** Compute the dimensionless magnitude of the mutual between two conductors. */
 function normalizeMutual(matrix: Snapshot<number[][]>): number {

@@ -1,13 +1,10 @@
 import { defaultCopperConductivitySm } from "../board"
 import type { Matrix } from "../kernel"
+import type { CrossSection } from "../model"
 import { calculateRegionField } from "./cross-section-field"
 import { assertMatrixPassive, createZeroMatrix } from "./cross-section-matrix"
 import { partitionCrossSection } from "./cross-section-regions"
-import type {
-  CrossSection,
-  CrossSectionOptions,
-  RlgcMatrices,
-} from "./cross-section-types"
+import type { CrossSectionOptions, RlgcMatrices } from "./cross-section-types"
 import { validateCrossSection } from "./cross-section-validation"
 import {
   calculateExternalInductance,
@@ -16,7 +13,6 @@ import {
 import { fail } from "./diagnostics"
 
 export type {
-  CrossSection,
   CrossSectionConductor,
   CrossSectionDielectricLayer,
   CrossSectionOptions,

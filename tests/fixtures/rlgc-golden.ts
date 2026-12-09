@@ -1,5 +1,6 @@
 import type { Matrix } from "../../src/kernel"
-import { type CrossSection, calculateCapacitanceMatrix } from "../../src/rlgc"
+import type { CrossSection } from "../../src/model"
+import { calculateCapacitanceMatrix } from "../../src/rlgc"
 import { stripline } from "./cross-section-reference"
 
 /** Relative permittivity of the vacuum-only fixture. */

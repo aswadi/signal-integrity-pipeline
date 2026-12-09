@@ -1,14 +1,16 @@
 import { BaseSolver } from "@tscircuit/solver-utils"
 import type { GraphicsObject } from "graphics-debug"
-import type { Produced } from "../kernel"
+import type { Artifact, Produced } from "../kernel"
 import { validateMaxConcurrentRuns } from "../solver"
 
 /** A solver that produces one channel simulation’s output and artifacts. */
 type ItemSolver<I, O> = BaseSolver & {
-  getOutput(): Produced<O>
   abort?(): void
   getConstructorParams(): ConstructorParameters<ItemClass<I, O>>
-}
+} & (
+    | { getOutput(): Produced<O>; getArtifacts?: undefined }
+    | { getOutput(): O; getArtifacts(): readonly Artifact[] }
+  )
 /** Build item solvers and release resources shared across the stage. */
 interface ItemFactory<I, O> {
   create(input: I): ItemSolver<I, O>
@@ -22,17 +24,19 @@ type ItemClass<I, O> = {
 }
 
 /** A flat stage constructor with its domain solver already bound. */
-type RoutedStageClass<I, O> = new (inputs: I[]) => RoutedStageSolver<I, O>
+type RoutedStageClass<I, O> = new (
+  inputs: readonly I[],
+) => RoutedStageSolver<I, O>
 
 /** Ordered stage work and the algorithm that processes each item. */
 interface RoutedStageInput<I, O> {
-  inputs: I[]
+  inputs: readonly I[]
   solverClass: ItemClass<I, O>
   maxConcurrentRuns?: number
 }
 
 /** Ordered inputs used to reconstruct a stage whose solver class is bound. */
-type RoutedStageConstructorParams<I> = [I[]]
+type RoutedStageConstructorParams<I> = [readonly I[]]
 
 /** The completed channel outputs and their artifacts. */
 export type RoutedStageOutput<O> = Produced<readonly O[]>
@@ -44,7 +48,7 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
   private readonly outputs: Produced<O>[] = []
   private output?: RoutedStageOutput<O>
   private readonly completedStats: Record<string, number> = {}
-  private readonly inputs: I[]
+  private readonly inputs: readonly I[]
   private readonly solverClass: ItemClass<I, O>
   private readonly maxConcurrentRuns: number
   private itemFactory?: ItemFactory<I, O>
@@ -134,7 +138,12 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
         (this.outputs.length + current.progress) / this.inputs.length
       return
     }
-    this.outputs.push(current.getOutput())
+    if (current.getArtifacts)
+      this.outputs.push({
+        value: current.getOutput(),
+        artifacts: current.getArtifacts(),
+      })
+    else this.outputs.push(current.getOutput())
     if (this.outputs.length === this.inputs.length) {
       this.prepare()
       return
@@ -232,7 +241,7 @@ export function routedStage<I, O>(
 ): RoutedStageClass<I, O> {
   return class extends RoutedStageSolver<I, O> {
     /** One immutable input per planned channel simulation; the stage owns its ordered work queue. */
-    constructor(inputs: I[]) {
+    constructor(inputs: readonly I[]) {
       super({ inputs, solverClass })
     }
   }

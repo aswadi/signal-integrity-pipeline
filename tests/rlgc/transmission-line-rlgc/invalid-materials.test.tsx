@@ -1,10 +1,10 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
-import { renderTransmissionLineRlgcInput } from "../../fixtures/transmission-line-rlgc"
+import { renderTransmissionLineExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("rejects invalid soldermask and laminate properties before solving", async () => {
-  const input = await renderTransmissionLineRlgcInput()
+  const input = await renderTransmissionLineExperiment()
   const defaults = {
     maskThicknessMm: 0.02,
     maskRelativePermittivity: 3.3,

@@ -6,7 +6,6 @@ import {
 } from "@tscircuit/solver-utils"
 import type { GraphicsObject } from "graphics-debug"
 import {
-  type CopperGeometry,
   CopperGeometryExtractionStage,
   getBoardBounds,
   routeBoardDrawing,
@@ -26,7 +25,7 @@ import {
   snapshot,
 } from "../kernel"
 import type { Board, Experiment } from "../model"
-import { type TransmissionLineRlgc, TransmissionLineRlgcSolver } from "../rlgc"
+import { TransmissionLineRlgcSolver } from "../rlgc"
 import {
   type ChannelNetlist,
   ChannelNetlistStage,
@@ -74,36 +73,22 @@ export const routedStages = [
   definePipelineStep(
     "CopperGeometryExtractionSolver",
     routedStage(CopperGeometryExtractionStage),
-    (p: RoutedPipelineSolver) => [
-      p.plannedExperiments().map(({ scope, ...experiment }) => ({
-        ...experiment,
-        copperScope: scope,
-      })),
-    ],
+    (p: RoutedPipelineSolver) => [p.plannedExperiments()],
   ),
   definePipelineStep(
     "TransmissionLineRlgcSolver",
     routedStage(TransmissionLineRlgcSolver),
     (p: RoutedPipelineSolver) => [
-      p
-        .stageOutput("CopperGeometryExtractionSolver")
-        .value.map((copperGeometry, i) => ({
-          copperGeometry,
-          materials: p.plannedExperiments()[i].materials,
-          artifactPrefix: p.plannedExperiments()[i].artifactPrefix,
-        })),
+      p.stageOutput("CopperGeometryExtractionSolver").value,
     ],
   ),
   definePipelineStep(
     "ChannelNetlistSolver",
     routedStage(ChannelNetlistStage),
     (p: RoutedPipelineSolver) => [
-      p.plannedExperiments().map((plan, i) => ({
+      p.plannedExperiments().map((plan) => ({
         ...plan,
-        board: {
-          copperScope: p.stageOutput("CopperGeometryExtractionSolver").value[i]
-            .copperScope,
-        },
+        board: { copperScope: plan.scope },
       })),
     ],
   ),
@@ -114,12 +99,11 @@ export const routedStages = [
       p.plannedExperiments().map((plan, i) => ({
         simulationPcbTransientChannelSimulationId: plan.id,
         name: plan.name,
-        copperGeometry: p.stageOutput("CopperGeometryExtractionSolver").value[
-          i
-        ],
-        extracted: p.stageOutput("TransmissionLineRlgcSolver").value[i],
+        copper: p.stageOutput("TransmissionLineRlgcSolver").value[i].copper!,
+        scope: plan.scope,
+        extracted: p.stageOutput("TransmissionLineRlgcSolver").value[i].rlgc!,
         channelNetlist: p.stageOutput("ChannelNetlistSolver").value[i],
-        materials: p.stageOutput("TransmissionLineRlgcSolver").value[i]
+        materials: p.stageOutput("TransmissionLineRlgcSolver").value[i].rlgc!
           .materials,
         options: plan.timing,
         warnings: plan.warnings,
@@ -156,8 +140,8 @@ export const routedStages = [
 
 /** Output types keyed by their debugger stage names. */
 interface RoutedStageOutputs {
-  CopperGeometryExtractionSolver: RoutedStageOutput<CopperGeometry>
-  TransmissionLineRlgcSolver: RoutedStageOutput<TransmissionLineRlgc>
+  CopperGeometryExtractionSolver: RoutedStageOutput<Experiment>
+  TransmissionLineRlgcSolver: RoutedStageOutput<Experiment>
   ChannelNetlistSolver: RoutedStageOutput<ChannelNetlist>
   ChannelNetworkAssemblySolver: RoutedStageOutput<RoutedDeck>
   ChannelTransientAnalysisSolver: RoutedStageOutput<RoutedCapture>

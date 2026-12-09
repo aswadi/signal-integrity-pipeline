@@ -3,7 +3,6 @@
 import { accessSync, constants } from "node:fs"
 import { delimiter, join } from "node:path"
 import { createNativeSolver } from "../../src/adapters"
-import type { Matrix } from "../../src/extraction"
 
 const NO_DIAGNOSTIC_CHARACTER = ""
 
@@ -20,7 +19,9 @@ const MIN_JACOBI_COEFFICIENT = 1e-300
  * Eigenvalues of a real symmetric matrix, ascending, by cyclic Jacobi rotations
  * (Golub & Van Loan, Matrix Computations, 4th ed., §8.5.2). Independent of production linear algebra.
  */
-export function symmetricEigenvalues(matrix: Matrix): number[] {
+export function symmetricEigenvalues(
+  matrix: readonly (readonly number[])[],
+): number[] {
   const n = matrix.length
   const a = matrix.map((row) => [...row])
   const scale = Math.max(...a.flat().map(Math.abs)) || 1
@@ -71,7 +72,9 @@ export interface EnergyFacts {
 }
 
 /** Relative asymmetry, eigenvalue range and max |M_ij|/sqrt(M_ii M_jj) of a square matrix. */
-export function energyFacts(matrix: Matrix): EnergyFacts {
+export function energyFacts(
+  matrix: readonly (readonly number[])[],
+): EnergyFacts {
   const scale = Math.max(...matrix.flat().map(Math.abs)) || 1
   let asymmetry = 0
   let coupling = 0
@@ -168,7 +171,9 @@ interface MaxwellFacts {
 }
 
 /** Find the smallest diagonal, largest off-diagonal and smallest row sum relative to its diagonal. */
-export function maxwellFacts(matrix: Matrix): MaxwellFacts {
+export function maxwellFacts(
+  matrix: readonly (readonly number[])[],
+): MaxwellFacts {
   let minimumDiagonal = Infinity
   let maximumOffDiagonal = -Infinity
   let minimumRowSum = Infinity

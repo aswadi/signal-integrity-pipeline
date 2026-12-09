@@ -1,10 +1,10 @@
 import type { CircuitJsonUtilObjects } from "@tscircuit/circuit-json-util"
 import type { GraphicsObject, Line, Text, Viewbox } from "graphics-debug"
 import type { Snapshot } from "../kernel"
+import type { Copper } from "../model"
 import { drawSectionLabel } from "./copper-geometry-label"
 import { drawContacts, drawJoin, toBoardPoint } from "./copper-geometry-marks"
 import type {
-  ExtractedCopper,
   ReferencePour,
   TraceWire,
   WireSection,
@@ -182,7 +182,7 @@ export function drawCopperGeometry({
   error,
 }: {
   db: CircuitJsonUtilObjects
-  geometry?: Snapshot<ExtractedCopper>
+  geometry?: Snapshot<Copper>
   error?: string
 }): GraphicsObject {
   const board = getBoardBounds(db)

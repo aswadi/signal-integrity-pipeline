@@ -9,7 +9,7 @@ const MIN_CHORD_LENGTH_MM = 1e-9
 const WIRE_JOIN_TOLERANCE_MM = 1e-7
 
 interface WireRun {
-  points: CopperPoint[]
+  points: TraceWire["startPoint"][]
   physicalWires: TraceWire[]
   toleranceMm: number
 }

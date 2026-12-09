@@ -1,12 +1,18 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
-import { renderRoutedCopper } from "../../fixtures/routed-copper"
-import { solveBoardCopperGeometry } from "../../fixtures/transmission-line-rlgc"
+import {
+  fixtureExperiment,
+  renderRoutedCopper,
+} from "../../fixtures/routed-copper"
+import { solveCopperExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("conductivity changes conductor and plane resistance and cross-section identity", async () => {
-  const baselineCopper = solveBoardCopperGeometry(await renderRoutedCopper())
-  const { geometry } = baselineCopper
+  const baselineCopper = solveCopperExperiment(
+    fixtureExperiment(await renderRoutedCopper()),
+  )
+  const { copper: geometry } = baselineCopper
+  assert.ok(geometry)
   const defaultCopper = 5.8e7
   assert(
     geometry.stackup.copperLayers.every(
@@ -14,9 +20,9 @@ test("conductivity changes conductor and plane resistance and cross-section iden
     ),
   )
   const results = [defaultCopper, defaultCopper / 4].map((conductivitySm) => {
-    const copper = {
+    const experiment = {
       ...baselineCopper,
-      geometry: {
+      copper: {
         ...geometry,
         stackup: {
           ...geometry.stackup,
@@ -28,11 +34,11 @@ test("conductivity changes conductor and plane resistance and cross-section iden
       },
     }
     const solver = new TransmissionLineRlgcSolver({
-      copperGeometry: copper,
+      ...experiment,
       artifactPrefix: "test",
     })
     solver.solve()
-    return solver.getOutput().value.solvedWireSections[0]
+    return solver.getOutput().rlgc!.solvedWireSections[0]
   })
   const [baseline, resistive] = results
   assert.notEqual(resistive.crossSectionKey, baseline.crossSectionKey)

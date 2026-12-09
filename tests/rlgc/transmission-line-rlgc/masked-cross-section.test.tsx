@@ -13,7 +13,8 @@ import {
 import { drawCrossSection } from "../../fixtures/cross-section-drawing"
 import { assertPlanDrawingSnapshot } from "../../fixtures/plan-drawing-snapshot"
 import ReturnAgreement from "../../fixtures/return-agreement"
-import { solveBoardCopperGeometry } from "../../fixtures/transmission-line-rlgc"
+import { fixtureExperiment } from "../../fixtures/routed-copper"
+import { solveCopperExperiment } from "../../fixtures/transmission-line-rlgc"
 import { renderCoreSignals } from "../../support/core-render"
 
 test("draws the soldermask and laminate used by a coupled wire pair", async () => {
@@ -37,16 +38,18 @@ test("draws the soldermask and laminate used by a coupled wire pair", async () =
     railSourceIds: new Set(),
     distanceMm: 1,
   })
-  const copperGeometry = solveBoardCopperGeometry({ circuitJson, copperScope })
+  const copperGeometry = solveCopperExperiment(
+    fixtureExperiment({ circuitJson, copperScope }),
+  )
   const solver = new TransmissionLineRlgcSolver({
-    copperGeometry,
+    ...copperGeometry,
     artifactPrefix: "test",
   })
   solver.solve()
-  const { solvedWireSections } = solver.getOutput().value
+  const { solvedWireSections } = solver.getOutput().rlgc!
   assert.equal(solvedWireSections.length, 1)
   const crossSection = buildCrossSection({
-    geometry: copperGeometry.geometry,
+    geometry: copperGeometry.copper!,
     wireSection: solvedWireSections[0],
     materials: solver.materials,
   })

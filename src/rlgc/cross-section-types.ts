@@ -1,32 +1,15 @@
-import type { Matrix } from "../kernel"
+import type { CrossSection, Rlgc } from "../model"
 
-/** A rectangular conductor; z is its lower face, x its center. All geometry is in mm, z increases upwards. */
-export interface CrossSectionConductor {
-  conductorId: string
-  xMm: number
-  zMm: number
-  widthMm: number
-  thicknessMm: number
-  conductivitySm?: number
-}
-/** An infinite equipotential reference surface, with copper on the side away from the conductors. */
-export interface CrossSectionPlane {
-  zMm: number
-  conductivitySm?: number
-}
-/** A horizontally infinite dielectric layer, including planar soldermask. Unspecified space is lossless air. */
-export interface CrossSectionDielectricLayer {
-  zMm: number
-  thicknessMm: number
-  relativePermittivity: number
-  lossTangent: number
-}
-/** A quasi-TEM cross-section. Solid reference planes separate independent field regions. */
-export interface CrossSection {
-  conductors: CrossSectionConductor[]
-  planes: CrossSectionPlane[]
-  dielectricLayers: CrossSectionDielectricLayer[]
-}
+/** A rectangular conductor in the cross-section. */
+export type CrossSectionConductor = CrossSection["conductors"][number]
+
+/** An infinite equipotential reference surface. */
+export type CrossSectionPlane = CrossSection["planes"][number]
+
+/** A horizontally infinite dielectric layer, including planar soldermask. */
+export type CrossSectionDielectricLayer =
+  CrossSection["dielectricLayers"][number]
+
 /** Fixed, bounded discretization; increase panel count and interface extent independently to check convergence. */
 export interface CrossSectionOptions {
   panelsPerEdge?: number
@@ -34,29 +17,8 @@ export interface CrossSectionOptions {
   interfaceExtent?: number
   recessionFraction?: number
 }
-/** Resolution, raw reciprocity error and wall displacement of a field solve. */
-interface CrossSectionDiagnostics {
-  panelCount: number
-  reciprocityResidual: number
-  recessionMm: number
-}
-
-/** Per-unit-length matrices in SI units, indexed by conductorIds in input order. */
-export interface RlgcMatrices {
-  conductorIds: CrossSectionConductor["conductorId"][]
-  capacitanceFaradsPerMeter: Matrix
-  vacuumCapacitanceFaradsPerMeter: Matrix
-  externalInductanceHenriesPerMeter: Matrix
-  /** Multiply by 2πf to get conductance in siemens per meter at frequency f in hertz. */
-  dielectricLossFaradsPerMeter: Matrix
-  /** Ohm/m at DC; infinite reference planes have zero DC resistance. */
-  dcResistanceOhmsPerMeter: Matrix
-  /** High-frequency Wheeler resistance divided by sqrt(f in Hz), in ohm/m/sqrt(Hz). */
-  totalSkinResistanceOhmsPerMeterPerSqrtHz: Matrix
-  /** Skin coefficient from the conductor walls with the reference planes held fixed. */
-  conductorSkinResistanceOhmsPerMeterPerSqrtHz: Matrix
-  diagnostics: CrossSectionDiagnostics
-}
+/** Per-unit-length matrices in SI units, indexed by conductor id. */
+export type RlgcMatrices = Rlgc["crossSectionSolutions"][number]["rlgcMatrices"]
 
 /** Vacuum permittivity in farads per meter. */
 export const VACUUM_PERMITTIVITY_F_PER_M = 8.8541878128e-12

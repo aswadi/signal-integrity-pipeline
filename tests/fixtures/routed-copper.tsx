@@ -5,7 +5,7 @@ import {
   getSourcePortConnectivityMapFromCircuitJson,
   sourceNetMembers,
 } from "../../src/board"
-import type { Scope } from "../../src/model"
+import type { Experiment, Scope } from "../../src/model"
 import { renderCoreSignals } from "../support/core-render"
 
 /** A rendered fixture board and the copper scoped for field checks. */
@@ -90,4 +90,29 @@ export async function renderRoutedCopper(): Promise<RoutedCopper> {
     railSourceIds: new Set(),
   })
   return { circuitJson, copperScope }
+}
+
+/** Supply the domain fields needed to extract copper from a TSX fixture. */
+export function fixtureExperiment({
+  circuitJson,
+  copperScope,
+}: {
+  circuitJson: Experiment["circuitJson"]
+  copperScope: Scope
+}): Experiment {
+  return {
+    id: "test",
+    name: "Test",
+    circuitJson,
+    scope: copperScope,
+    ibisSources: {},
+    requiredSourcePortIds: [],
+    receiverPaths: [],
+    traceContacts: [],
+    modeling: {},
+    controls: {},
+    timing: { fastestEdgeSeconds: 1e-9, refinement: 1 },
+    warnings: [],
+    artifactPrefix: "test",
+  }
 }

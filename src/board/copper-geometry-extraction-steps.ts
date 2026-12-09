@@ -1,18 +1,15 @@
 import { cju } from "@tscircuit/circuit-json-util"
 import type { Snapshot } from "../kernel"
-import type { Scope } from "../model"
+import type { Copper, Scope } from "../model"
 import { getSourcePortConnectivityMapFromCircuitJson } from "./connectivity"
 import { resolvePadContacts } from "./copper-geometry-contacts"
 import { MAX_REFERENCE_EDGE_DISTANCE_MM } from "./copper-geometry-reference-range"
 import { normalizeReferencePour } from "./copper-geometry-references"
 import { simplifyWires } from "./copper-geometry-simplify"
+import { getSoldermaskThicknessMm } from "./copper-geometry-soldermask"
 import { sweepWireSections } from "./copper-geometry-sweep"
 import { extractTraceWires } from "./copper-geometry-traces"
-import type {
-  CopperVia,
-  ExtractedCopper,
-  TraceWire,
-} from "./copper-geometry-types"
+import type { CopperVia, TraceWire } from "./copper-geometry-types"
 import { unionWires } from "./copper-geometry-union"
 import { collectCopperVias, readCopperVia } from "./copper-geometry-vias"
 
@@ -43,7 +40,7 @@ function finalizeGeometry({
 }: CopperGeometryExtractionOptions & {
   wires: TraceWire[]
   embeddedVias: CopperVia[]
-}): ExtractedCopper {
+}): Copper {
   const db = cju([...circuit])
   const stackup = stackupFromCircuitJson(circuit)
   const pours = db.pcb_copper_pour.list().flatMap((pour) => {
@@ -83,6 +80,7 @@ function finalizeGeometry({
     copperScope,
   })
   const geometry = { ...contacts, stackup, pours, vias }
+  const [stackupRecord] = db.pcb_stackup.list()
   return {
     ...geometry,
     sections: sweepWireSections({ geometry, copperScope }),
@@ -92,6 +90,7 @@ function finalizeGeometry({
       `When no reference lies above or below a wire, a pour edge within ${MAX_REFERENCE_EDGE_DISTANCE_MM} mm supplies an effective reference surface. The distance combines the vertical gap and lateral gap.`,
       "Wires with different directions are sectioned independently.",
     ],
+    maskThicknessMm: getSoldermaskThicknessMm(stackupRecord.layers),
   }
 }
 
@@ -101,7 +100,7 @@ export function* stepCopperGeometryExtraction({
   copperScope,
 }: CopperGeometryExtractionOptions): Generator<
   CopperGeometryExtractionProgress,
-  ExtractedCopper
+  Copper
 > {
   const db = cju([...circuit])
   const wires: TraceWire[] = []
@@ -127,7 +126,7 @@ export function* stepCopperGeometryExtraction({
 /** Extract copper geometry synchronously when incremental progress is unnecessary. */
 export function extractCopperGeometry(
   options: CopperGeometryExtractionOptions,
-): ExtractedCopper {
+): Copper {
   const steps = stepCopperGeometryExtraction(options)
   let step = steps.next()
   while (!step.done) step = steps.next()

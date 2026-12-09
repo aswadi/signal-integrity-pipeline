@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -20,13 +20,13 @@ test("keeps the wire approaching a via on the entry layer", async () => {
     ),
   })
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({ circuit }),
+    copperExperiment({ circuit }),
   )
   solver.solve()
   assert.deepEqual(
     solver
       .getOutput()
-      .value.geometry.wires.map(({ layer, startPoint, endPoint }) => [
+      .copper!.wires.map(({ layer, startPoint, endPoint }) => [
         layer,
         startPoint,
         endPoint,

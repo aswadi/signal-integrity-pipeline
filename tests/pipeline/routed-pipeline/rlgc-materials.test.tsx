@@ -29,8 +29,8 @@ test("carries explicit dielectric materials from planning to the RLGC artifact",
     value: [result],
     artifacts: [artifact],
   } = root.stageOutput("TransmissionLineRlgcSolver")
-  assert.deepEqual(result.materials, expected)
-  assert.equal(result.maskThicknessSource, "explicit")
+  assert.deepEqual(result.rlgc!.materials, expected)
+  assert.equal(result.rlgc!.maskThicknessSource, "explicit")
   assert.equal(artifact.owner, "rlgc")
   assert(artifact.path.endsWith("/transmission-line-rlgc.json"))
 })

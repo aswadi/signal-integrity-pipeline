@@ -2,12 +2,11 @@ import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { RoutedStageSolver } from "../../../src/pipeline"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
-import { renderTransmissionLineRlgcInput } from "../../fixtures/transmission-line-rlgc"
+import { renderTransmissionLineExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("later channels evict the oldest matrices at the stage-wide cache limit", async () => {
-  const input = await renderTransmissionLineRlgcInput()
-  const { copperGeometry } = input
-  const { geometry } = copperGeometry
+  const input = await renderTransmissionLineExperiment()
+  const geometry = input.copper!
   const [section] = geometry.sections
   const [wire] = section.wires
   const limit = 256
@@ -18,18 +17,12 @@ test("later channels evict the oldest matrices at the stage-wide cache limit", a
   }))
   const first = {
     ...input,
-    copperGeometry: {
-      ...copperGeometry,
-      geometry: { ...geometry, sections: [firstSection] },
-    },
+    copper: { ...geometry, sections: [firstSection] },
   }
   const second = {
     ...input,
     panelsPerEdge: 6,
-    copperGeometry: {
-      ...copperGeometry,
-      geometry: { ...geometry, sections },
-    },
+    copper: { ...geometry, sections },
   }
   const stage = new RoutedStageSolver({
     inputs: [first, second, first],

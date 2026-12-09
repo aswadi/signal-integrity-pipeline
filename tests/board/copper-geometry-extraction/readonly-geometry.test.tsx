@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -12,24 +12,25 @@ test("declares the frozen copper geometry fields readonly", async () => {
     children: <CopperTrace name="Signal" />,
   })
   const solver = new CopperGeometryExtractionSolver(
-    getCopperGeometryExtractionInput({ circuit }),
+    copperExperiment({ circuit }),
   )
   solver.solve()
-  const { value: copperGeometry } = solver.getOutput()
+  const experiment = solver.getOutput()
+  const copper = experiment.copper!
   assert.throws(() => {
     // @ts-expect-error The published circuit is readonly.
-    copperGeometry.circuitJson = []
+    experiment.circuitJson = []
   }, TypeError)
   assert.throws(() => {
     // @ts-expect-error The published scope is readonly.
-    copperGeometry.copperScope = { ...copperGeometry.copperScope }
+    experiment.scope = { ...experiment.scope }
   }, TypeError)
   assert.throws(() => {
     // @ts-expect-error The extracted geometry is readonly.
-    copperGeometry.geometry = { ...copperGeometry.geometry }
+    experiment.copper = { ...experiment.copper }
   }, TypeError)
   assert.throws(() => {
     // @ts-expect-error The published mask thickness is readonly.
-    copperGeometry.maskThicknessMm = null
+    copper.maskThicknessMm = null
   }, TypeError)
 })

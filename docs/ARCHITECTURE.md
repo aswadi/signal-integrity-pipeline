@@ -35,7 +35,7 @@ flowchart LR
   traceContacts --> sections["board: copper scope, straight sections and reference planes"]
   traceContacts --> groups["simulation: ideal source groups"]
   groups --> receiverPaths["pipeline: routed receiver paths"]
-  sections --> fields["rlgc: quasi-TEM cross-sections and pair screening"]
+  sections -->|"Experiment with copper"| fields["rlgc: quasi-TEM cross-sections and pair screening"]
   receiverPaths --> netlist["buffers + simulation: channel netlist, including IBIS models, pin packages, ideal die rails, probes and sources"]
   modelSources --> netlist
   sections --> network["simulation: coupled ladders, via and oblique corrections, one deck"]

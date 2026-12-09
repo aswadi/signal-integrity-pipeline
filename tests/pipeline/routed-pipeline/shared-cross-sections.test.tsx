@@ -25,8 +25,8 @@ test("reuses exact cross-sections across channel simulations", async () => {
   assert.equal(separate[0].stats.uniqueSolveCount, 1)
   assert.equal(separate[1].stats.uniqueSolveCount, 1)
   assert.deepEqual(stage.getOutput(), {
-    value: separate.map((solver) => solver.getOutput().value),
-    artifacts: separate.flatMap((solver) => solver.getOutput().artifacts),
+    value: separate.map((solver) => solver.getOutput()),
+    artifacts: separate.flatMap((solver) => solver.getArtifacts()),
   })
   assert.deepEqual(stage.visualize(), separate[1].visualize())
 

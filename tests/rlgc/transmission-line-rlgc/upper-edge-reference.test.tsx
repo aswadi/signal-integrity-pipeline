@@ -6,12 +6,12 @@ import {
 } from "../../../src/rlgc"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 import { drawCrossSection } from "../../fixtures/cross-section-drawing"
 import { assertPlanDrawingSnapshot } from "../../fixtures/plan-drawing-snapshot"
-import { solveBoardCopperGeometry } from "../../fixtures/transmission-line-rlgc"
+import { solveCopperExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("keeps lossy laminate under a projected upper reference", async () => {
   const circuit = await renderCopperGeometryBoard({
@@ -32,15 +32,13 @@ test("keeps lossy laminate under a projected upper reference", async () => {
       />
     ),
   })
-  const copperGeometry = solveBoardCopperGeometry(
-    getCopperGeometryExtractionInput({ circuit }),
-  )
+  const copperGeometry = solveCopperExperiment(copperExperiment({ circuit }))
   const solver = new TransmissionLineRlgcSolver({
-    copperGeometry,
+    ...copperGeometry,
     artifactPrefix: "test",
   })
   solver.solve()
-  const { solvedWireSections } = solver.getOutput().value
+  const { solvedWireSections } = solver.getOutput().rlgc!
   const edgeSection = solvedWireSections.find(({ references }) =>
     references.some(({ lateralGapMm }) => lateralGapMm !== undefined),
   )
@@ -52,11 +50,11 @@ test("keeps lossy laminate under a projected upper reference", async () => {
   assert.equal(edgeSection.wires[0].layer, "bottom")
 
   const crossSection = buildCrossSection({
-    geometry: copperGeometry.geometry,
+    geometry: copperGeometry.copper!,
     wireSection: edgeSection,
     materials: solver.materials,
   })
-  const { stackup } = copperGeometry.geometry
+  const { stackup } = copperGeometry.copper!
   const bottomCopper = stackup.copperLayers.find(
     ({ name }) => name === "bottom",
   )
@@ -78,7 +76,7 @@ test("keeps lossy laminate under a projected upper reference", async () => {
   assert.equal(solidSection.references.length, 1)
   assert.equal(solidSection.references[0].surfaceZMm, topCopper.zMinMm)
   const solidCrossSection = buildCrossSection({
-    geometry: copperGeometry.geometry,
+    geometry: copperGeometry.copper!,
     wireSection: solidSection,
     materials: solver.materials,
   })

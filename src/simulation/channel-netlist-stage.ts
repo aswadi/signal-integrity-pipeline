@@ -1,5 +1,5 @@
 import type { GraphicsObject } from "graphics-debug"
-import type { CopperGeometry } from "../board"
+import type { Scope } from "../model"
 import {
   type ChannelNetlistInput,
   ChannelNetlistSolver as NetlistSolver,
@@ -7,7 +7,7 @@ import {
 
 /** The netlist inputs and the copper geometry used by the debugger drawing. */
 export interface ChannelNetlistStageInput extends ChannelNetlistInput {
-  readonly board: Pick<CopperGeometry, "copperScope">
+  readonly board: { copperScope: Scope }
 }
 
 /** Constructor inputs for replaying a debugger stage. */

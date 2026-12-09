@@ -3,11 +3,11 @@ import assert from "node:assert/strict"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
-import { solveBoardCopperGeometry } from "../../fixtures/transmission-line-rlgc"
+import { solveCopperExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("accepts unioned wires", async () => {
   const circuit = await renderCopperGeometryBoard({
@@ -18,11 +18,9 @@ test("accepts unioned wires", async () => {
       </>
     ),
   })
-  const copperGeometry = solveBoardCopperGeometry(
-    getCopperGeometryExtractionInput({ circuit }),
-  )
+  const copperGeometry = solveCopperExperiment(copperExperiment({ circuit }))
   const solver = new TransmissionLineRlgcSolver({
-    copperGeometry,
+    ...copperGeometry,
     materials: {
       maskThicknessMm: 0,
       maskRelativePermittivity: 1,
@@ -32,5 +30,5 @@ test("accepts unioned wires", async () => {
     artifactPrefix: "test",
   })
   solver.solve()
-  assert(solver.getOutput().value)
+  assert(solver.getOutput().rlgc!)
 })

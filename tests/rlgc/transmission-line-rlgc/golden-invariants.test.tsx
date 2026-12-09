@@ -1,9 +1,12 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
-import { renderRoutedCopper } from "../../fixtures/routed-copper"
+import {
+  fixtureExperiment,
+  renderRoutedCopper,
+} from "../../fixtures/routed-copper"
 import { routedVisualFixture } from "../../fixtures/routed-visual"
-import { solveBoardCopperGeometry } from "../../fixtures/transmission-line-rlgc"
+import { solveCopperExperiment } from "../../fixtures/transmission-line-rlgc"
 import {
   energyFacts,
   hasNonnegativeLoss,
@@ -21,15 +24,17 @@ test("golden invariants: every routed TSX section has SPD L/C with |k| < 1, Maxw
   // the largest.
   const { circuitJson, copperScope: scope } = await renderRoutedCopper()
   const copper = new TransmissionLineRlgcSolver({
-    copperGeometry: solveBoardCopperGeometry({
-      circuitJson,
-      copperScope: scope,
-    }),
+    ...solveCopperExperiment(
+      fixtureExperiment({
+        circuitJson,
+        copperScope: scope,
+      }),
+    ),
     artifactPrefix: "golden",
   })
   copper.solve()
   const { root } = await routedVisualFixture()
-  const copperSolutions = copper.getOutput().value.crossSectionSolutions
+  const copperSolutions = copper.getOutput().rlgc!.crossSectionSolutions
   const sections = [
     ...copperSolutions.map((section) => ({
       board: "routedCopper",
@@ -38,7 +43,7 @@ test("golden invariants: every routed TSX section has SPD L/C with |k| < 1, Maxw
     ...root
       .stageOutput("TransmissionLineRlgcSolver")
       .value.flatMap((extracted) =>
-        extracted.crossSectionSolutions.map((section) => ({
+        extracted.rlgc!.crossSectionSolutions.map((section) => ({
           board: "TwoTraceBoard",
           ...section,
         })),

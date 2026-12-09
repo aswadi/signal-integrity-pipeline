@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { CopperGeometryExtractionSolver } from "../../../src/board"
 import {
   CopperTrace,
-  getCopperGeometryExtractionInput,
+  copperExperiment,
   renderCopperGeometryBoard,
 } from "../../fixtures/copper-geometry-board"
 
@@ -84,12 +84,12 @@ test(
       ),
     })
     const solver = new CopperGeometryExtractionSolver(
-      getCopperGeometryExtractionInput({ circuit }),
+      copperExperiment({ circuit }),
     )
     const start = performance.now()
     solver.solve()
     const elapsedMs = performance.now() - start
-    const { sections } = solver.getOutput().value.geometry
+    const { sections } = solver.getOutput().copper!
     assert.equal(sections.length, 229)
     assert.ok(
       sections.every(({ references }) => references.length > 0),

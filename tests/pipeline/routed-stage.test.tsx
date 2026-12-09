@@ -1,10 +1,7 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import {
-  type CopperGeometry,
-  type CopperGeometryExtractionInput,
-  CopperGeometryExtractionSolver,
-} from "../../src/board"
+import { CopperGeometryExtractionSolver } from "../../src/board"
+import type { Experiment } from "../../src/model"
 import { RoutedStageSolver } from "../../src/pipeline"
 import {
   ChannelTransientAnalysisSolver,
@@ -14,9 +11,9 @@ import { routedVisualFixture } from "../fixtures/routed-visual"
 
 test("a flat stage drains real TSX channel simulation inputs in order and retains the last drawing", async () => {
   const { root } = await routedVisualFixture(2)
-  const sections = root.getSolver<
-    RoutedStageSolver<CopperGeometryExtractionInput, CopperGeometry>
-  >("CopperGeometryExtractionSolver")!
+  const sections = root.getSolver<RoutedStageSolver<Experiment, Experiment>>(
+    "CopperGeometryExtractionSolver",
+  )!
   const [inputs] = sections.getConstructorParams()
   const stage = new RoutedStageSolver({
     inputs: [...inputs].reverse(),

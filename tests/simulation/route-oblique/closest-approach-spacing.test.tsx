@@ -14,6 +14,7 @@ import {
 } from "../../../src/rlgc"
 import { routeLadder, routeOblique } from "../../../src/simulation"
 import { RoutedBoard } from "../../fixtures/routed-2d"
+import { fixtureExperiment } from "../../fixtures/routed-copper"
 import { renderCoreSignals } from "../../support/core-render"
 
 test("projects oblique wire pairs onto their closest-approach transverse spacing", async () => {
@@ -53,17 +54,13 @@ test("projects oblique wire pairs onto their closest-approach transverse spacing
     laminateLossTangent: 0.02,
   }
   const rlgcSolver = new TransmissionLineRlgcSolver({
-    copperGeometry: {
-      geometry,
-      circuitJson: circuit,
-      copperScope: scope,
-      maskThicknessMm: null,
-    },
+    ...fixtureExperiment({ circuitJson: circuit, copperScope: scope }),
+    copper: { ...geometry, maskThicknessMm: null },
     materials,
     artifactPrefix: "test",
   })
   rlgcSolver.solve()
-  const extracted = rlgcSolver.getOutput().value
+  const extracted = rlgcSolver.getOutput().rlgc!
   const ladder = routeLadder({
     extracted,
     endpoint: ({ wire, point }) =>

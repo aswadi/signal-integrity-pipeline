@@ -2,22 +2,19 @@ import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { RoutedStageSolver } from "../../../src/pipeline"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
-import { renderTransmissionLineRlgcInput } from "../../fixtures/transmission-line-rlgc"
+import { renderTransmissionLineExperiment } from "../../fixtures/transmission-line-rlgc"
 
 test("a failed field stage releases shared matrices and completed outputs while retaining its diagnostic drawing", async () => {
-  const input = await renderTransmissionLineRlgcInput()
-  const { copperGeometry } = input
+  const input = await renderTransmissionLineExperiment()
+  const copper = input.copper!
   const invalid = {
     ...input,
-    copperGeometry: {
-      ...copperGeometry,
-      geometry: {
-        ...copperGeometry.geometry,
-        sections: copperGeometry.geometry.sections.map((section) => ({
-          ...section,
-          references: [],
-        })),
-      },
+    copper: {
+      ...copper,
+      sections: copper.sections.map((section) => ({
+        ...section,
+        references: [],
+      })),
     },
   }
   const failure = /at least one solid reference plane/

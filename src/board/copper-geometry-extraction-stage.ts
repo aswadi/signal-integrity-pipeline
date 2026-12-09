@@ -1,10 +1,11 @@
 import { cju } from "@tscircuit/circuit-json-util"
 import type { GraphicsObject } from "graphics-debug"
 import type { Snapshot } from "../kernel"
+import type { Copper, Experiment } from "../model"
 import { CopperGeometryExtractionSolver as BoardCopperGeometryExtractionSolver } from "./copper-geometry-extraction"
-import type { CopperGeometryExtractionInput } from "./copper-geometry-extraction-input"
+
 import { extractTraceWires } from "./copper-geometry-traces"
-import type { ExtractedCopper, TraceWire } from "./copper-geometry-types"
+import type { TraceWire } from "./copper-geometry-types"
 import {
   type RouteNet,
   routeCanvas,
@@ -25,7 +26,7 @@ import {
 } from "./route-visual-strip"
 import { type CircuitJson, cloneCircuitJson } from "./schema"
 
-type DrawingGeometry = Snapshot<Pick<ExtractedCopper, "wires" | "vias">>
+type DrawingGeometry = Snapshot<Pick<Copper, "wires" | "vias">>
 
 /** Reconstruct completed steps on demand for the pipeline's animated drawing. */
 function getDrawingGeometry({
@@ -34,19 +35,19 @@ function getDrawingGeometry({
   circuit,
 }: {
   solver: BoardCopperGeometryExtractionSolver
-  input: CopperGeometryExtractionInput
+  input: Experiment
   circuit: CircuitJson
 }): DrawingGeometry {
-  if (solver.solved) return solver.getOutput().value.geometry
+  if (solver.solved) return solver.getOutput().copper!
   const traceCount = Number(solver.stats.traces) || 0
-  const traceIds = new Set(input.copperScope.extractedPcbTraceIds)
+  const traceIds = new Set(input.scope.extractedPcbTraceIds)
   const db = cju(circuit)
   const traces = db.pcb_trace
     .list()
     .filter((trace) => traceIds.has(trace.pcb_trace_id))
     .slice(0, traceCount)
   const wires: TraceWire[] = []
-  const vias: ExtractedCopper["vias"] = []
+  const vias: Copper["vias"][number][] = []
   for (const trace of traces) {
     const extracted = extractTraceWires({
       circuit,
@@ -87,7 +88,7 @@ export const CopperGeometryExtractionStage: typeof BoardCopperGeometryExtraction
   override visualize(): GraphicsObject {
     const [input] = this.getConstructorParams()
     const circuit = cloneCircuitJson(input.circuitJson)
-    const view = routeView({ circuit, scope: input.copperScope })
+    const view = routeView({ circuit, scope: input.scope })
     const geometry = getDrawingGeometry({ solver: this, input, circuit })
     let drawing = routeCanvas(view)
     const wires = geometry.wires.filter((wire) =>

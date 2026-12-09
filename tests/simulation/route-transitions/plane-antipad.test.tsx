@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { cju } from "@tscircuit/circuit-json-util"
 import { extractCopperGeometry } from "../../../src/board"
 import { routeTransitions } from "../../../src/simulation"
-import { getCopperGeometryExtractionInput } from "../../fixtures/copper-geometry-board"
+import { copperExperiment } from "../../fixtures/copper-geometry-board"
 import { renderViaAntipadCoupon } from "../../fixtures/via-antipad-coupon"
 
 test("compares DDR3-sized via capacitance at two plane clearances", async () => {
@@ -14,7 +14,7 @@ test("compares DDR3-sized via capacitance at two plane clearances", async () => 
       bottomAntipadMm: clearanceMm,
     })
     const db = cju([...circuit])
-    const { copperScope } = getCopperGeometryExtractionInput({ circuit })
+    const { scope: copperScope } = copperExperiment({ circuit })
     const geometry = extractCopperGeometry({ circuit, copperScope })
     const [via] = db.pcb_via.list()
     const ground = db.source_net.getWhere({ name: "GND" })

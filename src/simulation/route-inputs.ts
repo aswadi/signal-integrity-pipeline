@@ -1,7 +1,7 @@
-import type { CopperGeometry, SourcePortId, SourceTraceId } from "../board"
+import type { SourcePortId, SourceTraceId } from "../board"
 import type { Snapshot } from "../kernel"
-import type { Dielectric } from "../model"
-import type { TransmissionLineRlgc } from "../rlgc"
+import type { Copper, Dielectric, Rlgc, Scope } from "../model"
+
 import type { ChannelNetlist } from "./channel-netlist"
 import type { VoltageProbePlan } from "./types"
 
@@ -18,8 +18,9 @@ export interface RouteCompileOptions {
 export interface RouteNetworkInput {
   simulationPcbTransientChannelSimulationId: string
   name: string
-  copperGeometry: CopperGeometry
-  extracted: TransmissionLineRlgc
+  copper: Copper
+  scope: Scope
+  extracted: Rlgc
   channelNetlist: ChannelNetlist
   materials: Dielectric
   options: RouteCompileOptions
