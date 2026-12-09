@@ -151,25 +151,34 @@ test("rejects malformed JSON/content types and rejects foreign hosts/origins", a
   assert.equal(status, 403)
 })
 
-test("serializes requests, including version probes, and releases the slot after failure", async () => {
+test("bounds native requests and version probes, and releases a slot after failure", async () => {
   let active = 0
   let calls = 0
+  let peak = 0
+  const failureDeck = `* fail\n${request.files["simulation.cir"]}`
   const url = await server({
+    maxConcurrentRuns: 2,
     detectSolvers: async () => {
-      assert.equal(active, 0)
-      return { ngspice: { available: false } }
-    },
-    runSolver: async () => {
-      assert.equal(active++, 0)
-      const call = ++calls
+      peak = Math.max(peak, ++active)
       await new Promise<void>((resolve) => setTimeout(resolve, 20))
       active--
-      if (call === 1) throw new Error("native process failed")
+      return { ngspice: { available: false } }
+    },
+    runSolver: async (input) => {
+      peak = Math.max(peak, ++active)
+      calls++
+      await new Promise<void>((resolve) => setTimeout(resolve, 20))
+      active--
+      if (input.files["simulation.cir"] === failureDeck)
+        throw new Error("native process failed")
       return result
     },
   })
   const replies = await Promise.all([
-    post({ url, body: request }),
+    post({
+      url,
+      body: { ...request, files: { "simulation.cir": failureDeck } },
+    }),
     post({ url, body: request }),
     fetch(`${url}/api/solvers`),
     post({ url, body: request }),
@@ -179,6 +188,7 @@ test("serializes requests, including version probes, and releases the slot after
     [502, 200, 200, 200],
   )
   assert.equal(calls, 3)
+  assert.equal(peak, 2)
 })
 
 test("loads only fixed local asset names and reports missing paths without exposing arbitrary files", async () => {
