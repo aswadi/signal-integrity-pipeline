@@ -1,22 +1,15 @@
-import { execFile } from "node:child_process"
-import { constants } from "node:fs"
-import { access, readFile } from "node:fs/promises"
+import { readFile } from "node:fs/promises"
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { delimiter, join } from "node:path"
-import { promisify } from "node:util"
+import { join } from "node:path"
 import { z } from "zod"
 import type { RunSolver, SolverRequest } from "../solver"
+import { detectLocalSolvers } from "./detect-local-solvers"
 import { streamLocalBoard } from "./local-board"
-import { runNativeRequest } from "./native-solver"
-import { relativeFile } from "./paths"
+import type { LocalSolvers } from "./local-solvers"
+import { relativeFile } from "./relative-file"
+import { runNativeRequest } from "./run-native-request"
 import { solverQueue } from "./solver-queue"
 
-const exec = promisify(execFile)
-
-/** Leave at most two seconds for the executable version probe. */
-const VERSION_TIMEOUT_MS = 2000
-/** A version banner must fit in 64 KiB of output. */
-const MAX_VERSION_BYTES = 65536
 const requestSchema = z
   .object({
     solver: z.literal("ngspice"),
@@ -25,13 +18,7 @@ const requestSchema = z
     outputFiles: z.array(z.string()),
   })
   .strict()
-/** Availability and version information for one local executable. */
-export interface LocalSolver {
-  available: boolean
-  version?: string
-}
-/** Local capabilities reported by the solver backend. */
-export type LocalSolvers = Record<"ngspice", LocalSolver>
+
 /** Configuration for the local solver routes and their injectable adapters. */
 export interface SolverMiddlewareOptions {
   runSolver?: RunSolver
@@ -42,12 +29,14 @@ export interface SolverMiddlewareOptions {
   boardFile?: string
   localBoardFile?: string
 }
+
 /** The middleware signature required by the Vite request chain. */
 type Middleware = (
   request: IncomingMessage,
   response: ServerResponse,
   next: () => void,
 ) => void
+
 type SolverMiddlewareContext = Omit<
   Required<SolverMiddlewareOptions>,
   "detectSolvers" | "localBoardFile" | "maxConcurrentRuns"
@@ -55,64 +44,9 @@ type SolverMiddlewareContext = Omit<
   localBoardFile?: string
   solvers: () => Promise<LocalSolvers>
 }
+
 type HttpError = Error & {
   status?: number
-}
-
-/** Find the first executable named ngspice on PATH. */
-async function findNgspice(): Promise<string | undefined> {
-  for (const directory of (process.env.PATH ?? "").split(delimiter)) {
-    if (!directory) continue
-    const executable = join(directory, "ngspice")
-    try {
-      await access(executable, constants.X_OK)
-      return executable
-    } catch {}
-  }
-}
-
-/** Remove the whitespace and asterisks framing the version banner. */
-function trimVersionBanner(line: string): string {
-  let start = 0
-  let end = line.length
-  while (start < end && (line[start] === "*" || line[start].trim() === ""))
-    start++
-  while (end > start && (line[end - 1] === "*" || line[end - 1].trim() === ""))
-    end--
-  return line.slice(start, end)
-}
-
-/** Read the first ngspice version line from LF or CRLF probe output. */
-function ngspiceVersion(output: string): string {
-  const banner = output
-    .replaceAll("\r\n", "\n")
-    .split("\n")
-    .find((line) => line.toLowerCase().includes("ngspice-"))
-  if (banner === undefined) return "version unavailable"
-  return trimVersionBanner(banner)
-}
-
-/** Probe the fixed ngspice executable on the server's PATH. */
-export async function detectLocalSolvers(): Promise<LocalSolvers> {
-  const executable = await findNgspice()
-  if (!executable) return { ngspice: { available: false } }
-  let output: string
-  try {
-    const probe = await exec(executable, ["--version"], {
-      timeout: VERSION_TIMEOUT_MS,
-      maxBuffer: MAX_VERSION_BYTES,
-      env: { ...process.env, OMP_NUM_THREADS: "1" },
-    })
-    output = `${probe.stdout}${probe.stderr}`
-  } catch (error) {
-    const probe = error as {
-      stdout?: string
-      stderr?: string
-    }
-    output = `${probe.stdout ?? ""}${probe.stderr ?? ""}`
-  }
-  const version = ngspiceVersion(output)
-  return { ngspice: { available: true, version } }
 }
 
 /** Test for a single ASCII digit. */
@@ -240,6 +174,7 @@ function writeErrorResponse({
 }
 
 const boardAsset = "ddr3-board.json"
+
 const modelAssets = [
   "sn74lvc1g04.ibs",
   "sn65hvd72.ibs",
@@ -321,6 +256,7 @@ async function runSolverRequest({
 }
 
 const MISSING_HOST = ""
+
 const DDR3_BOARD_ROUTE = "/api/local-boards/ddr3"
 
 /** Require the IPv4 loopback literal followed by a nonempty decimal port. */

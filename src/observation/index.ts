@@ -1,8 +1,5 @@
 /** Native ngspice voltage vectors read back from the routed transient. */
-export {
-  formatSpiceVectors,
-  parseSpiceVectors,
-  type SpiceProbeRow,
-  type SpiceVector,
-  spiceProbeRows,
-} from "./spice-vectors"
+export { formatSpiceVectors } from "./format-spice-vectors"
+export { type SpiceProbeRow, spiceProbeRows } from "./spice-probe-rows"
+export type { SpiceVector } from "./spice-vector"
+export { parseSpiceVectors } from "./spice-vectors"

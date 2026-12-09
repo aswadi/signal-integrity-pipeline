@@ -2,7 +2,8 @@ import { readFile, realpath } from "node:fs/promises"
 import { resolve } from "node:path"
 import type { CircuitJson } from "../board"
 import type { IbisSources } from "../buffers"
-import { contained, relativeFile } from "./paths"
+import { contained } from "./contained"
+import { relativeFile } from "./relative-file"
 
 /** Load declared local files only. Asset URLs do not trigger downloads. Realpath-contained in baseDir. */
 export async function loadIbisSources({
