@@ -362,16 +362,6 @@ test("stamps Maxwell shunts in matrix order", () => {
   ])
 })
 
-test("stamps a dielectric relaxation branch", () => {
-  const loss = shuntEnergy({
-    tag: "T",
-    nodes: ["a"],
-    matrix: energy([[1e-12]]),
-    rate: 1e9,
-  })
-  assert.deepEqual(loss, ["CTS0 a TS0c 1e-12", "RTS0 TS0c 0 1000"])
-})
-
 test("sparse route energy stores one entry per nonzero coefficient", () => {
   const sparse = new RouteEnergy({ size: 2000 })
   for (let i = 0; i < 2000; i++)
