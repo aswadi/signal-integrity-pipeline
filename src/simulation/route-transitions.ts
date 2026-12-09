@@ -3,7 +3,6 @@ import { cju } from "@tscircuit/circuit-json-util"
 import type { LayerRef, PcbSmtPad, PcbVia, Point } from "circuit-json"
 import {
   type CircuitJson,
-  type CopperPoint,
   findPadContactWire,
   findWireReferences,
   getSourcePortConnectivityMapFromCircuitJson,
@@ -14,42 +13,39 @@ import {
   sourceNetMembers,
   type TraceWire,
 } from "../board"
-import { type Matrix, validateMatrix } from "../extraction"
 import { hypotenuse } from "../kernel"
 import type { Copper, Scope } from "../model"
 import type { RouteEndpoint } from "./channel-network-assembly"
-import { spanAntipad, viaPlaneAntipads } from "./via-antipads"
+import { barrelCapacitance } from "./transitions/barrel-capacitance"
+import {
+  MM_PER_METRE,
+  POST_INDUCTANCE_PER_MM,
+  VACUUM_PERMITTIVITY,
+} from "./transitions/barrel-constants"
+import { barrelInductance } from "./transitions/barrel-inductance"
+import { spanAntipad } from "./transitions/span-antipad"
+import { viaPlaneAntipads } from "./via-antipads"
 
-/** Vacuum permittivity in farads per metre. */
-const VACUUM_PERMITTIVITY = 8.8541878128e-12
 /** Copper conductivity in siemens per metre. */
 const COPPER_CONDUCTIVITY = 5.8e7
-/** Millimetres in one metre. */
-const MM_PER_METRE = 1000
+
 /** Match via centers and layer heights within their respective tolerances (mm). */
 const VIA_POSITION_TOLERANCE = 1e-5
+
 /** Minimum separation between copper heights treated as distinct (mm). */
 const LAYER_HEIGHT_TOLERANCE = 1e-6
+
 /** Default clearance diameter increase over the copper pad (mm). */
 const ANTIPAD_ALLOWANCE_MM = 0.2
+
 /** Assumed ground stitch geometry when the board does not specify one. */
 const GROUND_VIA_DISTANCE_MM = 10
+
 /** Assumed drill diameter when no ground stitch is present. */
 const GROUND_VIA_HOLE_MM = 0.15
-/** Matrix validator tolerance for the line and terminal inductances. */
-const TERMINAL_MATRIX_TOLERANCE = 1e-10
-/** Filament-inductance scale in henries per millimetre. */
-const FILAMENT_INDUCTANCE_PER_MM = 0.1e-9
-/** Scale for the short via and rectangular post expressions in henries per millimetre. */
-const POST_INDUCTANCE_PER_MM = 0.2e-9
-/** Constant term of Grover's rectangular post self-inductance approximation. */
-const RECTANGULAR_POST_OFFSET = 0.5
-/** Cross-section correction in Grover's rectangular post self-inductance approximation. */
-const RECTANGULAR_POST_CORRECTION = 0.2235
+
 /** Diameter-to-radius and square-millimetre conversion in the plated annulus resistance. */
 const ANNULUS_AREA_DIVISOR = 4e6
-/** Aspect-ratio multiplier in the regularized short via approximation. */
-const BARREL_ASPECT_MULTIPLIER = 4
 
 /** Evidence for a stamped via or surface-mount pad. */
 export interface RouteTransition {
@@ -59,114 +55,12 @@ export interface RouteTransition {
   capacitanceF?: number
   [key: string]: unknown
 }
+
 /** Stamps and evidence emitted by the route discontinuity models. */
 export interface RouteTransitions {
   lines: string[]
   records: RouteTransition[]
   warnings: string[]
-}
-
-/** Per-end external L for explicit, equal-height vertical local-return posts (mm, H/m).
- * The PEC image doubles post length. Subtract the finite horizontal-loop end deficit
- * and the line length to the post centre. Grover's rectangular-bar self approximation
- * and the exact parallel-filament mutual introduce no fitted waveform constants.
- * This is not a BGA package model: ordinary pads and already modelled vias must not use it.
- */
-export function terminalInductance({
-  height,
-  width,
-  depth,
-  positions,
-  perLength,
-}: {
-  height: number
-  width: number
-  depth: number
-  positions: CopperPoint[]
-  perLength: Matrix
-}): Matrix {
-  const validDimensions = [height, width, depth].every(
-    (value) => Number.isFinite(value) && value > 0,
-  )
-  const validPositions = positions.every(
-    (point) => point.length === 2 && point.every(Number.isFinite),
-  )
-  if (!validDimensions || !positions.length || !validPositions) {
-    throw new Error(
-      "Vertical terminal dimensions and positions must be finite and positive",
-    )
-  }
-  if (perLength.length !== positions.length)
-    throw new Error("Terminal and line matrix dimensions disagree")
-  validateMatrix({
-    a: perLength,
-    name: "Terminal line L",
-    tolerance: TERMINAL_MATRIX_TOLERANCE,
-  })
-  const matrix = positions.map((point, i) =>
-    positions.map((other, j) => {
-      const spacing = hypotenuse(point[0] - other[0], point[1] - other[1])
-      if (i !== j && spacing < width)
-        throw new Error("Vertical terminal posts overlap")
-      const image = 2 * height
-      const deficit =
-        FILAMENT_INDUCTANCE_PER_MM * (hypotenuse(spacing, image) - spacing)
-      if (i === j) {
-        const self =
-          POST_INDUCTANCE_PER_MM *
-          height *
-          (log((2 * image) / (width + depth)) +
-            RECTANGULAR_POST_OFFSET +
-            (RECTANGULAR_POST_CORRECTION * (width + depth)) / image)
-        return self - deficit - (perLength[i][j] * depth) / (2 * MM_PER_METRE)
-      }
-      const mutual =
-        FILAMENT_INDUCTANCE_PER_MM *
-        (image * Math.asinh(image / spacing) -
-          hypotenuse(image, spacing) +
-          spacing)
-      return mutual - deficit - (perLength[i][j] * depth) / (2 * MM_PER_METRE)
-    }),
-  )
-  return validateMatrix({
-    a: matrix,
-    name: "Vertical terminal L",
-    tolerance: TERMINAL_MATRIX_TOLERANCE,
-  }).matrix
-}
-
-/** Regularized TI short via approximation, h/d in mm, result H; the original uses inches and 5.08 nH. */
-export function barrelInductance({
-  height,
-  diameter,
-}: {
-  height: number
-  diameter: number
-}): number {
-  return (
-    POST_INDUCTANCE_PER_MM *
-    height *
-    (log(1 + (BARREL_ASPECT_MULTIPLIER * height) / diameter) + 1)
-  )
-}
-
-/** Coaxial capacitance of a barrel or short open stub. */
-export function barrelCapacitance({
-  height,
-  diameter,
-  antipad,
-  er,
-}: {
-  height: number
-  diameter: number
-  antipad: number
-  er: number
-}): number {
-  return (
-    (2 * Math.PI * VACUUM_PERMITTIVITY * er * height) /
-    MM_PER_METRE /
-    log(antipad / diameter)
-  )
 }
 
 /** Actual pad copper area; unsupported custom polygons fail instead of disappearing. */

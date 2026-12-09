@@ -1,9 +1,7 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import {
-  type PlaneAntipad,
-  spanAntipad,
-} from "../../../src/simulation/via-antipads"
+import type { PlaneAntipad } from "../../../src/simulation/transitions/plane-antipad"
+import { spanAntipad } from "../../../src/simulation/transitions/span-antipad"
 
 test("weights different plane openings within each barrel span", () => {
   const planes: PlaneAntipad[] = [

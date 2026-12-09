@@ -5,7 +5,7 @@ import {
   type SourcePortId,
   sourceNetMembers,
 } from "../board"
-import { voltageSourceTerminals } from "./netlist"
+import { voltageSourceTerminals } from "./netlist/voltage-source-terminals"
 
 /** Source ports and named nets electrically connected to rail terminals. */
 export type SignalRailIds = Set<SourcePortId | SourceNetId>

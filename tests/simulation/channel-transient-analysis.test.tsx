@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import type { Deck } from "../../src/model"
 import { formatSpiceVectors } from "../../src/observation"
 import { ChannelTransientAnalysisSolver } from "../../src/simulation"
-import { routedRequest } from "../../src/simulation/channel-transient-analysis"
+import { routedRequest } from "../../src/simulation/routed-request"
 import type { RunSolver, SolverResult } from "../../src/solver"
 import { fixtureExperiment } from "../fixtures/routed-copper"
 

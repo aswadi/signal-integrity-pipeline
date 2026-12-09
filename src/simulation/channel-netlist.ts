@@ -32,9 +32,10 @@ import {
   snapshot,
 } from "../kernel"
 import type { Experiment, Netlist } from "../model"
-import { generalDeclarations, modelRunDefinition } from "./declarations"
+import { generalDeclarations } from "./declarations"
 import { fail } from "./diagnostics"
 import { electricalSources } from "./netlist"
+import { modelRunDefinition } from "./netlist/model-run-definition"
 
 import type { CircuitNodes, Declarations } from "./types"
 

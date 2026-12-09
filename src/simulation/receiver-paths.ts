@@ -11,38 +11,23 @@ import {
   selectPort,
 } from "../board"
 import type { Contact, Modeling } from "../model"
-import {
-  buildConnectionGraph,
-  type Connection,
-  type ConnectionGraph,
-  findConnectionPath,
-} from "./connection-paths"
-import {
-  listDifferentialContacts,
-  resolveDifferentialGroups,
-} from "./differential-contacts"
-import {
-  getIdealGroupId,
-  groupConnectedVertices,
-  type IdealConnectivity,
-  type IdealGroups,
-  resolveIdealConnectivity,
-  type SourceContactId,
-} from "./ideal-connectivity"
-import { selectedPassiveShorts } from "./netlist"
-
+import { buildConnectionGraph } from "./connections/build-connection-graph"
+import type { Connection } from "./connections/connection"
+import type { ConnectionGraph } from "./connections/connection-graph"
+import { findConnectionPath } from "./connections/find-connection-path"
+import { getIdealGroupId } from "./connections/get-ideal-group-id"
+import { groupConnectedVertices } from "./connections/group-connected-vertices"
+import type { IdealGroups } from "./connections/ideal-groups"
+import type { ReceiverConnection } from "./connections/receiver-connection"
+import type { ReceiverGraphs } from "./connections/receiver-graphs"
+import { resolveDifferentialGroups } from "./connections/resolve-differential-groups"
+import type { SourceContactId } from "./connections/source-contact-id"
+import type { ChannelSegment } from "./connections/validate-channel-bridge"
+import { listDifferentialContacts } from "./differential-contacts"
+import { resolveIdealConnectivity } from "./ideal-connectivity"
+import { selectedPassiveShorts } from "./netlist/selected-passive-shorts"
 import { collectSignalRailIds } from "./signal-rails"
-import { type ChannelSegment, connectTraces } from "./trace-connections"
-
-/** One traversal step with its physical contacts. */
-type ReceiverConnection = Connection<SourceContactId, ChannelSegment>
-
-/** The routed and permissive receiver graphs and the ideal groups they project. */
-export interface ReceiverGraphs extends IdealConnectivity {
-  physical: ConnectionGraph<SourceContactId, ChannelSegment>
-  ideal: ConnectionGraph<SourceContactId, ChannelSegment>
-  channelConnections: readonly ReceiverConnection[]
-}
+import { connectTraces } from "./trace-connections"
 
 /** Retain the physical contacts when projecting an edge onto ideal groups. */
 function projectReceiverConnection({
@@ -290,39 +275,4 @@ export function buildReceiverGraphs({
       groups: idealConnectivity.groups,
     }),
   }
-}
-
-/** Ordered path contacts, independent from the routed traces a deck will extract. */
-type ReceiverPath = ChannelSegment[]
-
-/** Prefer a physical path; allow ideal connections to complete a partial route. */
-export function findReceiverPath({
-  graphs,
-  fromSourcePortId,
-  toSourcePortId,
-  allowUnroutedTraces,
-}: {
-  graphs: ReceiverGraphs
-  fromSourcePortId: SourcePortId
-  toSourcePortId: SourcePortId
-  allowUnroutedTraces: boolean
-}): ReceiverPath | undefined {
-  const physical = findConnectionPath({
-    graph: graphs.physical,
-    fromVertexId: fromSourcePortId,
-    toVertexId: toSourcePortId,
-  })
-  if (physical) return physical.map(({ evidence }) => evidence)
-  if (!allowUnroutedTraces) return
-  return findConnectionPath({
-    graph: graphs.ideal,
-    fromVertexId: getIdealGroupId({
-      groups: graphs.groups,
-      sourcePortId: fromSourcePortId,
-    }),
-    toVertexId: getIdealGroupId({
-      groups: graphs.groups,
-      sourcePortId: toSourcePortId,
-    }),
-  })?.map(({ evidence }) => evidence)
 }

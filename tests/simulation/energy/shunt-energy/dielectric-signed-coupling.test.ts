@@ -3,8 +3,8 @@ import assert from "node:assert/strict"
 import {
   dielectricPole,
   peakAcCurrents,
-} from "../../fixtures/dielectric-pole-ac"
-import { ngspiceAvailable } from "../../support/golden-checks"
+} from "../../../fixtures/dielectric-pole-ac"
+import { ngspiceAvailable } from "../../../support/golden-checks"
 
 test.skipIf(!ngspiceAvailable())(
   "shared dielectric states match per-branch RC currents with signed coupling",

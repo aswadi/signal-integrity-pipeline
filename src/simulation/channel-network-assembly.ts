@@ -27,19 +27,17 @@ import {
 import { type Artifact, rootScope, sha256, snapshot } from "../kernel"
 import type { Deck, Experiment } from "../model"
 import { branchSaves } from "./branch-saves"
-import { routedRequest } from "./channel-transient-analysis"
-import { namespaceSpice } from "./netlist"
-import {
-  type RouteContactKey,
-  type RouteLadder,
-  routeContactKey,
-  routeLadderSteps,
-} from "./route-ladder"
+import { lowestStimulusFrequencyHz } from "./lowest-stimulus-frequency-hz"
+import { namespaceSpice } from "./netlist/namespace-spice"
+import { spiceWords } from "./netlist/spice-words"
+import { type RouteContactKey, routeContactKey } from "./route-contact-key"
+import type { RouteLadder } from "./route-ladder"
+import { routeLadderSteps } from "./route-ladder-steps"
 import { routeOblique } from "./route-oblique"
 import { routeTransitions } from "./route-transitions"
 import { routedControl } from "./routed-control"
-import { spiceSubcircuitHeader, spiceWords } from "./spice-header"
-import { lowestStimulusFrequencyHz } from "./stimulus"
+import { routedRequest } from "./routed-request"
+import { spiceSubcircuitHeader } from "./spice-header"
 import { findClosestWirePoints } from "./wire-proximity"
 
 /** Small series resistance joins aliases without creating an ideal-voltage loop (ohms). */

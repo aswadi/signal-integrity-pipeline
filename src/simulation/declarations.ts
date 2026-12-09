@@ -1,28 +1,16 @@
-import type { Control, Probe } from "../model"
-/* eslint-disable local/max-file-lines -- Experiment declaration checks share Circuit JSON and IBIS plan types. */
-// Experiment declarations and IBIS run definitions.
-
 import { cju } from "@tscircuit/circuit-json-util"
-import type {
-  IbisModelDefinition,
-  IbisReferencePorts,
-  IbisRunConfig,
-} from "@tscircuit/ibis-to-spice"
 import type { SourceComponentBase, SourceGroup } from "circuit-json"
 import { subcircuitTree } from "../board"
-import type { ModelRunDefinition } from "../buffers"
+import type { Control, Probe } from "../model"
+import type { CircuitNodesInput } from "./connections/circuit-nodes-input"
+import { collectPassiveModelContacts } from "./connections/collect-passive-model-contacts"
+import { collectRequiredContacts } from "./connections/collect-required-contacts"
+import { resolveRoutedNodes } from "./connections/resolve-routed-nodes"
 import { fail } from "./diagnostics"
-import {
-  collectPassiveModelContacts,
-  collectRequiredContacts,
-  validateRoutedContacts,
-} from "./routed-contacts"
-import { type CircuitNodesInput, resolveRoutedNodes } from "./routed-nodes"
+import { MILLISECONDS_PER_SECOND } from "./netlist/milliseconds-per-second"
+import { validateRoutedContacts } from "./routed-contacts"
 import { transmittedBits } from "./stimulus"
-import type { Declarations, PipelineIbisModel } from "./types"
-
-/** One second contains this many milliseconds. */
-const MILLISECONDS_PER_SECOND = 1000
+import type { Declarations } from "./types"
 
 /** Relative slack for rounding when comparing the stimulus and experiment durations. */
 const RELATIVE_DURATION_TOLERANCE = 1e-12
@@ -483,98 +471,5 @@ export function generalDeclarations({
     nodes,
     experiments: resolved,
     ports,
-  }
-}
-
-/**
- * Builds the converter input for one model in one experiment: its source, pin map, references, corner,
- * and the run's pin states and stimuli. Dictionaries have no prototype so any port name is safe as a key.
- */
-export function modelRunDefinition({
-  model,
-  plan,
-}: {
-  model: PipelineIbisModel
-  plan: Pick<
-    Declarations["experiments"][number],
-    "durationSeconds" | "states" | "stimuli"
-  >
-}): ModelRunDefinition {
-  const pinMap = model.ibis_pin_name_to_source_port_id
-  const selected = new Set(Object.values(pinMap))
-  const pinStates: IbisRunConfig["pinStates"] = Object.create(null)
-  const stimuli: IbisRunConfig["stimuli"] = Object.create(null)
-  for (const state of plan.states) {
-    if (!selected.has(state.source_port_id)) continue
-    if (!state.is_output) {
-      pinStates[state.source_port_id] = { mode: "input" }
-      continue
-    }
-    if (typeof state.is_output_enabled !== "boolean")
-      fail(
-        "ibis_state",
-        `${state.source_port_id}: explicit output enable state required`,
-      )
-    pinStates[state.source_port_id] = {
-      mode: "output",
-      enabled: state.is_output_enabled,
-    }
-  }
-  for (const stimulus of plan.stimuli) {
-    if (!selected.has(stimulus.source_port_id)) continue
-    stimuli[stimulus.source_port_id] = {
-      unitInterval: stimulus.bit_duration_ms,
-      startTime: stimulus.start_time_ms,
-      initialState: stimulus.initial_state,
-      inverted: stimulus.inverted ?? false,
-      pattern: {
-        type: "bits",
-        bits: stimulus.transmission_pattern.bits,
-        repeat: stimulus.transmission_pattern.repeat,
-      },
-    }
-  }
-  const pinReferenceEntries = Object.entries(
-    model.ibis_pin_name_to_reference_source_port_ids ?? {},
-  )
-  const selectedReferences = pinReferenceEntries.filter(
-    ([pin]) => pin in pinMap,
-  )
-  const references: Record<string, IbisReferencePorts> = Object.fromEntries(
-    selectedReferences.map(([pin, refs]) => {
-      const ports: IbisReferencePorts = {
-        pullup: refs.pullup_reference_source_port_id,
-        pulldown: refs.pulldown_reference_source_port_id,
-        powerClamp: refs.power_clamp_reference_source_port_id,
-        groundClamp: refs.ground_clamp_reference_source_port_id,
-      }
-      if (refs.external_reference_source_port_id)
-        ports.external = refs.external_reference_source_port_id
-      return [pin, ports]
-    }),
-  )
-  const packagePolicy: IbisModelDefinition["packagePolicy"] = "vendor"
-  let modelSelections: IbisModelDefinition["modelSelections"]
-  if (model.ibis_pin_name_to_model_name) {
-    const selectedModels = Object.entries(
-      model.ibis_pin_name_to_model_name,
-    ).filter(([pin]) => pin in pinMap)
-    modelSelections = Object.fromEntries(selectedModels)
-  }
-  return {
-    definition: {
-      source: { file: model.ibis_model_asset.project_relative_path },
-      component: model.ibis_component_name,
-      pinMap,
-      modelSelections,
-      references,
-      corner: "typical",
-      packagePolicy,
-    },
-    run: {
-      duration: plan.durationSeconds * MILLISECONDS_PER_SECOND,
-      pinStates,
-      stimuli,
-    },
   }
 }

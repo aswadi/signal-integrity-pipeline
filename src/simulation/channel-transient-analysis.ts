@@ -4,33 +4,18 @@ import type { SourcePortId } from "../board"
 import { type Artifact, rootScope, sha256, snapshot } from "../kernel"
 import type { Capture, Deck, Experiment } from "../model"
 import { type SpiceProbeRow, spiceProbeRows } from "../observation"
-import { invoke, type SolverContext, type SolverRequest } from "../solver"
+import { invoke, type SolverContext } from "../solver"
 import { fail } from "./diagnostics"
-
+import { routedRequest } from "./routed-request"
 import {
   type ReceiverThreshold,
   receiverThreshold,
-  routeWaveformDrawing,
-} from "./waveform-visual"
+} from "./waveform/receiver-threshold"
+import { routeWaveformDrawing } from "./waveform-visual"
 
 /** Driver-port key in the serialized route evidence. */
 interface DeckRouteEvidence {
   from: SourcePortId
-}
-
-/** A solver request with the routed transient's single raw waveform output. */
-type RoutedSolverRequest = SolverRequest & { outputFiles: ["waveform.raw"] }
-
-/** Native batch writes complete ASCII raw vectors for the declarative transient deck. */
-export function routedRequest(
-  compiled: Pick<Deck, "deck">,
-): RoutedSolverRequest {
-  return {
-    solver: "ngspice",
-    files: { "simulation.cir": compiled.deck },
-    args: ["-n", "-b", "-r", "waveform.raw", "simulation.cir"],
-    outputFiles: ["waveform.raw"],
-  }
 }
 
 /** One async step invokes ngspice once and admits only complete real probe waveforms. */

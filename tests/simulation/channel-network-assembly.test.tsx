@@ -6,7 +6,7 @@ import {
   type RoutedStageSolver,
 } from "../../src/pipeline"
 import { ChannelNetworkAssemblySolver } from "../../src/simulation"
-import { routedRequest } from "../../src/simulation/channel-transient-analysis"
+import { routedRequest } from "../../src/simulation/routed-request"
 import { quietDriverIbis } from "../fixtures/routed-visual-fixture"
 import { renderTwoTracePlanInput } from "../fixtures/two-trace-plan-input"
 import Single from "../fixtures/unit-single-ended"

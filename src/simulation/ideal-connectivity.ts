@@ -1,82 +1,21 @@
 import type { CircuitJsonUtilObjects } from "@tscircuit/circuit-json-util"
 import type { SourceTrace } from "circuit-json"
 import { findConnectedNetworks } from "circuit-json-to-connectivity-map"
-import {
-  type PassiveBridge,
-  type SourceNetId,
-  type SourcePortId,
-  sourcePinTies,
-} from "../board"
+import { type PassiveBridge, type SourceNetId, sourcePinTies } from "../board"
 import type { Contact } from "../model"
-import {
-  buildConnectionGraph,
-  type ConnectionGraph,
-  findConnectionBridges,
-  findConnectionPath,
-} from "./connection-paths"
+import { buildConnectionGraph } from "./connections/build-connection-graph"
+import { buildPhysicalTraceGraph } from "./connections/build-physical-trace-graph"
+import type { ConnectionGraph } from "./connections/connection-graph"
+import { failShortedTrace } from "./connections/fail-shorted-trace"
+import { findConnectionBridges } from "./connections/find-connection-bridges"
+import { findConnectionPath } from "./connections/find-connection-path"
+import { getIdealGroupId } from "./connections/get-ideal-group-id"
+import { groupConnectedVertices } from "./connections/group-connected-vertices"
+import type { IdealGroups } from "./connections/ideal-groups"
+import type { SourceContactId } from "./connections/source-contact-id"
+import { validateChannelBridge } from "./connections/validate-channel-bridge"
 import { fail } from "./diagnostics"
-
-import {
-  buildPhysicalTraceGraph,
-  connectTraces,
-  type TraceConnection,
-  validateChannelBridge,
-} from "./trace-connections"
-
-/** Source IDs which may resolve to a SPICE node name. */
-export type SourceContactId = SourcePortId | SourceNetId
-
-/** Each source port or net's representative under ideal connectivity. */
-export type IdealGroups = ReadonlyMap<SourceContactId, SourceContactId>
-
-/** Each vertex's representative under the specified connections. */
-export type ConnectedGroups<VertexId> = ReadonlyMap<VertexId, VertexId>
-
-/** Use the shared disjoint sets to give every group a representative. */
-export function groupConnectedVertices<VertexId extends string>(
-  connections: VertexId[][],
-): ConnectedGroups<VertexId> {
-  const networks = Object.values(
-    findConnectedNetworks(connections),
-  ) as VertexId[][]
-  return new Map(
-    networks.flatMap((members) =>
-      members.map((id) => [id, members[0]] as const),
-    ),
-  )
-}
-
-/** Resolve a source contact to its group, retaining the contact when it is isolated. */
-export function getIdealGroupId({
-  groups,
-  sourcePortId,
-}: {
-  groups: IdealGroups
-  sourcePortId: SourcePortId
-}): SourceContactId {
-  return groups.get(sourcePortId) ?? sourcePortId
-}
-
-/** Report an extracted trace that has an ideal connection between its contacts. */
-export function failShortedTrace({
-  contacts,
-  reason,
-}: {
-  contacts: Contact
-  reason: string
-}): never {
-  return fail(
-    "channel_short",
-    `${contacts.sourceTraceId}: ${contacts.fromSourcePortId} and ${contacts.toSourcePortId} ${reason}`,
-    {
-      subjects: [
-        contacts.sourceTraceId,
-        contacts.fromSourcePortId,
-        contacts.toSourcePortId,
-      ].map((id) => ({ kind: "record", id })),
-    },
-  )
-}
+import { connectTraces, type TraceConnection } from "./trace-connections"
 
 /** Net identifiers spanning distinct extracted trace contacts. */
 type SplitSourceNetIds = ReadonlySet<SourceNetId>

@@ -1,11 +1,11 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import { causalLossPoles } from "../../../src/extraction"
+import { causalLossPoles } from "../../../../src/extraction"
 import {
   dielectricPole,
   peakAcCurrents,
-} from "../../fixtures/dielectric-pole-ac"
-import { ngspiceAvailable } from "../../support/golden-checks"
+} from "../../../fixtures/dielectric-pole-ac"
+import { ngspiceAvailable } from "../../../support/golden-checks"
 
 test.skipIf(!ngspiceAvailable())(
   "a pure difference coupling draws no common-mode current",
