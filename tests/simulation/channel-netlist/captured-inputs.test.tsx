@@ -1,12 +1,12 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { ChannelNetlistSolver } from "../../../src/simulation"
-import { renderTwoTraceNetlistInput } from "../../fixtures/channel-netlist"
+import { renderTwoTraceExperiment } from "../../fixtures/channel-netlist"
 import { routedVisualIbis } from "../../fixtures/routed-visual-fixture"
 import { inverterModelPath } from "../../fixtures/two-trace-plan-input"
 
 test("captures inputs once and replays them with an unused invalid IBIS asset", async () => {
-  const original = await renderTwoTraceNetlistInput()
+  const original = await renderTwoTraceExperiment()
   const experiment = original.circuitJson.find(
     (record) => record.type === "simulation_experiment",
   )
@@ -58,18 +58,20 @@ test("captures inputs once and replays them with an unused invalid IBIS asset", 
   solver.solve()
 
   const output = solver.getOutput()
-  const { value, artifacts } = output
+  const artifacts = solver.getArtifacts()
+  const netlist = output.netlist!
   const baseline = new ChannelNetlistSolver(original)
   baseline.solve()
-  assert.deepEqual(output, baseline.getOutput())
+  assert.deepEqual(netlist, baseline.getOutput().netlist)
+  assert.deepEqual(artifacts, baseline.getArtifacts())
   const frozen = [
     output,
-    value,
-    value.circuitJson[0],
-    value.receiverPaths[0],
-    value.receiverPaths,
-    value.nodeMap,
-    value.models[0].spicePinMapping,
+    netlist,
+    output.circuitJson[0],
+    output.receiverPaths[0],
+    output.receiverPaths,
+    netlist.nodeMap,
+    netlist.models[0].spicePinMapping,
     artifacts,
     ...artifacts,
   ]
@@ -77,5 +79,6 @@ test("captures inputs once and replays them with an unused invalid IBIS asset", 
 
   const replay = new ChannelNetlistSolver(captured)
   replay.solve()
-  assert.deepEqual(replay.getOutput(), output)
+  assert.deepEqual(replay.getOutput().netlist, netlist)
+  assert.deepEqual(replay.getArtifacts(), artifacts)
 })

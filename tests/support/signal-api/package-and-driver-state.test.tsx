@@ -9,7 +9,7 @@ import {
 } from "../../../src/simulation"
 import { readSignalApiModels } from "../../fixtures/signal-api"
 import {
-  plannedBindings,
+  plannedExperiment,
   prepareChannelSimulations,
   renderSignals,
 } from "../../fixtures/signal-render"
@@ -26,7 +26,7 @@ test("keeps vendor parasitics and rejects disabling an output-only driver", asyn
     /has no disabled state/,
   )
   const circuit = await renderSignals({ tree: <Single pattern="0" /> })
-  const bindings = plannedBindings({
+  const bindings = plannedExperiment({
     circuitJson: circuit,
     ibisSources: ibis,
   })
@@ -44,7 +44,7 @@ test("keeps vendor parasitics and rejects disabling an output-only driver", asyn
   })
   const [compiled] = compileBuffers({
     validated: validated.value,
-    plans: declarations.plans,
+    plans: declarations.experiments,
     define: modelRunDefinition,
   })
   for (const model of compiled) {

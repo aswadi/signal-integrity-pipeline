@@ -41,6 +41,7 @@ test.skipIf(!process.env.IBIS_MODEL_DIR)(
     })
     solver.solveUntilStage("ChannelTransientAnalysisSolver")
     const result = solver.stageOutput("ChannelNetworkAssemblySolver").value[0]
+      .deck!
     assert.equal(
       result.probes.length,
       3,

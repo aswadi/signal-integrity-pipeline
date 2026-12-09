@@ -191,6 +191,7 @@ async function stages({
     }
   }
   const compiled = root.stageOutput("ChannelNetworkAssemblySolver").value[0]
+    .deck!
   await writeFile(
     join(output, `${name}.evidence.json`),
     JSON.stringify(compiled.evidence),

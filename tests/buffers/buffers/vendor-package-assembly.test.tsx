@@ -9,7 +9,7 @@ import {
   generalDeclarations,
   modelRunDefinition,
 } from "../../../src/simulation"
-import { plannedBindings, renderSignals } from "../../fixtures/signal-render"
+import { plannedExperiment, renderSignals } from "../../fixtures/signal-render"
 import Differential from "../../fixtures/unit-differential"
 import Single from "../../fixtures/unit-single-ended"
 
@@ -79,7 +79,7 @@ async function fixture(
     board = <Differential />
   }
   const bytes = await readFile(`${modelDir}/${file}`)
-  const bindings = plannedBindings({
+  const bindings = plannedExperiment({
     circuitJson: await renderSignals({ tree: board }),
     ibisSources: { [`models/${file}`]: bytes },
   })
@@ -104,7 +104,7 @@ test("ideal die rails preserve every pin package at the typical corner", async (
     })
     const [models] = compileBuffers({
       validated,
-      plans: declarations.plans,
+      plans: declarations.experiments,
       define: modelRunDefinition,
       // Compare the package wiring against the raw converter output.
       ibisSwitchingCoefficientTolerance: 0,

@@ -2,11 +2,11 @@ import { BaseSolver } from "@tscircuit/solver-utils"
 import type { GraphicsObject } from "graphics-debug"
 import type { SourcePortId } from "../board"
 import { type Produced, rootScope, sha256, snapshot } from "../kernel"
-import type { Experiment } from "../model"
+import type { Deck, Experiment } from "../model"
 import { type SpiceProbeRow, spiceProbeRows } from "../observation"
 import { invoke, type SolverContext, type SolverRequest } from "../solver"
 import { fail } from "./diagnostics"
-import type { RoutedCapture, RoutedDeck } from "./route-inputs"
+import type { RoutedCapture } from "./route-inputs"
 import { type ReceiverThreshold, routeWaveformDrawing } from "./waveform-visual"
 
 /** Driver-port key in the serialized route evidence. */
@@ -16,7 +16,7 @@ interface DeckRouteEvidence {
 
 /** The compiled deck and injected engine capabilities for a routed transient. */
 export interface RouteTransientInput {
-  compiled: RoutedDeck
+  compiled: Deck
   artifactPrefix: string
   context: SolverContext
   board?: Pick<Experiment, "circuitJson" | "scope">
@@ -28,7 +28,7 @@ type RoutedSolverRequest = SolverRequest & { outputFiles: ["waveform.raw"] }
 
 /** Native batch writes complete ASCII raw vectors for the declarative transient deck. */
 export function routedRequest(
-  compiled: Pick<RoutedDeck, "deck">,
+  compiled: Pick<Deck, "deck">,
 ): RoutedSolverRequest {
   return {
     solver: "ngspice",
@@ -143,7 +143,7 @@ function validateCoverage({
   compiled,
   rows,
 }: {
-  compiled: RoutedDeck
+  compiled: Deck
   rows: SpiceProbeRow[]
 }): void {
   const toleranceSeconds = compiled.durationSeconds * TRANSIENT_TIME_TOLERANCE
@@ -171,7 +171,7 @@ function completedCapture({
   compiled,
   rows,
 }: {
-  compiled: RoutedDeck
+  compiled: Deck
   rows: SpiceProbeRow[]
 }): RoutedCapture {
   return snapshot<RoutedCapture>({

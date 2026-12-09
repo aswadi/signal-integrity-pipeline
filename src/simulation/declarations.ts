@@ -1,4 +1,4 @@
-import type { Control } from "../model"
+import type { Control, Probe } from "../model"
 /* eslint-disable local/max-file-lines -- Experiment declaration checks share Circuit JSON and IBIS plan types. */
 // Experiment declarations and IBIS run definitions.
 
@@ -20,12 +20,7 @@ import {
 } from "./routed-contacts"
 import { type CircuitNodesInput, resolveRoutedNodes } from "./routed-nodes"
 import { transmittedBits } from "./stimulus"
-import type {
-  Declarations,
-  PipelineIbisModel,
-  SimulationPlan,
-  VoltageProbePlan,
-} from "./types"
+import type { Declarations, PipelineIbisModel } from "./types"
 
 /** One second contains this many milliseconds. */
 const MILLISECONDS_PER_SECOND = 1000
@@ -231,8 +226,8 @@ export function generalDeclarations({
       "This PCB backend supports unswept transient experiments only",
     )
   const ids = new Set<string>()
-  const plans: SimulationPlan[] = experiments.map(
-    (experiment): SimulationPlan => {
+  const resolved: Declarations["experiments"] = experiments.map(
+    (experiment): Declarations["experiments"][number] => {
       const id = experiment.simulation_experiment_id
       if (!id || ids.has(id))
         fail("simulation_experiment", "Experiment IDs must be unique")
@@ -427,7 +422,7 @@ export function generalDeclarations({
         .filter((e) =>
           subcircuits.within({ inner: e.subcircuit_id, outer: scope }),
         )
-        .map((probe, i): VoltageProbePlan => {
+        .map((probe, i): Probe => {
           const signal =
             probe.signal_input_source_port_id ??
             probe.signal_input_source_net_id
@@ -468,13 +463,10 @@ export function generalDeclarations({
         )
 
       return {
-        simulationExperimentId: id,
-        name: experiment.name,
-        subcircuitId: scope,
+        id,
         durationSeconds,
         startTimeSeconds,
         maxStepSeconds,
-        experiment,
         states: states.map((state) => ({ ...state })),
         stimuli,
         probes,
@@ -483,12 +475,14 @@ export function generalDeclarations({
     },
   )
   const usedModelIds = new Set(
-    plans.flatMap((plan) => plan.models.map((model) => model.pipelineId)),
+    resolved.flatMap(({ models }) =>
+      models.map(({ pipelineId }) => pipelineId),
+    ),
   )
   return {
     models: models.filter((model) => usedModelIds.has(model.pipelineId)),
     nodes,
-    plans,
+    experiments: resolved,
     ports,
   }
 }
@@ -502,7 +496,10 @@ export function modelRunDefinition({
   plan,
 }: {
   model: PipelineIbisModel
-  plan: Pick<SimulationPlan, "durationSeconds" | "states" | "stimuli">
+  plan: Pick<
+    Declarations["experiments"][number],
+    "durationSeconds" | "states" | "stimuli"
+  >
 }): ModelRunDefinition {
   const pinMap = model.ibis_pin_name_to_source_port_id
   const selected = new Set(Object.values(pinMap))

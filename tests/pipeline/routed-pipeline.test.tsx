@@ -7,18 +7,14 @@ import { TwoTraceBoard } from "../../examples/routed/two-trace-board"
 import type { CircuitJson } from "../../src/board"
 import { boardPictureView } from "../../src/board/board-picture"
 import { sha256 } from "../../src/kernel"
-import type { Board } from "../../src/model"
+import type { Board, Experiment } from "../../src/model"
 import { formatSpiceVectors } from "../../src/observation"
 import {
   RoutedPipelineSolver,
   type RoutedStageSolver,
   routedStages,
 } from "../../src/pipeline"
-import {
-  ChannelNetworkAssemblySolver,
-  type RoutedDeck,
-  type RouteNetworkInput,
-} from "../../src/simulation"
+import { ChannelNetworkAssemblySolver } from "../../src/simulation"
 import type { SolverContext } from "../../src/solver"
 import {
   driverWeights,
@@ -54,23 +50,19 @@ test.skipIf(!process.env.IBIS_MODEL_DIR)(pinnedDeck, async () => {
     refinement: 1,
   }
   const networkStage = solver.getSolver<
-    RoutedStageSolver<RouteNetworkInput, RoutedDeck>
+    RoutedStageSolver<Experiment, Experiment>
   >("ChannelNetworkAssemblySolver")!
   const [[networkInput]] = networkStage.getConstructorParams()
   const network = new ChannelNetworkAssemblySolver({
     ...networkInput,
-    channelNetlist: {
-      ...networkInput.channelNetlist,
-      plan: {
-        ...networkInput.channelNetlist.plan,
-        durationSeconds: 4e-9,
-        maxStepSeconds: 1e-11,
-      },
+    timing: {
+      ...options,
+      durationSeconds: 4e-9,
+      maxStepSeconds: 1e-11,
     },
-    options,
   })
   network.solve()
-  const result = network.getOutput().value
+  const result = network.getOutput().deck!
   assert.equal(result.evidence.geometry_wires, 2)
   assert.equal(result.evidence.sections, 1)
   assert.equal(Buffer.byteLength(result.deck), 20610)
@@ -302,10 +294,10 @@ testWithInverter("driver lead-in fits the default capture", async () => {
   const solver = new RoutedPipelineSolver({ input, context: synthetic })
   solver.solveUntilStage("ChannelTransientAnalysisSolver")
   assert.equal(
-    solver.stageOutput("ChannelNetlistSolver").value[0].plan.durationSeconds,
+    solver.stageOutput("ChannelNetlistSolver").value[0].timing.durationSeconds,
     40e-9,
   )
-  const deck = solver.stageOutput("ChannelNetworkAssemblySolver").value[0]
+  const deck = solver.stageOutput("ChannelNetworkAssemblySolver").value[0].deck!
   assert.equal(
     sha256(withPinnedPackageText(deck.deck)),
     "f4b8cfcc5e8c84885d136ccc6431b887ff3f86175f19b0b4a61b2008df849b2d",
@@ -319,7 +311,8 @@ testWithInverter("driver lead-in fits the default capture", async () => {
   assert.equal(
     sha256(
       withPinnedPackageText(
-        unthinned.stageOutput("ChannelNetworkAssemblySolver").value[0].deck,
+        unthinned.stageOutput("ChannelNetworkAssemblySolver").value[0].deck!
+          .deck,
       ),
     ),
     "15d46941e9ad38e8c303d05a4eeeb279a920cc9f3fd251da1e1d6b44044ced79",

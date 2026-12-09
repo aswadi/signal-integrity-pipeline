@@ -25,16 +25,16 @@ import {
   withRouteDrawing,
 } from "../board"
 import {
-  type Produced,
+  type Artifact,
   rootScope,
   type Snapshot,
   sha256,
   snapshot,
 } from "../kernel"
+import type { Deck, Experiment } from "../model"
 import { branchSaves } from "./branch-saves"
 import { routedRequest } from "./channel-transient-analysis"
 import { namespaceSpice } from "./netlist"
-import type { RoutedDeck, RouteNetworkInput } from "./route-inputs"
 import {
   type RouteContactKey,
   type RouteLadder,
@@ -69,12 +69,13 @@ const MINIMUM_DRAWN_COUPLING = 0.01
 /** Physical node identity, coupled ladders, corrections and the single deck assembly. */
 export class ChannelNetworkAssemblySolver extends BaseSolver {
   override MAX_ITERATIONS = Infinity
-  private steps?: Generator<void, Produced<RoutedDeck>>
-  private output?: Produced<RoutedDeck>
+  private steps?: Generator<void, Deck>
+  private output?: Experiment
+  private artifacts: readonly Artifact[] = []
   private ladder?: RouteLadder
   private obliqueRecords: ReturnType<typeof routeOblique>["records"] = []
   /** Completed geometry, fields and the channel netlist are immutable input snapshots. */
-  constructor(private readonly input: RouteNetworkInput) {
+  constructor(private readonly input: Experiment) {
     super()
   }
   /** Build one route run; the last step assembles the coupled energies and deck. */
@@ -87,23 +88,41 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
       maximumCellDelaySeconds: this.ladder?.maximumDelaySeconds ?? 0,
     }
     if (!result.done) return
-    this.output = result.value
+    this.output = Object.freeze({ ...this.input, deck: result.value })
     this.solved = true
   }
   /** Preserve the original compiler's exact node and SPICE ordering. */
-  private *build(): Generator<void, Produced<RoutedDeck>> {
+  private *build(): Generator<void, Deck> {
     const {
+      id,
       copper: geometry,
       scope,
-      extracted,
-      channelNetlist,
-      options,
-      materials,
+      rlgc: extracted,
+      netlist: channelNetlist,
+      timing,
+      controls,
+      receiverPaths,
     } = this.input
-    const { models, receiverPaths, plan } = channelNetlist
-    const { durationSeconds, maxStepSeconds: stepSeconds } = plan
-    const probes = [...plan.probes]
-    const circuit = cloneCircuitJson(channelNetlist.circuitJson)
+    if (!geometry) throw new Error(`Experiment ${id} is missing copper`)
+    if (!extracted) throw new Error(`Experiment ${id} is missing rlgc`)
+    if (!channelNetlist) throw new Error(`Experiment ${id} is missing netlist`)
+    const {
+      fastestEdgeSeconds,
+      durationSeconds,
+      maxStepSeconds: stepSeconds,
+      refinement,
+      panels,
+      currentToleranceA,
+      cellsPerRise,
+    } = timing
+    if (durationSeconds === undefined)
+      throw new Error(`Experiment ${id} is missing timing.durationSeconds`)
+    if (stepSeconds === undefined)
+      throw new Error(`Experiment ${id} is missing timing.maxStepSeconds`)
+    const { models } = channelNetlist
+    const { materials } = extracted
+    const probes = [...channelNetlist.probes]
+    const circuit = cloneCircuitJson(this.input.circuitJson)
     const db = cju(circuit)
     const ports = db.pcb_port.list()
     const aliases: string[] = []
@@ -152,14 +171,14 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
       .some((source) => !source.is_dc_source && source.wave_shape === "square")
     let lowestFrequency = 0
     if (!hasSquareWave)
-      lowestFrequency = lowestStimulusFrequencyHz(plan.stimuli)
+      lowestFrequency = lowestStimulusFrequencyHz(controls[id]?.stimuli ?? [])
     const steps = routeLadderSteps({
       extracted,
       endpoint,
-      riseSeconds: options.fastestEdgeSeconds,
+      riseSeconds: fastestEdgeSeconds,
       lowestStimulusFrequencyHz: lowestFrequency,
-      refinement: options.refinement,
-      cellsPerRise: options.cellsPerRise,
+      refinement,
+      cellsPerRise,
     })
     let result = steps.next()
     while (!result.done) {
@@ -175,7 +194,7 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
       ladder,
       scope,
       materials,
-      panels: options.panels,
+      panels,
     })
     const transitions = routeTransitions({
       circuit,
@@ -184,8 +203,7 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
       endpoint,
       groundPort: channelNetlist.groundSourcePortId,
     })
-    const currentTolerance =
-      options.currentToleranceA ?? DEFAULT_CURRENT_TOLERANCE
+    const currentTolerance = currentToleranceA ?? DEFAULT_CURRENT_TOLERANCE
     const convergence = `klu reltol=${RELATIVE_TOLERANCE} abstol=${currentTolerance} vntol=${VOLTAGE_TOLERANCE}`
     const integration = `method=gear maxord=${GEAR_MAX_ORDER} pivrel=${PIVOT_TOLERANCE}`
     const lines = [
@@ -363,7 +381,6 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
         ],
       ]),
     )
-    const { fastestEdgeSeconds, ...networkOptions } = options
     const evidence = {
       endpoint_nodes: endpointNodes,
       probes,
@@ -372,7 +389,10 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
       mask_thickness_source: maskThicknessSource,
       options: {
         riseSeconds: fastestEdgeSeconds,
-        ...networkOptions,
+        refinement,
+        panels,
+        currentToleranceA,
+        cellsPerRise,
         stepSeconds,
         durationSeconds,
       },
@@ -456,9 +476,8 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
     this.obliqueRecords = oblique.records
     const deck = `${lines.join("\n")}\n`
     const request = routedRequest({ deck })
-    const compiled = snapshot<RoutedDeck>({
-      simulationPcbTransientChannelSimulationId:
-        this.input.simulationPcbTransientChannelSimulationId,
+    const compiled = snapshot<Deck>({
+      simulationPcbTransientChannelSimulationId: id,
       name: this.input.name,
       deck,
       requestSha256: sha256(JSON.stringify(request)),
@@ -470,16 +489,20 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
     const artifactScope = rootScope("simulation").child(
       this.input.artifactPrefix,
     )
-    const artifacts = [
+    this.artifacts = [
       artifactScope.text("simulation.cir", deck),
       artifactScope.json("evidence.json", evidence),
     ]
-    return { value: compiled, artifacts }
+    return compiled
   }
   /** No partial deck can be executed. */
-  override getOutput(): Produced<RoutedDeck> {
+  override getOutput(): Experiment {
     if (!this.output) throw new Error("Route network is incomplete")
     return this.output
+  }
+  /** Files emitted by ladder and deck assembly. */
+  getArtifacts(): readonly Artifact[] {
+    return this.artifacts
   }
   /** Input snapshots only. */
   override getConstructorParams(): ConstructorParameters<
@@ -493,8 +516,9 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
    * copper, and every modelled via with the shared glyph.
    */
   override visualize(): GraphicsObject {
-    const { copper: geometry, scope, extracted, channelNetlist } = this.input
-    const circuit = cloneCircuitJson(channelNetlist.circuitJson)
+    const { copper: geometry, scope, rlgc: extracted, circuitJson } = this.input
+    const circuit = cloneCircuitJson(circuitJson)
+    if (!geometry || !extracted) return routeBoardDrawing({ circuit, scope })
     const view = routeView({ circuit, scope })
     let drawing = routeBoardDrawing({ circuit, scope })
     let built: Set<number> | undefined
@@ -616,7 +640,7 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
         strokeWidth: view.unit * 0.3,
       })
     }
-    const records = this.output?.value.evidence.transitions
+    const records = this.output?.deck?.evidence.transitions
     let transitions: Record<string, unknown>[] = []
     if (Array.isArray(records)) transitions = records
     const physical = new Map(
@@ -699,7 +723,7 @@ function routedNode({
   nodeMap,
   id,
 }: {
-  nodeMap: RouteNetworkInput["channelNetlist"]["nodeMap"]
+  nodeMap: NonNullable<Experiment["netlist"]>["nodeMap"]
   id: SourcePortId
 }): string {
   const node = nodeMap[id]
@@ -719,7 +743,7 @@ function createRouteEndpoint({
   scope,
   known,
 }: {
-  scope: RouteNetworkInput["scope"]
+  scope: Experiment["scope"]
   known: ReadonlyMap<RouteContactKey, string>
 }): RouteEndpoint {
   const nodes = new Map(known)

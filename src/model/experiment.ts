@@ -8,8 +8,10 @@ import type { Channel } from "./channel"
 import type { Contact } from "./contact"
 import type { Control } from "./control"
 import type { Copper } from "./copper"
+import type { Deck } from "./deck"
 import type { Dielectric } from "./dielectric"
 import type { Modeling } from "./modeling"
+import type { Netlist } from "./netlist"
 import type { Rlgc } from "./rlgc"
 import type { Scope } from "./scope"
 
@@ -27,6 +29,12 @@ export interface Experiment {
   readonly timing: {
     readonly fastestEdgeSeconds: number
     readonly refinement: number
+    readonly panels?: number
+    readonly currentToleranceA?: number
+    readonly cellsPerRise?: number
+    readonly durationSeconds?: number
+    readonly startTimeSeconds?: number
+    readonly maxStepSeconds?: number
   }
   readonly warnings: readonly string[]
   readonly artifactPrefix: string
@@ -36,4 +44,6 @@ export interface Experiment {
   readonly panelsPerEdge?: number
   readonly copper?: Copper
   readonly rlgc?: Rlgc
+  readonly netlist?: Netlist
+  readonly deck?: Deck
 }

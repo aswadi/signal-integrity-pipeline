@@ -3,11 +3,11 @@ import assert from "node:assert/strict"
 import * as buffers from "../../../src/buffers"
 import { sha256 } from "../../../src/kernel"
 import { ChannelNetlistSolver } from "../../../src/simulation"
-import { renderTwoTraceNetlistInput } from "../../fixtures/channel-netlist"
+import { renderTwoTraceExperiment } from "../../fixtures/channel-netlist"
 import { routedVisualIbis } from "../../fixtures/routed-visual-fixture"
 
 test("uses the lowered timing while compiling one buffer per step", async () => {
-  const input = await renderTwoTraceNetlistInput()
+  const input = await renderTwoTraceExperiment()
   assert(!/copperScope|traceContacts/.test(Object.keys(input.modeling).join()))
   const [experimentId, control] = Object.entries(input.controls)[0]
   const [driver, ...otherStimuli] = control.stimuli
@@ -54,8 +54,8 @@ test("uses the lowered timing while compiling one buffer per step", async () => 
   assert.equal(solver.solved, true)
   assert.equal(solver.iterations, 4)
   const output = solver.getOutput()
-  assert.equal(output.value.models.length, 4)
-  const [model] = output.value.models
+  assert.equal(output.netlist!.models.length, 4)
+  const [model] = output.netlist!.models
   const [compiled] = assemble.mock.calls[0][0].models
   assert.deepEqual(Object.keys(model).sort(), [
     "metadata",
@@ -70,14 +70,19 @@ test("uses the lowered timing while compiling one buffer per step", async () => 
   assert.deepEqual(model.metadata, compiled.metadata)
   assert.deepEqual(model.warnings, compiled.warnings)
   assert.deepEqual(model.sourceEvidence, compiled.sourceEvidence)
-  assert.equal(output.value.plan.startTimeSeconds, timing.start_time_ms / 1000)
-  assert.equal(output.value.plan.durationSeconds, timing.end_time_ms / 1000)
-  assert.equal(output.value.plan.maxStepSeconds, timing.time_per_step / 1000)
-  const modelIds = output.value.plan.models.map(({ pipelineId }) => pipelineId)
+  assert.equal(output.timing.startTimeSeconds, timing.start_time_ms / 1000)
+  assert.equal(output.timing.durationSeconds, timing.end_time_ms / 1000)
+  assert.equal(output.timing.maxStepSeconds, timing.time_per_step / 1000)
+  const modelIds = output.netlist!.models.map(
+    ({ sourceEvidence }) => sourceEvidence.simulationIbisModelId,
+  )
   const prefix = input.artifactPrefix
   const assemblyPath = `${prefix}/native-ibis-assembly.json`
   assert.deepEqual(
-    output.artifacts.map(({ owner, path }) => `${owner}:${path}`).toSorted(),
+    solver
+      .getArtifacts()
+      .map(({ owner, path }) => `${owner}:${path}`)
+      .toSorted(),
     [
       ...modelIds.map((id) => `buffers:${prefix}/inputs/ibis/${id}.ibs`),
       `buffers:${prefix}/vendor-sources.json`,
@@ -85,7 +90,9 @@ test("uses the lowered timing while compiling one buffer per step", async () => 
       `simulation:${prefix}/electrical-node-map.json`,
     ].toSorted(),
   )
-  const assembly = output.artifacts.find(({ path }) => path === assemblyPath)
+  const assembly = solver
+    .getArtifacts()
+    .find(({ path }) => path === assemblyPath)
   assert.ok(assembly)
   const entries: buffers.AssemblyEntry[] = JSON.parse(assembly.body)
   assert.deepEqual(

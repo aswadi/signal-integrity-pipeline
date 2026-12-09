@@ -1,4 +1,4 @@
-import type { Control } from "../model"
+import type { Control, Probe } from "../model"
 // Declaration and plan shapes the routed bindings and deck consume.
 
 import type { SourcePort } from "circuit-json"
@@ -28,31 +28,18 @@ export interface CircuitNodes {
 export type PipelineIbisModel = Snapshot<SimulationIbisModel> & {
   pipelineId: string
 }
-export interface VoltageProbePlan {
-  simulationVoltageProbeId: string
-  name: string
-  column: number
-  signalSourceId: SourcePortId | SourceNetId
-  referenceSourceId: SourcePortId | SourceNetId | null
-  signalNode: string
-  referenceNode: string
-}
-export interface SimulationPlan extends Control {
-  simulationExperimentId: string
-  name: string
-  subcircuitId: string | null
-  durationSeconds: number
-  startTimeSeconds: number
-  maxStepSeconds: number
-  experiment: Snapshot<SimulationExperiment>
-  probes: VoltageProbePlan[]
-  models: PipelineIbisModel[]
-}
-/** Today's generalDeclarations return value. `models` holds only models some plan uses, in declaration order. */
+/** Electrical nodes and validated native declarations in Circuit JSON order. */
 export interface Declarations {
   models: PipelineIbisModel[]
   nodes: CircuitNodes
-  plans: SimulationPlan[]
+  experiments: (Control & {
+    id: SimulationExperiment["simulation_experiment_id"]
+    durationSeconds: number
+    startTimeSeconds: number
+    maxStepSeconds: number
+    probes: Probe[]
+    models: PipelineIbisModel[]
+  })[]
   ports: ReadonlyMap<SourcePortId, SourcePort>
 }
 

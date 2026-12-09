@@ -138,7 +138,7 @@ try {
       console.log("Completed", name, timings[name], solver.stats)
       if (name === "ChannelNetworkAssemblySolver") {
         const compiled = root.stageOutput("ChannelNetworkAssemblySolver")
-          .value[0]
+          .value[0].deck!
         await writeFile(
           join(output, "evidence.json"),
           JSON.stringify(compiled.evidence),

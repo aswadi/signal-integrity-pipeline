@@ -60,7 +60,7 @@ export function prepareChannelSimulations({
 }
 
 /** Gets the first planned experiment through the public solver. */
-export function plannedBindings({
+export function plannedExperiment({
   circuitJson,
   ibisSources,
 }: {

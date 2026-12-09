@@ -5,7 +5,7 @@ import type { AssemblyEntry } from "../../../src/buffers"
 import { ChannelNetlistSolver } from "../../../src/simulation"
 import { fixturePortId } from "../../fixtures/channel-netlist"
 import { differentialIbis } from "../../fixtures/routed-visual-fixture"
-import { plannedBindings, renderSignals } from "../../fixtures/signal-render"
+import { plannedExperiment, renderSignals } from "../../fixtures/signal-render"
 import Differential from "../../fixtures/unit-differential"
 
 test("allocates distinct SPICE nodes for each leg of a routed differential channel", async () => {
@@ -13,15 +13,16 @@ test("allocates distinct SPICE nodes for each leg of a routed differential chann
     tree: <Differential routedTermination />,
     expectedErrors: ["pcb_port_not_connected_error"],
   })
-  const bindings = plannedBindings({
+  const bindings = plannedExperiment({
     circuitJson,
     ibisSources: { "models/sn65hvd72.ibs": differentialIbis },
   })
   const solver = new ChannelNetlistSolver(bindings)
   solver.solve()
 
-  const { value, artifacts } = solver.getOutput()
-  const { models, nodeMap, plan, receiverPaths, groundSourcePortId } = value
+  const { netlist, receiverPaths } = solver.getOutput()
+  const artifacts = solver.getArtifacts()
+  const { models, nodeMap, probes, groundSourcePortId } = netlist!
   const db = cju(circuitJson)
   const power = db.source_net.getWhere({ name: "VCC" })
   assert.ok(power)
@@ -72,8 +73,8 @@ test("allocates distinct SPICE nodes for each leg of a routed differential chann
 
   const signal = positiveLeg[1]
   const reference = negativeLeg[1]
-  assert.equal(plan.probes.length, 1)
-  const [probe] = plan.probes
+  assert.equal(probes.length, 1)
+  const [probe] = probes
   assert.equal(probe.signalSourceId, signal)
   assert.equal(probe.referenceSourceId, reference)
   assert.equal(probe.signalNode, nodeMap[signal])

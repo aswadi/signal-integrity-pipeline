@@ -5,6 +5,7 @@ import type {
   IbisRunConfig,
 } from "@tscircuit/ibis-to-spice"
 import type { SimulationIbisModel } from "../board"
+import type { Netlist } from "../model"
 export interface BufferModeling {
   ibisModelAssetSha256?: Record<string, string>
 }
@@ -21,16 +22,8 @@ export interface ModelRunDefinition {
   run: IbisRunConfig
 }
 
-/** One `vendor-sources.json` entry. Key order is serialized. */
-export interface SourceEvidence {
-  simulationIbisModelId: string
-  ibisModelAsset: SimulationIbisModel["ibis_model_asset"]
-  resolvedFrom: "provided"
-  ibsFile: string
-  sourceSha256: string
-  rawSourceFile: string
-  rawSourceSha256: string
-}
+/** One vendor-sources.json entry. Key order is serialized. */
+export type SourceEvidence = Netlist["models"][number]["sourceEvidence"]
 /** Today's loadModelSource return value. */
 export interface LoadedModelSource {
   text: string

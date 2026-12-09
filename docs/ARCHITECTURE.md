@@ -40,8 +40,8 @@ flowchart LR
   modelSources --> netlist
   sections --> network["simulation: coupled ladders, via and oblique corrections, one deck"]
   fields --> network
-  netlist --> network
-  network --> transient["simulation: independent ngspice transients in bounded batches"]
+  netlist -->|"Experiment with netlist"| network
+  network -->|"Experiment with deck"| transient["simulation: independent ngspice transients in bounded batches"]
   transient --> output["pipeline: planning-order captures and the sealed artifact ledger"]
   plan -->|"no channel simulations"| output
 ```

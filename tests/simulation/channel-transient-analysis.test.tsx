@@ -1,14 +1,12 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
+import type { Deck } from "../../src/model"
 import { formatSpiceVectors } from "../../src/observation"
-import {
-  ChannelTransientAnalysisSolver,
-  type RoutedDeck,
-} from "../../src/simulation"
+import { ChannelTransientAnalysisSolver } from "../../src/simulation"
 import { routedRequest } from "../../src/simulation/channel-transient-analysis"
 import type { RunSolver, SolverResult } from "../../src/solver"
 
-const compiled: RoutedDeck = {
+const compiled: Deck = {
   simulationPcbTransientChannelSimulationId: "test",
   name: "test",
   deck: "test",

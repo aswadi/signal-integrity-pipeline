@@ -1,10 +1,10 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { ChannelNetlistSolver } from "../../../src/simulation"
-import { renderTwoTraceNetlistInput } from "../../fixtures/channel-netlist"
+import { renderTwoTraceExperiment } from "../../fixtures/channel-netlist"
 
 test("marks the netlist failed when conversion fails after the first model", async () => {
-  const input = await renderTwoTraceNetlistInput()
+  const input = await renderTwoTraceExperiment()
   const [, secondModel] = input.circuitJson.filter(
     (record) => record.type === "simulation_ibis_model",
   )

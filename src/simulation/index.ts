@@ -1,6 +1,6 @@
 /**
  * simulation — experiments as declared on the board, the routed deck, and running it in ngspice.
- * Owns: SimulationPlan declaration from simulation_* records (timing, probes, stimuli, pin
+ * Owns: Experiment declarations from simulation_* records (timing, probes, stimuli, pin
  * states), electrical node mapping + ideal sources/passives, the converter run definition per
  * model, the channel netlist (ChannelNetlistSolver), the routed ladder/network deck
  * (ChannelNetworkAssemblySolver), and the live transient (ChannelTransientAnalysisSolver).
@@ -9,15 +9,7 @@
  */
 
 export { branchSaves } from "./branch-saves"
-export {
-  type ChannelNetlist,
-  type ChannelNetlistInput,
-  ChannelNetlistSolver,
-} from "./channel-netlist"
-export {
-  ChannelNetlistStage,
-  type ChannelNetlistStageInput,
-} from "./channel-netlist-stage"
+export { ChannelNetlistSolver } from "./channel-netlist"
 export { ChannelNetworkAssemblySolver } from "./channel-network-assembly"
 export { ChannelTransientAnalysisSolver } from "./channel-transient-analysis"
 export { buildConnectionGraph, findConnectionPath } from "./connection-paths"
@@ -36,12 +28,7 @@ export {
   findReceiverPath,
   type ReceiverGraphs,
 } from "./receiver-paths"
-export type {
-  RouteCompileOptions,
-  RoutedCapture,
-  RoutedDeck,
-  RouteNetworkInput,
-} from "./route-inputs"
+export type { RoutedCapture } from "./route-inputs"
 export { type RouteLadder, routeLadder } from "./route-ladder"
 export { routeOblique } from "./route-oblique"
 export {
@@ -66,8 +53,6 @@ export type {
   Declarations,
   ElectricalSources,
   PipelineIbisModel,
-  SimulationPlan,
-  VoltageProbePlan,
 } from "./types"
 
 export {

@@ -7,16 +7,13 @@ import {
 } from "../../src/board"
 import type { IbisSources } from "../../src/buffers"
 import { Diagnostic } from "../../src/kernel"
+import type { Deck } from "../../src/model"
 import {
   RoutedPipelineSolver,
   routedStages,
   TransientChannelSimulationPlanSolver,
 } from "../../src/pipeline"
-import type {
-  ReceiverThreshold,
-  RoutedCapture,
-  RoutedDeck,
-} from "../../src/simulation"
+import type { ReceiverThreshold, RoutedCapture } from "../../src/simulation"
 import { receiverThreshold } from "../../src/simulation"
 import { readInlineIbis } from "../channel-inspector/ibis-panel"
 import type {
@@ -51,7 +48,7 @@ export interface SimulationRun {
   timestamp: number
   name: string
   simulationId: string
-  compiled: RoutedDeck
+  compiled: Deck
   capture: RoutedCapture
   probes: Record<string, ProbeChannel>
   threshold?: ReceiverThreshold
@@ -303,8 +300,9 @@ export async function runLocalSimulation({
     for (const plan of solver.plannedExperiments())
       for (const warning of plan.warnings)
         log({ stage: "Channel plan", level: "Warning", message: warning })
-    const { models, receiverPaths } = solver.stageOutput("ChannelNetlistSolver")
-      .value[0]
+    const { netlist, receiverPaths } = solver.stageOutput(
+      "ChannelNetlistSolver",
+    ).value[0]
     log({
       stage: "Capture",
       level: "OK",
@@ -318,7 +316,7 @@ export async function runLocalSimulation({
       probes: capturedChannels({ circuit: input.circuit, simulation }),
       threshold: receiverThreshold({
         ibisSources: problem.ibisSources,
-        models,
+        models: netlist!.models,
         receivers: new Set(
           receiverPaths.map(({ toSourcePortId }) => toSourcePortId),
         ),

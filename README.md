@@ -167,7 +167,7 @@ flowchart TD
   s1 --> s4["4. Allocate SPICE nodes and compile one IBIS model per step with fewer switching breakpoints<br/><small>buffers, simulation</small>"]
   s2 --> s5["5. Assemble delay-bounded coupled ladders with via and oblique corrections into one deck<br/><small>simulation</small>"]
   s3 --> s5
-  s4 --> s5
+  s4 -->|"Experiment with netlist"| s5
   s5 --> s6["6. Run transients in bounded batches and admit only complete probe vectors<br/><small>simulation</small>"]
   s6 <-->|"RunSolver"| ng{{"ngspice"}}
   s6 --> out[/"Captures + deck and evidence artifacts"/]

@@ -19,8 +19,8 @@ import {
 } from "../board"
 import type { IbisSources } from "../buffers"
 import { sha256 } from "../kernel"
-import type { Experiment } from "../model"
-import type { ChannelNetlist } from "./channel-netlist"
+import type { Experiment, Netlist } from "../model"
+
 import type { RoutedCapture } from "./route-inputs"
 import type { StringOffsets } from "./spice-header"
 
@@ -195,7 +195,7 @@ export function receiverThreshold({
   receivers,
 }: {
   ibisSources: IbisSources
-  models: ChannelNetlist["models"]
+  models: Netlist["models"]
   receivers: ReadonlySet<SourcePortId>
 }): ReceiverThreshold | undefined {
   const texts = Object.values(ibisSources).map((bytes) => {

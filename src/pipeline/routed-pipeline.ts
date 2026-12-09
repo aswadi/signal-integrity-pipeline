@@ -24,15 +24,13 @@ import {
   type Snapshot,
   snapshot,
 } from "../kernel"
-import type { Board, Experiment } from "../model"
+import type { Board, Deck, Experiment, Netlist } from "../model"
 import { TransmissionLineRlgcSolver } from "../rlgc"
 import {
-  type ChannelNetlist,
-  ChannelNetlistStage,
+  ChannelNetlistSolver,
   ChannelNetworkAssemblySolver,
   ChannelTransientAnalysisSolver,
   type RoutedCapture,
-  type RoutedDeck,
   receiverThreshold,
 } from "../simulation"
 import type { SolverContext } from "../solver"
@@ -84,56 +82,35 @@ export const routedStages = [
   ),
   definePipelineStep(
     "ChannelNetlistSolver",
-    routedStage(ChannelNetlistStage),
+    routedStage(ChannelNetlistSolver),
     (p: RoutedPipelineSolver) => [
-      p.plannedExperiments().map((plan) => ({
-        ...plan,
-        board: { copperScope: plan.scope },
-      })),
+      p.stageOutput("TransmissionLineRlgcSolver").value,
     ],
   ),
   definePipelineStep(
     "ChannelNetworkAssemblySolver",
     routedStage(ChannelNetworkAssemblySolver),
-    (p: RoutedPipelineSolver) => [
-      p.plannedExperiments().map((plan, i) => ({
-        simulationPcbTransientChannelSimulationId: plan.id,
-        name: plan.name,
-        copper: p.stageOutput("TransmissionLineRlgcSolver").value[i].copper!,
-        scope: plan.scope,
-        extracted: p.stageOutput("TransmissionLineRlgcSolver").value[i].rlgc!,
-        channelNetlist: p.stageOutput("ChannelNetlistSolver").value[i],
-        materials: p.stageOutput("TransmissionLineRlgcSolver").value[i].rlgc!
-          .materials,
-        options: plan.timing,
-        warnings: plan.warnings,
-        artifactPrefix: plan.artifactPrefix,
-      })),
-    ],
+    (p: RoutedPipelineSolver) => [p.stageOutput("ChannelNetlistSolver").value],
   ),
   definePipelineStep(
     "ChannelTransientAnalysisSolver",
     RoutedTransientStage,
     (p: RoutedPipelineSolver) => [
-      p
-        .stageOutput("ChannelNetworkAssemblySolver")
-        .value.map((compiled, i) => ({
-          compiled,
-          board: p.stageOutput("CopperGeometryExtractionSolver").value[i],
-          artifactPrefix: p.plannedExperiments()[i].artifactPrefix,
-          context: p.context,
-          threshold: receiverThreshold({
-            ibisSources: p.inputProblem.ibisSources,
-            models: p.stageOutput("ChannelNetlistSolver").value[i].models,
-            receivers: new Set(
-              p
-                .stageOutput("ChannelNetlistSolver")
-                .value[i].receiverPaths.map(
-                  ({ toSourcePortId }) => toSourcePortId,
-                ),
+      p.stageOutput("ChannelNetworkAssemblySolver").value.map((experiment) => ({
+        compiled: experiment.deck!,
+        board: experiment,
+        artifactPrefix: experiment.artifactPrefix,
+        context: p.context,
+        threshold: receiverThreshold({
+          ibisSources: experiment.ibisSources,
+          models: experiment.netlist!.models,
+          receivers: new Set(
+            experiment.receiverPaths.map(
+              ({ toSourcePortId }) => toSourcePortId,
             ),
-          }),
-        })),
+          ),
+        }),
+      })),
     ],
   ),
 ] as const satisfies readonly PipelineStep<BaseSolver>[]
@@ -142,8 +119,8 @@ export const routedStages = [
 interface RoutedStageOutputs {
   CopperGeometryExtractionSolver: RoutedStageOutput<Experiment>
   TransmissionLineRlgcSolver: RoutedStageOutput<Experiment>
-  ChannelNetlistSolver: RoutedStageOutput<ChannelNetlist>
-  ChannelNetworkAssemblySolver: RoutedStageOutput<RoutedDeck>
+  ChannelNetlistSolver: RoutedStageOutput<Experiment>
+  ChannelNetworkAssemblySolver: RoutedStageOutput<Experiment>
   ChannelTransientAnalysisSolver: RoutedStageOutput<RoutedCapture>
 }
 
@@ -151,7 +128,7 @@ interface RoutedStageOutputs {
 export interface RoutedChannelSimulationView {
   id: Experiment["id"]
   name: string
-  compiled: RoutedDeck
+  compiled: Deck
   capture: RoutedCapture
 }
 /** Completed channel simulation results and files from every routed stage. */
@@ -216,7 +193,7 @@ export class RoutedPipelineSolver extends BasePipelineSolver<Board> {
     const channelSimulations = plans.map((plan, i) => ({
       id: plan.id,
       name: plan.name,
-      compiled: compiled[i],
+      compiled: compiled[i].deck!,
       capture: captures[i],
     }))
     ledger = ledger.add([

@@ -1,10 +1,10 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { ChannelNetlistSolver } from "../../../src/simulation"
-import { renderTwoTraceNetlistInput } from "../../fixtures/channel-netlist"
+import { renderTwoTraceExperiment } from "../../fixtures/channel-netlist"
 
 test("requires exactly one lowered experiment for binding", async () => {
-  const input = await renderTwoTraceNetlistInput()
+  const input = await renderTwoTraceExperiment()
   const experiment = input.circuitJson.find(
     (record) => record.type === "simulation_experiment",
   )
