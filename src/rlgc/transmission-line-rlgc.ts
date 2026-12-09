@@ -89,6 +89,28 @@ function scoreWireSection({
   return channelWireCount * 1e6 + wireSection.endMm - wireSection.startMm
 }
 
+/** Bound the number of matrices retained for reuse across channel simulations. */
+const STAGE_CROSS_SECTION_CACHE_LIMIT = 256
+
+/** Immutable matrices indexed by mesh resolution, geometry and materials. */
+type CrossSectionCache = Map<string, Snapshot<RlgcMatrices>>
+
+/** Evict the oldest insertion when a new solve fills the shared cache. */
+class StageCrossSectionCache extends Map<string, Snapshot<RlgcMatrices>> {
+  /** Only cache misses insert a matrix. */
+  override set(key: string, matrices: Snapshot<RlgcMatrices>): this {
+    if (this.size >= STAGE_CROSS_SECTION_CACHE_LIMIT)
+      this.delete(this.keys().next().value!)
+    return super.set(key, matrices)
+  }
+}
+
+/** Construct channel solvers and release their shared cache at stage exit. */
+interface TransmissionLineRlgcFactory {
+  create(input: TransmissionLineRlgcInput): TransmissionLineRlgcSolver
+  clear(): void
+}
+
 /** One pair screen or coupled-group calculation per step. */
 export class TransmissionLineRlgcSolver extends BaseSolver {
   override MAX_ITERATIONS = Infinity
@@ -96,7 +118,7 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
   private readonly input: TransmissionLineRlgcInput
   private readonly panelsPerEdge: number
   private readonly maskThicknessSource: MaskThicknessSource
-  private readonly cache = new Map<CrossSectionKey, Snapshot<RlgcMatrices>>()
+  private cache: CrossSectionCache = new Map()
   private readonly solutions = new Map<CrossSectionKey, CrossSectionSolution>()
   private readonly pairCouplingsBySection = new Map<number, PairCoupling[]>()
   private readonly solvedWireSections: SolvedWireSection[] = []
@@ -104,10 +126,12 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
   private coupledSections?: IterableIterator<IndexedWireSection>
   private output?: Produced<TransmissionLineRlgc>
   private screenedPairCount = 0
+  private uniqueSolveCount = 0
   private cacheHitCount = 0
   private solveMilliseconds = 0
   private currentWireSection?: Snapshot<WireSection>
   private currentCrossSection?: CrossSection
+  private currentRlgcMatrices?: Snapshot<RlgcMatrices>
 
   /** Snapshot the board and options and validate the effective settings before stepping. */
   constructor(input: TransmissionLineRlgcInput) {
@@ -125,6 +149,22 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
     )
   }
 
+  /** Share exact cross-sections within one routed stage, at the same mesh resolution. */
+  static createStageItemFactory(): TransmissionLineRlgcFactory {
+    const cache = new StageCrossSectionCache()
+    return {
+      create: (
+        input: TransmissionLineRlgcInput,
+      ): TransmissionLineRlgcSolver => {
+        // biome-ignore lint/complexity/noThisInStatic: Construct the subclass supplied to the stage.
+        const solver = new this(input)
+        solver.cache = cache
+        return solver
+      },
+      clear: () => cache.clear(),
+    }
+  }
+
   /** Reuse a calculation only when all relative geometry and materials match exactly. */
   private solveSection(
     wireSection: Snapshot<WireSection>,
@@ -137,10 +177,11 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
     this.currentWireSection = wireSection
     this.currentCrossSection = crossSection
     const crossSectionKey = JSON.stringify(crossSection)
-    const cachedMatrices = this.cache.get(crossSectionKey)
-    if (cachedMatrices) {
+    const cacheKey = `${this.panelsPerEdge}:${crossSectionKey}`
+    this.currentRlgcMatrices = this.cache.get(cacheKey)
+    if (this.currentRlgcMatrices) {
       this.cacheHitCount += 1
-      return { crossSectionKey, rlgcMatrices: cachedMatrices }
+      return { crossSectionKey, rlgcMatrices: this.currentRlgcMatrices }
     }
     const startMilliseconds = performance.now()
     const rlgcMatrices = snapshot(
@@ -150,7 +191,9 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
       }),
     )
     this.solveMilliseconds += performance.now() - startMilliseconds
-    this.cache.set(crossSectionKey, rlgcMatrices)
+    this.cache.set(cacheKey, rlgcMatrices)
+    this.currentRlgcMatrices = rlgcMatrices
+    this.uniqueSolveCount += 1
     return { crossSectionKey, rlgcMatrices }
   }
 
@@ -196,7 +239,7 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
     const startMilliseconds = performance.now()
     this.solveNext()
     this.stats = {
-      uniqueSolveCount: this.cache.size,
+      uniqueSolveCount: this.uniqueSolveCount,
       screenedPairCount: this.screenedPairCount,
       solvedSectionCount: this.solvedWireSections.length,
       cacheHitCount: this.cacheHitCount,
@@ -266,6 +309,7 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
       value: solvedSections,
       artifacts: snapshot([artifact]),
     })
+    this.cache = new Map()
     this.solved = true
   }
 
@@ -304,9 +348,6 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
         materials: this.materials,
       })
     }
-    let rlgcMatrices = bestSection?.rlgcMatrices
-    if (!rlgcMatrices && crossSection)
-      rlgcMatrices = this.cache.get(JSON.stringify(crossSection))
     return drawTransmissionLineRlgc({
       geometry,
       circuitJson: cloneCircuitJson(circuitJson),
@@ -315,7 +356,7 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
       solved: this.solvedWireSections,
       slice: wireSection,
       section: crossSection,
-      line: rlgcMatrices,
+      line: bestSection?.rlgcMatrices ?? this.currentRlgcMatrices,
       error: this.error || undefined,
     })
   }

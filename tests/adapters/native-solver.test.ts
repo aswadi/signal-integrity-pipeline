@@ -268,7 +268,7 @@ function nativeTestRequest(args: string[]): SolverRequest {
   return { solver: "ngspice", files: {}, args, outputFiles: [] }
 }
 
-test("serializes native adapter instances", async () => {
+test("a one-slot native adapter serializes requests", async () => {
   const { root, tool } = await sandbox()
   const lockPath = JSON.stringify(join(root, "active"))
   const body = `
@@ -279,32 +279,38 @@ test("serializes native adapter instances", async () => {
       console.log(\`\${process.env.OMP_NUM_THREADS}:\${process.env.SPICE_ASCIIRAWFILE}\`)
     }, ${LOCK_HOLD_MS})
   `
-  const first = createNativeSolver({ tools: { ngspice: process.execPath } })
-  const second = createNativeSolver({ tools: { ngspice: process.execPath } })
+  const solver = createNativeSolver({
+    tools: { ngspice: process.execPath },
+    maxConcurrentRuns: 1,
+  })
   const request = nativeTestRequest(tool(body))
   const results = await Promise.all([
-    first(request),
-    second(request),
-    first(request),
+    solver(request),
+    solver(request),
+    solver(request),
   ])
   assert.ok(results.every((result) => result.stdout.trim() === "1:1"))
 })
 
 test("releases the native queue after a failure", async () => {
   const { tool } = await sandbox()
-  const first = createNativeSolver({ tools: { ngspice: process.execPath } })
-  const second = createNativeSolver({ tools: { ngspice: process.execPath } })
+  const solver = createNativeSolver({
+    tools: { ngspice: process.execPath },
+    maxConcurrentRuns: 1,
+  })
   const request = nativeTestRequest(
     tool(
       'console.log(process.env.OMP_NUM_THREADS+":"+process.env.SPICE_ASCIIRAWFILE)',
     ),
   )
-  await assert.rejects(first(nativeTestRequest(tool("process.exit(1)"))), {
-    code: "native_solver",
-  })
+  const failure = assert.rejects(
+    solver(nativeTestRequest(tool("process.exit(1)"))),
+    { code: "native_solver" },
+  )
   assert.equal(
-    (await second(request)).stdout.trim(),
+    (await solver(request)).stdout.trim(),
     "1:1",
     "a failed native request releases the queue",
   )
+  await failure
 })

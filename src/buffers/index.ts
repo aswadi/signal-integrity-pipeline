@@ -28,6 +28,7 @@ export {
   loadModelSource,
   relativeFile,
 } from "./source"
+export { validateIbisSwitchingCoefficientTolerance } from "./switching-breakpoints"
 export type {
   AssemblyEntry,
   BufferModeling,

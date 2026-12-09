@@ -21,7 +21,7 @@ An alternate path reports the physical contacts and distinguishes an entirely ro
 Planning validates the package matrices for the mapped pins and records any capacitance sign conversion and the source SHA-256. The package converter accepts scalar `[Pin]` and `[Package]` values and local lumped `[Define Package Model]` matrices with pipe comments. External `.pkg` lookup and distributed package sections are unsupported.
 
 The package uses one branch for each merged rail pin group. Multiple board pins in a group must already share a board node. Rail branches with zero DC resistance use the board bias. The die clamp biases a rail behind nonzero series resistance. Scalar shunt capacitance uses the buffer’s pulldown reference, and a coupled package with separate ground banks uses circuit ground for its shared matrix reference.
-The internal `ChannelNetlistSolver` uses the planner's lowered experiment for timing, allocates SPICE nodes and compiles one IBIS model per step through `@tscircuit/ibis-to-spice`. It publishes the node map, ideal electrical elements and compiled buffers with the IBIS assembly evidence.
+The internal `ChannelNetlistSolver` uses the planner's lowered experiment for timing, allocates SPICE nodes and compiles one IBIS model per step through `@tscircuit/ibis-to-spice`. It thins the converter's `VKU` and `VKD` piecewise-linear sources before publishing the node map, ideal electrical elements and compiled buffers with the IBIS assembly evidence. Thinning uses the vertical error of linear interpolation between retained knots, in dimensionless coefficient units. On each monotonic segment it splits at the first knot with the largest error until every knot is within tolerance.
 `ChannelNetworkAssemblySolver` uses the copper geometry, extracted RLGC matrices and channel netlist to assemble a coupled ladder with via and oblique corrections and emit a SPICE deck.
 `ChannelTransientAnalysisSolver` invokes ngspice through the injected solver port and publishes complete raw-vector captures.
 
@@ -40,8 +40,8 @@ flowchart LR
   sections --> network["simulation: coupled ladders, via and oblique corrections, one deck"]
   fields --> network
   netlist --> network
-  network --> transient["simulation: one native ngspice transient per channel simulation"]
-  transient --> output["pipeline: captures and the sealed artifact ledger"]
+  network --> transient["simulation: independent ngspice transients in bounded batches"]
+  transient --> output["pipeline: planning-order captures and the sealed artifact ledger"]
   plan -->|"no channel simulations"| output
 ```
 
@@ -94,7 +94,7 @@ flowchart LR
   cap --> pair[Extraction solved parallel pair screen]
   pair --> field[Extraction retained 2D cross-sections]
   field --> ladder[Simulation route-arc energy assembly]
-  ladder --> native[Guarded serial native transient]
+  ladder --> native[Bounded native transient runs]
   native --> verdict[Candidate capture, unqualified]
 ```
 
@@ -104,9 +104,13 @@ Stage classes live with their domain knowledge. The plan solver calls
 `prepareChannelSimulationById` once per channel simulation. Each planned
 channel simulation is passed through the same six static top-level stages. The entire
 `pipelineDef` exists before planning starts; no step creates stages at runtime.
-`RoutedStageSolver` steps each domain algorithm across all planned channel simulations in
-order, one domain item per step, and publishes an immutable array in planning
-order. It is a `BaseSolver`, with no nested pipeline or child debugger rows.
+`RoutedStageSolver` steps each compile-only algorithm one domain item at a time.
+The transient stage starts up to four independent simulations per async step
+by default with the built-in adapters. Injected runners default to one. The pipeline's
+`SolverContext.maxConcurrentRuns` can override either limit. The stage announces
+starts and accepts results in planning order. It counts every started invocation
+and publishes an immutable array when all items succeed. The stage is a
+`BaseSolver` with flat debugger rows.
 The single `routedStages` tuple supplies the debugger order, tests, artifact
 manifest and generated docs below.
 Regenerate with `bun scripts/document-routed-stages.ts`.
@@ -128,7 +132,7 @@ flowchart LR
   s2["TransmissionLineRlgcSolver<br/>All planned channel simulations, one item per step"]
   s3["ChannelNetlistSolver<br/>Compile one IBIS model per step"]
   s4["ChannelNetworkAssemblySolver<br/>All planned channel simulations, one item per step"]
-  s5["ChannelTransientAnalysisSolver<br/>All planned channel simulations, one item per step"]
+  s5["ChannelTransientAnalysisSolver<br/>Run a bounded batch per async step"]
   s0 --> s1
   s1 --> s2
   s2 --> s3
@@ -145,13 +149,13 @@ stateDiagram-v2
   TransmissionLineRlgcSolver --> ChannelNetlistSolver: all channel simulations completed
   ChannelNetlistSolver --> ChannelNetworkAssemblySolver: all channel simulations completed
   ChannelNetworkAssemblySolver --> ChannelTransientAnalysisSolver: all channel simulations completed
-  ChannelTransientAnalysisSolver --> [*]
+  ChannelTransientAnalysisSolver --> [*]: all channel simulations completed
   TransientChannelSimulationPlanSolver --> failed: invalid channel simulation input, including undeclared aggressors
   CopperGeometryExtractionSolver --> failed
   TransmissionLineRlgcSolver --> failed
   ChannelNetlistSolver --> failed
   ChannelNetworkAssemblySolver --> failed
-  ChannelTransientAnalysisSolver --> failed
+  ChannelTransientAnalysisSolver --> failed: first planned error, cancel later runs
   failed --> [*]
 ```
 <!-- routed-stages:end -->
@@ -244,10 +248,17 @@ numerical inputs and native samples remain complete.
 
 `ChannelTransientAnalysisSolver` awaits one `solver.invoke` call in `_stepAsync`. Its
 self-contained `.save` + `.tran` deck keeps KLU and Gear in native batch ngspice.
-Native batch emits ASCII raw vectors (`SPICE_ASCIIRAWFILE=1`). Diagnostics, finite
+Native batch emits ASCII raw vectors (`SPICE_ASCIIRAWFILE=1`). The reader converts
+each sample field directly into its declared vector. Diagnostics, finite
 samples, start and final simulated time are checked before publishing a capture.
-Errors leave the stage failed without partial output. Native adapter instances
-share a process queue and set OMP_NUM_THREADS=1. Large DDR3 transients remain
+If a batch fails, the stage stops at the first error in planning order and signals
+cancellation to later runs. Built-in adapters honor the optional `RunSolver` abort
+signal. The native runner and middleware share a process queue with
+`max(1, min(4, availableParallelism() - 1))` slots when the middleware uses the
+built-in runner. An explicit `maxConcurrentRuns` gives an adapter or middleware
+its own queue. A browser disconnect withdraws queued work or terminates the
+active ngspice process. Each native run has an isolated workdir and sets
+`OMP_NUM_THREADS=1`. Large DDR3 transients remain
 unverified. Completion is candidate evidence without independent convergence
 qualification.
 
@@ -269,13 +280,14 @@ flowchart LR
   planner -->|Scoped board, trace contacts, receiver paths, supplies, passives, reference, run controls and IBIS sources| netlist["ChannelNetlistSolver (internal)"]
   netlist --> checks["Allocate nodes and check channel contacts and paths"]
   checks --> spice["Compile one IBIS model per step"]
-  spice --> netlistOutput["Channel netlist and IBIS assembly"]
+  spice --> switching["Thin IBIS switching breakpoints"]
+  switching --> netlistOutput["Channel netlist and IBIS assembly"]
   geometry --> network["ChannelNetworkAssemblySolver"]
   transmissionLineRlgc --> network
   netlistOutput --> network
   network --> deck["SPICE deck"]
-  deck --> transient["ChannelTransientAnalysisSolver"]
-  transient --> capture["Raw-vector capture"]
+  deck --> transient["ChannelTransientAnalysisSolver · bounded batch"]
+  transient --> capture["Raw-vector captures in planning order"]
   planner --> manifest["Transient channel simulation plan manifest"]
 ```
 
@@ -298,7 +310,7 @@ stateDiagram-v2
   NetworkReady --> DeckReady: ChannelNetworkAssemblySolver
   NetworkReady --> Failed: invalid network inputs
   DeckReady --> CaptureReady: ChannelTransientAnalysisSolver completes ngspice and reads the raw vectors
-  DeckReady --> Failed: ngspice or capture parsing failed
+  DeckReady --> Failed: first planned run or capture error cancels later runs
   CaptureReady --> [*]
   Failed --> [*]
 ```
@@ -348,7 +360,7 @@ stateDiagram-v2
   [*] --> validate: POST /api/run-solver
   validate --> rejected: invalid JSON / solver / paths / flags / origin
   validate --> queued: accepted request
-  queued --> running: single slot available
+  queued --> running: a solver slot is available
   running --> completed: result and output files
   running --> failed: native error
   completed --> [*]: release slot and clean temp directory
@@ -356,8 +368,9 @@ stateDiagram-v2
   rejected --> [*]
 ```
 
-Version probes share the queue, and the existing native adapter enforces
-OMP_NUM_THREADS=1. The request cannot override tools or cwd. Local asset reads
+Version probes share the queue with simulations. Middleware with an injected
+runner or probe uses its own queue to admit requests and probes. The request cannot
+override tools or cwd. Local asset reads
 are limited to the four known example IBIS filenames under `IBIS_MODEL_DIR`
 and the AM3352 DDR3 sample board. `SI_DDR3_BOARD` selects an override at startup.
 The backend resolves asset paths and reads the files at runtime.

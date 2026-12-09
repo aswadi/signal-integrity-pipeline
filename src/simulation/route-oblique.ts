@@ -1,3 +1,4 @@
+import { Box } from "@flatten-js/core"
 import type {
   CopperPoint,
   CopperScope,
@@ -98,17 +99,41 @@ export function routeOblique({
   const records: ObliqueEncounter[] = []
   const cache = new Map<CrossSectionKey, number>()
   let solveMilliseconds = 0
-  const active = geometry.wires.filter((wire) =>
-    ladder.wireNodes.has(wire.wireIndex),
-  )
-  for (let i = 0; i < active.length; i++) {
+  const selected = new Set(scope.channelPcbTraceIds)
+  const layers = geometry.stackup.copperLayers
+  const active = geometry.wires
+    .filter((wire) => ladder.wireNodes.has(wire.wireIndex))
+    .map((wire) => {
+      const {
+        startPoint: [startX, startY],
+        endPoint: [endX, endY],
+        widthMm,
+      } = wire
+      const radiusMm = widthMm / 2
+      const bounds = new Box(
+        Math.min(startX, endX) - radiusMm,
+        Math.min(startY, endY) - radiusMm,
+        Math.max(startX, endX) + radiusMm,
+        Math.max(startY, endY) + radiusMm,
+      )
+      return {
+        wire,
+        bounds,
+        searchBounds: bounds.extend(scope.nearbyGapMm + CONTACT_TOLERANCE),
+        layerIndex: layers.findIndex((layer) => layer.name === wire.layer),
+        isSelected: selected.has(wire.pcbTraceId),
+      }
+    })
+  for (const [i, firstWire] of active.entries()) {
+    const { wire: a, layerIndex: la } = firstWire
     for (let j = i + 1; j < active.length; j++) {
-      const a = active[i]
-      const b = active[j]
+      const secondWire = active[j]
+      const { wire: b, layerIndex: lb } = secondWire
       if (a.sourceTraceId === b.sourceTraceId) continue
-      const selected = scope.channelPcbTraceIds
-      if (!selected.includes(a.pcbTraceId) && !selected.includes(b.pcbTraceId))
-        continue
+      if (!firstWire.isSelected && !secondWire.isSelected) continue
+      if (Math.abs(la - lb) > MAX_OBLIQUE_LAYER_DISTANCE) continue
+      // Disjoint expanded copper bounds cannot meet the exact centerline gap.
+      if (!firstWire.searchBounds.intersect(secondWire.bounds)) continue
       const sine = Math.abs(
         a.direction[0] * b.direction[1] - a.direction[1] * b.direction[0],
       )
@@ -116,10 +141,6 @@ export function routeOblique({
       const near = findClosestWirePoints({ firstWire: a, secondWire: b })
       if (near.distanceMm - (a.widthMm + b.widthMm) / 2 > scope.nearbyGapMm)
         continue
-      const layers = geometry.stackup.copperLayers
-      const la = layers.findIndex((layer) => layer.name === a.layer)
-      const lb = layers.findIndex((layer) => layer.name === b.layer)
-      if (Math.abs(la - lb) > MAX_OBLIQUE_LAYER_DISTANCE) continue
       const position =
         near.firstPoint[0] * a.direction[0] +
         near.firstPoint[1] * a.direction[1]

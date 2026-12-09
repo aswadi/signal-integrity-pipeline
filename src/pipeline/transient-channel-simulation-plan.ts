@@ -93,6 +93,8 @@ function buildChannelPlan({
       traceContacts: snapshot(traceContacts),
       modeling: snapshot(modeling),
       controls: snapshot(prepared.controls),
+      ibisSwitchingCoefficientTolerance:
+        input.ibisSwitchingCoefficientTolerance,
       ibisSources: input.ibisSources,
       artifactPrefix,
     }),
