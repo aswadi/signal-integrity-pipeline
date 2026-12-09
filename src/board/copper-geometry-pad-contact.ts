@@ -1,4 +1,4 @@
-import { hypotenuse, type Snapshot } from "../kernel"
+import { hypotenuse } from "../kernel"
 import type { Copper } from "../model"
 import type { TraceWire } from "./copper-geometry-types"
 import type { CopperPoint } from "./geometry/types"
@@ -13,8 +13,8 @@ function arePointsCoincident({
   first,
   second,
 }: {
-  first: Snapshot<CopperPoint>
-  second: Snapshot<CopperPoint>
+  first: Readonly<CopperPoint>
+  second: Readonly<CopperPoint>
 }): boolean {
   return (
     hypotenuse(first[0] - second[0], first[1] - second[1]) <
@@ -29,11 +29,11 @@ export function findPadContactWire({
   point,
   pcbPortId,
 }: {
-  geometry: Snapshot<Copper>
+  geometry: Copper
   layer: LayerRef
-  point: Snapshot<CopperPoint>
+  point: Readonly<CopperPoint>
   pcbPortId?: PcbPortId
-}): Snapshot<TraceWire> | undefined {
+}): TraceWire | undefined {
   const contact = geometry.padContacts.find(
     (contact) =>
       contact.layer === layer &&

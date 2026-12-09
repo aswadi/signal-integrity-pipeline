@@ -23,9 +23,9 @@ import { renderCoreSignals } from "../support/core-render"
 
 test("one camera frames connected copper, its endpoint parts and a pane", async () => {
   const { root } = await routedVisualFixture()
-  const { circuitJson: sectionsCircuit, scope } = root.stageOutput(
+  const { circuitJson: sectionsCircuit, scope } = root.experimentsAfter(
     "CopperGeometryExtractionSolver",
-  ).value[0]
+  )[0]
   const circuitJson = cloneCircuitJson(sectionsCircuit)
   const view = routeView({ circuit: circuitJson, scope })
   const nets = new Set(view.sources.values())
@@ -77,7 +77,7 @@ test("one camera frames connected copper, its endpoint parts and a pane", async 
 
 test("a differential channel colours its two nets as two shades of one hue and carries its bit period", async () => {
   const { root } = await routedVisualFixture()
-  const { scope } = root.stageOutput("CopperGeometryExtractionSolver").value[0]
+  const { scope } = root.experimentsAfter("CopperGeometryExtractionSolver")[0]
   const board = TwoTraceBoard()
   const children = React.Children.toArray(board.props.children).filter(
     (child) =>
@@ -196,9 +196,9 @@ test("pin marks never grow past half their closest spacing, and sit on a dark ha
 
 test("the strip unrolls nets to scale, centred in the pane, with one length label", async () => {
   const { root } = await routedVisualFixture()
-  const { circuitJson: sectionsCircuit, scope } = root.stageOutput(
+  const { circuitJson: sectionsCircuit, scope } = root.experimentsAfter(
     "CopperGeometryExtractionSolver",
-  ).value[0]
+  )[0]
   const circuitJson = cloneCircuitJson(sectionsCircuit)
   const view = routeView({ circuit: circuitJson, scope })
   const nets = [...new Set(view.sources.values())]
@@ -221,7 +221,7 @@ test("the strip unrolls nets to scale, centred in the pane, with one length labe
 
 test("two-trace TSX board drawing SVG snapshot", async () => {
   const { root } = await routedVisualFixture()
-  const sections = root.stageOutput("CopperGeometryExtractionSolver").value[0]
+  const sections = root.experimentsAfter("CopperGeometryExtractionSolver")[0]
   const drawing = routeBoardDrawing({
     circuit: root.inputProblem.circuitJson,
     scope: sections.scope,

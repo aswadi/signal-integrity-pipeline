@@ -1,26 +1,21 @@
 import { BaseSolver } from "@tscircuit/solver-utils"
 import type { GraphicsObject } from "graphics-debug"
 import type { SourcePortId } from "../board"
-import { type Produced, rootScope, sha256, snapshot } from "../kernel"
-import type { Deck, Experiment } from "../model"
+import { type Artifact, rootScope, sha256, snapshot } from "../kernel"
+import type { Capture, Deck, Experiment } from "../model"
 import { type SpiceProbeRow, spiceProbeRows } from "../observation"
 import { invoke, type SolverContext, type SolverRequest } from "../solver"
 import { fail } from "./diagnostics"
-import type { RoutedCapture } from "./route-inputs"
-import { type ReceiverThreshold, routeWaveformDrawing } from "./waveform-visual"
+
+import {
+  type ReceiverThreshold,
+  receiverThreshold,
+  routeWaveformDrawing,
+} from "./waveform-visual"
 
 /** Driver-port key in the serialized route evidence. */
 interface DeckRouteEvidence {
   from: SourcePortId
-}
-
-/** The compiled deck and injected engine capabilities for a routed transient. */
-export interface RouteTransientInput {
-  compiled: Deck
-  artifactPrefix: string
-  context: SolverContext
-  board?: Pick<Experiment, "circuitJson" | "scope">
-  threshold?: ReceiverThreshold
 }
 
 /** A solver request with the routed transient's single raw waveform output. */
@@ -41,12 +36,28 @@ export function routedRequest(
 /** One async step invokes ngspice once and admits only complete real probe waveforms. */
 export class ChannelTransientAnalysisSolver extends BaseSolver {
   override MAX_ITERATIONS = Infinity
-  private output?: Produced<RoutedCapture>
+  private output?: Experiment
+  private artifacts: readonly Artifact[] = []
+  private readonly experiment: Experiment
+  private readonly context: SolverContext
+  private readonly compiled: Deck
+  private threshold?: ReceiverThreshold | null
   private running = false
   private readonly controller = new AbortController()
   /** Execution is an injected capability, separate from the immutable deck input. */
-  constructor(private readonly input: RouteTransientInput) {
+  constructor({
+    experiment,
+    context,
+  }: {
+    experiment: Experiment
+    context: SolverContext
+  }) {
     super()
+    if (!experiment.deck)
+      throw new Error(`Experiment ${experiment.id} is missing deck`)
+    this.experiment = experiment
+    this.compiled = experiment.deck
+    this.context = context
   }
   /** Cancel a transient whose result will no longer be used. */
   abort(): void {
@@ -54,18 +65,18 @@ export class ChannelTransientAnalysisSolver extends BaseSolver {
   }
   /** Await the engine, then validate diagnostics and full coverage before publishing samples. */
   override async _stepAsync(): Promise<void> {
-    const { compiled } = this.input
+    const { compiled } = this
     const started = performance.now()
-    this.input.context.progress(
+    this.context.progress(
       `Simulate ${compiled.name} (${compiled.probes.length} probes)`,
     )
-    const scope = rootScope("simulation").child(this.input.artifactPrefix)
+    const scope = rootScope("simulation").child(this.experiment.artifactPrefix)
     this.running = true
     try {
       const solverScope = scope.child("solver").handTo("solver")
       this.stats = { invocations: 1, samples: 0, probes: 0 }
       const execution = await invoke({
-        context: this.input.context,
+        context: this.context,
         scope: solverScope,
         request: routedRequest(compiled),
         signal: this.controller.signal,
@@ -85,10 +96,8 @@ export class ChannelTransientAnalysisSolver extends BaseSolver {
         ...capture,
         waveformSha256: sha256(raw),
       })
-      this.output = {
-        value: capture,
-        artifacts: [...execution.artifacts, artifact],
-      }
+      this.artifacts = Object.freeze([...execution.artifacts, artifact])
+      this.output = Object.freeze({ ...this.experiment, capture })
       this.stats = {
         invocations: 1,
         samples: rows.length,
@@ -101,19 +110,36 @@ export class ChannelTransientAnalysisSolver extends BaseSolver {
     }
   }
   /** Complete engine samples remain candidate evidence, without convergence qualification. */
-  override getOutput(): Produced<RoutedCapture> {
+  override getOutput(): Experiment {
     if (!this.output) throw new Error("Route transient is incomplete")
     return this.output
+  }
+  /** Solver inputs, raw output, logs and admitted capture files. */
+  getArtifacts(): readonly Artifact[] {
+    return this.artifacts
   }
   /** The runtime capability must be supplied again when constructing a new solver. */
   override getConstructorParams(): ConstructorParameters<
     typeof ChannelTransientAnalysisSolver
   > {
-    return [this.input]
+    return [{ experiment: this.experiment, context: this.context }]
   }
   /** Probe marks on the board and their waveforms beside it; the axes stay empty until ngspice returns samples. */
   override visualize(): GraphicsObject {
-    const { compiled, board } = this.input
+    const { compiled, experiment } = this
+    if (this.threshold === undefined && experiment.netlist)
+      this.threshold =
+        receiverThreshold({
+          ibisSources: experiment.ibisSources,
+          models: experiment.netlist.models,
+          receivers: new Set(
+            experiment.receiverPaths.map(
+              ({ toSourcePortId }) => toSourcePortId,
+            ),
+          ),
+        }) ?? null
+    let board: Experiment | undefined
+    if (experiment.circuitJson.length) board = experiment
     const routes = compiled.evidence.routes as DeckRouteEvidence[] | undefined
     const probes = compiled.probes.map((probe) => ({
       name: probe.name,
@@ -126,9 +152,9 @@ export class ChannelTransientAnalysisSolver extends BaseSolver {
     return routeWaveformDrawing({
       board,
       probes,
-      capture: this.output?.value,
+      capture: this.output?.capture,
       durationSeconds: compiled.durationSeconds,
-      threshold: this.input.threshold,
+      threshold: this.threshold ?? undefined,
       running: this.running,
       error,
     })
@@ -173,8 +199,8 @@ function completedCapture({
 }: {
   compiled: Deck
   rows: SpiceProbeRow[]
-}): RoutedCapture {
-  return snapshot<RoutedCapture>({
+}): Capture {
+  return snapshot<Capture>({
     kind: "completed",
     qualification: "candidate-unqualified",
     timestampsSeconds: rows.map((row) => row[0]),

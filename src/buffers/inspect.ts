@@ -13,7 +13,6 @@ import {
   resolveIbisReferenceVoltages,
 } from "@tscircuit/ibis-to-spice"
 import type { CircuitJson, SimulationIbisModel, SourcePortId } from "../board"
-import type { Snapshot } from "../kernel"
 import { fail } from "./diagnostics"
 import { loadModelSource } from "./source"
 import type { IbisSources } from "./types"
@@ -31,7 +30,14 @@ export type InspectedPin = {
   /** Physical pin name in the IBIS component. */
   pin: IbisPackagePin["name"]
   /** Circuit JSON model declaration for the chip. */
-  model: Snapshot<SimulationIbisModel>
+  model: Omit<
+    Readonly<SimulationIbisModel>,
+    "ibis_pin_name_to_source_port_id"
+  > & {
+    readonly ibis_pin_name_to_source_port_id: Readonly<
+      SimulationIbisModel["ibis_pin_name_to_source_port_id"]
+    >
+  }
   /** Parsed IBIS component that owns the physical pin. */
   component: IbisComponent
   ibisSource: InspectedIbisSource

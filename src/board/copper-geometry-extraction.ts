@@ -55,9 +55,7 @@ function captureInput(input: Experiment): Experiment {
     requiredSourcePortIds: snapshot(input.requiredSourcePortIds),
   }
   if (!isDeeplyFrozen(input.circuitJson))
-    captured.circuitJson = snapshot(
-      input.circuitJson,
-    ) as Experiment["circuitJson"]
+    captured.circuitJson = snapshot(input.circuitJson)
   if (!isDeeplyFrozen(input.scope)) captured.scope = snapshot(input.scope)
   return Object.freeze(captured)
 }

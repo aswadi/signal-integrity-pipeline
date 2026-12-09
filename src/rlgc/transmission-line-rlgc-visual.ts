@@ -19,7 +19,6 @@ import {
   type WireSection,
   withRouteDrawing,
 } from "../board"
-import type { Snapshot } from "../kernel"
 import type { Copper, CrossSection, Dielectric, Scope } from "../model"
 import type { RlgcMatrices } from "./cross-section"
 
@@ -30,7 +29,7 @@ function calculateImpedanceOhms({
   line,
   i,
 }: {
-  line: Snapshot<RlgcMatrices>
+  line: RlgcMatrices
   i: number
 }): number {
   return Math.sqrt(
@@ -77,7 +76,7 @@ function impedanceColorAt(t: number): string {
 }
 
 /** Convert route coordinates to the points used by drawing primitives. */
-function drawingPoint([x, y]: Snapshot<CopperPoint>): Point {
+function drawingPoint([x, y]: Readonly<CopperPoint>): Point {
   return { x, y }
 }
 
@@ -87,7 +86,7 @@ function drawCopper({
   circuitJson,
   view,
 }: {
-  geometry: Snapshot<Copper>
+  geometry: Copper
   circuitJson?: CircuitJson
   view?: RouteView
 }): NonNullable<GraphicsObject["lines"]> {
@@ -116,15 +115,15 @@ function drawCopper({
 }
 
 export interface TransmissionLineRlgcDrawing {
-  geometry: Snapshot<Copper>
+  geometry: Copper
   circuitJson?: CircuitJson
-  scope?: Snapshot<Scope>
+  scope?: Scope
   materials: Dielectric
   solved: SolvedWireSection[]
   /** The slice on screen and its cross-section; when solving has finished, the most informative selected slice. */
-  slice?: Snapshot<WireSection>
+  slice?: WireSection
   section?: CrossSection
-  line?: Snapshot<RlgcMatrices>
+  line?: RlgcMatrices
   error?: string
 }
 
@@ -291,7 +290,7 @@ function sliceCut({
   slice,
   unit,
 }: {
-  slice: Snapshot<WireSection>
+  slice: WireSection
   unit: number
 }): SliceMarker {
   const middle = (slice.startMm + slice.endMm) / 2
@@ -387,7 +386,7 @@ function stackPane({
     color: string
     label?: string
   }[]
-  line?: Snapshot<RlgcMatrices>
+  line?: RlgcMatrices
   materials: Dielectric
 }): GraphicsObject {
   const drawing = routeCanvas()

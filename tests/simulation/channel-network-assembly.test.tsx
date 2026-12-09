@@ -1,8 +1,6 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import React from "react"
 import { createNativeSolver } from "../../src/adapters"
-import type { Experiment } from "../../src/model"
 import {
   RoutedPipelineSolver,
   type RoutedStageSolver,
@@ -16,7 +14,7 @@ import { vendorAvailable } from "../fixtures/vendor-models"
 import { renderCoreSignals } from "../support/core-render"
 
 /** The network stage produces one routed deck per planned channel simulation. */
-type NetworkStage = RoutedStageSolver<Experiment, Experiment>
+type NetworkStage = RoutedStageSolver
 
 let testNetwork: NetworkStage | undefined
 
@@ -51,7 +49,7 @@ test.skipIf(!vendorAvailable("sn74lvc1g04.ibs"))(
   "records ladder statistics",
   async () => {
     const network = await routedNetwork()
-    const output = network.getOutput().value[0].deck!
+    const output = network.getOutput()[0].deck!
     assert.ok(output.evidence.cells)
     assert.ok(output.evidence.maximum_cell_delay_s)
   },
@@ -61,7 +59,7 @@ test.skipIf(!vendorAvailable("sn74lvc1g04.ibs"))(
   "anchors floating copper",
   async () => {
     const network = await routedNetwork()
-    assert.ok(network.getOutput().value[0].deck!.deck.includes("RBIAS"))
+    assert.ok(network.getOutput()[0].deck!.deck.includes("RBIAS"))
   },
 )
 
@@ -69,7 +67,7 @@ test.skipIf(!vendorAvailable("sn74lvc1g04.ibs"))(
   "sets the KLU pivot tolerance",
   async () => {
     const network = await routedNetwork()
-    const output = network.getOutput().value[0].deck!
+    const output = network.getOutput()[0].deck!
     // klu_refactor reuses the first transient pivots; the zero-diagonal skin multiport rows need KLU tol 0.1.
     assert.match(output.deck, /^\.options klu .* pivrel=0\.1$/m)
   },
@@ -79,7 +77,7 @@ test.skipIf(!vendorAvailable("sn74lvc1g04.ibs"))(
   "keeps all planned probes",
   async () => {
     const network = await routedNetwork()
-    const output = network.getOutput().value[0].deck!
+    const output = network.getOutput()[0].deck!
     assert.equal(
       output.probes.length,
       3,
@@ -98,7 +96,7 @@ test.skipIf(!vendorAvailable("sn74lvc1g04.ibs"))(
   "records the scope of candidate evidence",
   async () => {
     const network = await routedNetwork()
-    const output = network.getOutput().value[0].deck!
+    const output = network.getOutput()[0].deck!
     assert.ok(
       (output.evidence.warnings as string[]).some((warning) =>
         warning.includes("candidate channel experiment"),
@@ -126,10 +124,14 @@ test("two-trace TSX channel-network-assembly visual SVG snapshot", async () => {
 
 test("rejected network drawing retains physical context and shows its red reason", async () => {
   const { root } = await routedVisualFixture()
-  const stage = root.getSolver<RoutedStageSolver<Experiment, Experiment>>(
+  const stage = root.getSolver<RoutedStageSolver>(
     "ChannelNetworkAssemblySolver",
   )!
-  const [[params]] = stage.getConstructorParams()
+  const [
+    {
+      experiments: [params],
+    },
+  ] = stage.getConstructorParams()
   const rejected = new ChannelNetworkAssemblySolver(params)
   // Drawing-only failure state; the real DDR render separately exercises the 1,024-cell admission gate.
   rejected.failed = true
@@ -185,7 +187,7 @@ async function assertConstantHighCapture({
     context: { progress: (): void => undefined, runSolver: solve },
   })
   root.solveUntilStage("ChannelTransientAnalysisSolver")
-  const compiled = root.stageOutput("ChannelNetworkAssemblySolver").value[0]
+  const compiled = root.experimentsAfter("ChannelNetworkAssemblySolver")[0]
     .deck!
   const driver = circuitJson.find(
     (record) => record.type === "simulation_pcb_driver_receiver_channel",

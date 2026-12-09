@@ -1,7 +1,7 @@
 import type { PolygonEdge } from "@flatten-js/core"
 import { getPourPolygon } from "@tscircuit/circuit-json-util"
 import type { PcbCopperPour, Ring } from "circuit-json"
-import { hypotenuse, type Snapshot } from "../kernel"
+import { hypotenuse } from "../kernel"
 import type { Copper } from "../model"
 import {
   containsReferenceInterval,
@@ -98,7 +98,7 @@ interface ReferenceCandidate {
 
 /** An eligible reference and its position relative to the signal copper. */
 interface PourSurface {
-  pour: Snapshot<ReferencePour>
+  pour: ReferencePour
   reference: ReferenceSurface
   isAboveSignal: boolean
   verticalGapMm: number
@@ -110,9 +110,9 @@ function getReferenceSurface({
   pour,
   layer,
 }: {
-  signal: Snapshot<CopperLayer>
-  pour: Snapshot<ReferencePour>
-  layer: Snapshot<CopperLayer>
+  signal: CopperLayer
+  pour: ReferencePour
+  layer: CopperLayer
 }): PourSurface {
   const isAboveSignal = layer.zMinMm > signal.zMaxMm
   let surfaceZMm = layer.zMaxMm
@@ -144,8 +144,8 @@ function findEdgeReference({
 }: {
   point: CopperPoint
   surfaces: PourSurface[]
-  signal: Snapshot<CopperLayer>
-  wire: Snapshot<TraceWire>
+  signal: CopperLayer
+  wire: TraceWire
   interval?: LongitudinalInterval
 }): ReferenceSurface[] {
   let nearest: ReferenceCandidate | undefined
@@ -179,7 +179,7 @@ function findEdgeReference({
 }
 
 /** Stackup and pours used to locate reference surfaces. */
-type ReferenceGeometry = Snapshot<Pick<Copper, "stackup" | "pours">>
+type ReferenceGeometry = Pick<Copper, "stackup" | "pours">
 
 /** Twice the distance to copper on each layer with an enclosed opening at the via. */
 export function findViaAntipads({
@@ -211,7 +211,7 @@ export function findViaAntipads({
 
 /** A wire's copper layer and the available reference surfaces on other layers. */
 interface WireReferenceSurfaces {
-  signal: Snapshot<CopperLayer>
+  signal: CopperLayer
   surfaces: PourSurface[]
 }
 
@@ -221,7 +221,7 @@ function getWireReferenceSurfaces({
   wire,
 }: {
   geometry: ReferenceGeometry
-  wire: Snapshot<TraceWire>
+  wire: TraceWire
 }): WireReferenceSurfaces {
   const signal = geometry.stackup.copperLayers.find(
     (layer) => layer.name === wire.layer,
@@ -250,7 +250,7 @@ export function findWireReferences({
   interval,
 }: {
   geometry: ReferenceGeometry
-  wire: Snapshot<TraceWire>
+  wire: TraceWire
   positionMm: number
   interval?: LongitudinalInterval
 }): ReferenceSurface[] {
@@ -279,7 +279,7 @@ export function getReferenceCoverage({
   wire,
 }: {
   geometry: ReferenceGeometry
-  wire: Snapshot<TraceWire>
+  wire: TraceWire
 }): LongitudinalInterval[] {
   const { surfaces } = getWireReferenceSurfaces({ geometry, wire })
   return surfaces.flatMap(({ pour, verticalGapMm }) =>

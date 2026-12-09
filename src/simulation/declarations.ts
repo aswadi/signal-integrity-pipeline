@@ -11,7 +11,6 @@ import type {
 import type { SourceComponentBase, SourceGroup } from "circuit-json"
 import { subcircuitTree } from "../board"
 import type { ModelRunDefinition } from "../buffers"
-import type { Snapshot } from "../kernel"
 import { fail } from "./diagnostics"
 import {
   collectPassiveModelContacts,
@@ -105,7 +104,7 @@ export function generalDeclarations({
   modeling,
   controls,
 }: CircuitNodesInput & {
-  controls: Snapshot<Record<string, Control>>
+  controls: Readonly<Record<string, Control>>
 }): Declarations {
   const referencedTypes = [
     "simulation_experiment",
@@ -295,7 +294,7 @@ export function generalDeclarations({
           "simulation_timing",
           `${experiment.name}: recording must have positive duration and a smaller maximum timestep`,
         )
-      let runControls: Snapshot<Control> = { states: [], stimuli: [] }
+      let runControls: Control = { states: [], stimuli: [] }
       if (Object.hasOwn(controls, id)) runControls = controls[id]
       const { states, stimuli: controlsForRun } = runControls
       const stimuli = controlsForRun.map((stimulus) => ({

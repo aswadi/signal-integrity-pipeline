@@ -3,7 +3,6 @@
 import type { CircuitJson } from "circuit-json"
 import * as base from "circuit-json"
 import type { z } from "zod"
-import type { Snapshot } from "../kernel"
 import { fail } from "./diagnostics"
 
 export type {
@@ -17,7 +16,7 @@ export type {
 
 /** Copy a stage board for Circuit JSON libraries that require writable records. */
 export function cloneCircuitJson(
-  circuitJson: Snapshot<CircuitJson>,
+  circuitJson: readonly CircuitJson[number][],
 ): CircuitJson {
   return structuredClone([...circuitJson]) as CircuitJson
 }

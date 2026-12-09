@@ -40,7 +40,7 @@ function buildExperiment({
     disabledAggressorPorts: input.disabledAggressorPorts,
   })
   const artifactPrefix = `channelSimulations/${simulationPcbTransientChannelSimulationId}`
-  const circuitJson = snapshot(prepared.circuit) as Experiment["circuitJson"]
+  const circuitJson = snapshot(prepared.circuit)
   const { copperScope, traceContacts, ...modeling } = prepared.settings
   const requiredSourcePortIds = Object.freeze([
     ...new Set(

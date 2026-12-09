@@ -77,5 +77,5 @@ export function plannedExperiment({
     },
   })
   root.solveUntilStage("CopperGeometryExtractionSolver")
-  return root.plannedExperiments()[0]
+  return root.experimentsAfter("TransientChannelSimulationPlanSolver")[0]
 }

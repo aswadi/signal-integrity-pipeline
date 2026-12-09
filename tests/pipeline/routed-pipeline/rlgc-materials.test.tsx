@@ -23,12 +23,10 @@ test("carries explicit dielectric materials from planning to the RLGC artifact",
   })
   materials.maskThicknessMm = 0.03
   root.solveUntilStage("ChannelNetlistSolver")
-  const [plan] = root.plannedExperiments()
+  const [plan] = root.experimentsAfter("TransientChannelSimulationPlanSolver")
   assert.deepEqual(plan.materials, expected)
-  const {
-    value: [result],
-    artifacts: [artifact],
-  } = root.stageOutput("TransmissionLineRlgcSolver")
+  const [result] = root.experimentsAfter("TransmissionLineRlgcSolver")
+  const [artifact] = root.artifactsFrom("TransmissionLineRlgcSolver")
   assert.deepEqual(result.rlgc!.materials, expected)
   assert.equal(result.rlgc!.maskThicknessSource, "explicit")
   assert.equal(artifact.owner, "rlgc")

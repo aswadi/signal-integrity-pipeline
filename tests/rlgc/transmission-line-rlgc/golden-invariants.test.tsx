@@ -41,8 +41,8 @@ test("golden invariants: every routed TSX section has SPD L/C with |k| < 1, Maxw
       ...section,
     })),
     ...root
-      .stageOutput("TransmissionLineRlgcSolver")
-      .value.flatMap((extracted) =>
+      .experimentsAfter("TransmissionLineRlgcSolver")
+      .flatMap((extracted) =>
         extracted.rlgc!.crossSectionSolutions.map((section) => ({
           board: "TwoTraceBoard",
           ...section,

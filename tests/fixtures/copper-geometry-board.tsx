@@ -195,7 +195,7 @@ export function copperExperiment({
   })
   return {
     ...fixtureExperiment({
-      circuitJson: snapshot(circuit) as Experiment["circuitJson"],
+      circuitJson: snapshot(circuit),
       copperScope: snapshot(copperScope),
     }),
     requiredSourcePortIds,

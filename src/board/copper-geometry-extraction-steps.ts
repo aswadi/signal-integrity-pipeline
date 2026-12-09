@@ -1,5 +1,4 @@
 import { cju } from "@tscircuit/circuit-json-util"
-import type { Snapshot } from "../kernel"
 import type { Copper, Scope } from "../model"
 import { getSourcePortConnectivityMapFromCircuitJson } from "./connectivity"
 import { resolvePadContacts } from "./copper-geometry-contacts"
@@ -22,7 +21,7 @@ const CHORD_TOLERANCE_MM = 0.001
 /** Board records and the copper scope selected for extraction. */
 interface CopperGeometryExtractionOptions {
   circuit: CircuitJson
-  copperScope: Snapshot<Scope>
+  copperScope: Scope
 }
 
 /** Work completed before computing sections and contacts. */

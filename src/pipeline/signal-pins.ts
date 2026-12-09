@@ -143,10 +143,7 @@ function indexDriverReceiverChannels({
   const topology = new Map<SourcePortId | SourceNetId, string>()
   const edgeTimesSeconds: number[] = []
   for (const signal of driverReceiverChannels) {
-    safeId({
-      raw: signal.simulation_pcb_driver_receiver_channel_id,
-      field: "simulationPcbDriverReceiverChannelId",
-    })
+    safeId(signal.simulation_pcb_driver_receiver_channel_id)
     const driverPorts = endpointPorts(signal.driver)
     for (const port of driverPorts) {
       const pin = validatedDriverPin({ pins, port, signal })

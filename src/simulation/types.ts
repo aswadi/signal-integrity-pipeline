@@ -3,13 +3,11 @@ import type { Control, Probe } from "../model"
 
 import type { SourcePort } from "circuit-json"
 import type {
-  PortSelector,
   SimulationExperiment,
   SimulationIbisModel,
   SourceNetId,
   SourcePortId,
 } from "../board"
-import type { Snapshot } from "../kernel"
 
 /** A SPICE node name in the generated circuit. */
 export type SpiceNodeName = string
@@ -25,7 +23,7 @@ export interface CircuitNodes {
   groundSourcePortId: SourcePortId
   mapping: CircuitNodeNames
 }
-export type PipelineIbisModel = Snapshot<SimulationIbisModel> & {
+export type PipelineIbisModel = Readonly<SimulationIbisModel> & {
   pipelineId: string
 }
 /** Electrical nodes and validated native declarations in Circuit JSON order. */

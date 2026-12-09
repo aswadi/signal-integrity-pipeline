@@ -1,6 +1,5 @@
 import { cju } from "@tscircuit/circuit-json-util"
 import type { GraphicsObject } from "graphics-debug"
-import type { Snapshot } from "../kernel"
 import type { Copper, Experiment } from "../model"
 import { CopperGeometryExtractionSolver as BoardCopperGeometryExtractionSolver } from "./copper-geometry-extraction"
 
@@ -26,7 +25,7 @@ import {
 } from "./route-visual-strip"
 import { type CircuitJson, cloneCircuitJson } from "./schema"
 
-type DrawingGeometry = Snapshot<Pick<Copper, "wires" | "vias">>
+type DrawingGeometry = Pick<Copper, "wires" | "vias">
 
 /** Reconstruct completed steps on demand for the pipeline's animated drawing. */
 function getDrawingGeometry({

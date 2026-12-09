@@ -7,7 +7,6 @@ import {
   getViaPolygon,
 } from "@tscircuit/circuit-json-util"
 import type { PcbPort } from "circuit-json"
-import type { Snapshot } from "../kernel"
 import type { Copper, Scope } from "../model"
 import {
   type ConnectivityMap,
@@ -153,7 +152,7 @@ export function resolvePadContacts({
   chords: WireChord[]
   mergedWires: UnionedWire[]
   vias: CopperVia[]
-  copperScope: Snapshot<Scope>
+  copperScope: Scope
 }): PadContacts {
   const pads = getPadOutlines(db)
   const wireOutlines = getWireOutlines({ mergedWires, chords, copperScope })

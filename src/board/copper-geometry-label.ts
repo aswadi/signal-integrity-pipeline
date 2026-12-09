@@ -1,6 +1,5 @@
 import { Point, Segment } from "@flatten-js/core"
 import type { Text } from "graphics-debug"
-import type { Snapshot } from "../kernel"
 import type {
   ReferencePour,
   UnitDirection,
@@ -20,7 +19,7 @@ function getPourSide({
 }: {
   center: CopperPoint
   normal: UnitDirection
-  pour: Snapshot<ReferencePour>
+  pour: ReferencePour
 }): number {
   const centerPoint = new Point(...center)
   let side = 0
@@ -62,8 +61,8 @@ export function drawSectionLabel({
   color,
   unitMm,
 }: {
-  section: Snapshot<WireSection>
-  pours: Snapshot<ReferencePour[]>
+  section: WireSection
+  pours: readonly ReferencePour[]
   label: string
   color: string
   unitMm: number

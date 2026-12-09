@@ -4,14 +4,10 @@ import { fail } from "./fail"
 /** Output wire format: path -> UTF-8 body. Only ArtifactLedger.seal() creates one. */
 export type FileMap = Record<string, string>
 
-declare const pathBrand: unique symbol
-/** A validated, normalized, relative POSIX path ('a/b.json'; no '', '.', '..', '\\', ':', NUL, leading '/'). */
-export type ArtifactPath = string & { readonly [pathBrand]: true }
-
 /** One file a module produced. The owner tag is how the ledger enforces single-writer. */
 export interface Artifact {
   readonly owner: DomainName
-  readonly path: ArtifactPath
+  readonly path: string
   readonly body: string
 }
 
@@ -29,7 +25,7 @@ export interface Produced<T> {
 export interface ArtifactScope {
   readonly owner: DomainName
   readonly prefix: string
-  /** Child scope for the same owner. Segments must be SafeId-shaped. */
+  /** Child scope for the same owner. Use validated identifiers for dynamic segments. */
   child(...segments: string[]): ArtifactScope
   /** Same prefix, transferred to another owner (only the pipeline does this). */
   handTo(owner: DomainName): ArtifactScope
@@ -41,8 +37,8 @@ export function rootScope(owner: DomainName): ArtifactScope {
   return scope({ owner, prefix: "" })
 }
 
-/** Validate and brand a relative POSIX path. */
-export function artifactPath(raw: string): ArtifactPath {
+/** Validate a relative POSIX path. */
+export function artifactPath(raw: string): string {
   const segments = raw.split("/")
   const hasInvalidSegment = segments.some(
     (segment) => segment === "" || segment === "." || segment === "..",
@@ -60,7 +56,7 @@ export function artifactPath(raw: string): ArtifactPath {
       "artifact paths must be relative POSIX paths without empty, '.' or '..' segments"
     fail("artifact_path", `${JSON.stringify(raw)}: ${requirements}`)
   }
-  return raw as ArtifactPath
+  return raw
 }
 
 /** Today's jsonFile byte format. */
@@ -68,13 +64,7 @@ export const jsonBody = (value: unknown): string =>
   JSON.stringify(value, null, 2) + "\n"
 
 /** Joins a file name onto its scope's prefix and validates the result. */
-function scopePath({
-  prefix,
-  name,
-}: {
-  prefix: string
-  name: string
-}): ArtifactPath {
+function scopePath({ prefix, name }: { prefix: string; name: string }): string {
   if (!prefix) return artifactPath(name)
   return artifactPath(`${prefix}/${name}`)
 }
@@ -109,7 +99,7 @@ function scope({
  */
 export class ArtifactLedger {
   private constructor(
-    private readonly entries: ReadonlyMap<ArtifactPath, Artifact>,
+    private readonly entries: ReadonlyMap<string, Artifact>,
   ) {}
   /** The starting ledger with no artifacts; build up from here with add(). */
   static empty(): ArtifactLedger {
@@ -133,11 +123,11 @@ export class ArtifactLedger {
   }
   /** True when some artifact has already been recorded at this path. */
   has(path: string): boolean {
-    return this.entries.has(path as ArtifactPath)
+    return this.entries.has(path)
   }
   /** Body of the artifact at this path, or undefined when nothing was written there. */
   get(path: string): string | undefined {
-    return this.entries.get(path as ArtifactPath)?.body
+    return this.entries.get(path)?.body
   }
   /** Keys sorted by code point => byte-identical FileMap for identical inputs (determinism). */
   seal(): FileMap {

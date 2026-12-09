@@ -10,7 +10,6 @@ import {
   type SourcePortId,
   selectPort,
 } from "../board"
-import type { Snapshot } from "../kernel"
 import type { Contact, Modeling } from "../model"
 import {
   buildConnectionGraph,
@@ -226,7 +225,7 @@ export function buildReceiverGraphs({
   db: CircuitJsonUtilObjects
   circuit: CircuitJson
   groundSourcePortId: SourcePortId
-  modeling: Snapshot<Modeling>
+  modeling: Modeling
   traceContacts: readonly Contact[]
   channels: readonly SimulationPcbDriverReceiverChannel[]
 }): ReceiverGraphs {

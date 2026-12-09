@@ -1,6 +1,5 @@
 import { type CircuitJsonUtilObjects, cju } from "@tscircuit/circuit-json-util"
 import type { Point, Viewbox } from "graphics-debug"
-import type { Snapshot } from "../kernel"
 import type { Scope } from "../model"
 import {
   getSourcePortConnectivityMapFromCircuitJson,
@@ -149,7 +148,7 @@ export function routeFrame(box: Viewbox): RouteFrame {
   }
 }
 
-const views = new WeakMap<Snapshot<Scope>, WeakMap<CircuitJson, RouteView>>()
+const views = new WeakMap<Scope, WeakMap<CircuitJson, RouteView>>()
 
 /**
  * Selected copper plus its endpoint components frame the problem; nets follow electrical connectivity, and
@@ -160,7 +159,7 @@ export function routeView({
   scope,
 }: {
   circuit: CircuitJson
-  scope: Snapshot<Scope>
+  scope: Scope
 }): RouteView {
   const cached = views.get(scope)?.get(circuit)
   if (cached) return cached

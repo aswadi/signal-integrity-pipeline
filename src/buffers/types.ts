@@ -31,12 +31,8 @@ export interface LoadedModelSource {
   evidence: SourceEvidence
 }
 
-export const validatedSourcesBrand: unique symbol = Symbol(
-  "validated IBIS sources",
-)
 /** Every used model loaded and decoded, in declaration order. Only validateIbisSources builds one. */
 export interface ValidatedIbisSources {
-  readonly [validatedSourcesBrand]: true
   readonly models: readonly { readonly pipelineId: string }[]
   readonly sources: readonly LoadedModelSource[]
 }

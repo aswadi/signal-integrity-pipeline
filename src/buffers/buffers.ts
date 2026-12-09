@@ -24,7 +24,6 @@ import type {
   ModelSourceRequest,
   ValidatedIbisSources,
 } from "./types"
-import { validatedSourcesBrand } from "./types"
 
 /** Fails 'converter_version' when the pinned general converter API is unavailable. */
 export function assertConverter({
@@ -108,7 +107,6 @@ export function validateIbisSources({
     ),
   )
   const validated: ValidatedIbisSources = {
-    [validatedSourcesBrand]: true,
     models: models.map((model) => ({ pipelineId: model.pipelineId })),
     sources: loaded,
   }

@@ -55,9 +55,9 @@ test("diagnostics formats the code and text and records the domain", () => {
 })
 
 test("safeId and sha256 match the pre-module behaviour", () => {
-  assert.equal(safeId({ raw: "exp_1-a", field: "id" }), "exp_1-a")
+  assert.equal(safeId("exp_1-a"), "exp_1-a")
   assert.throws(
-    () => safeId({ raw: "a b", field: "id" }),
+    () => safeId("a b"),
     /simulation_id: Serialized simulation IDs must be safe stable identifiers/,
   )
   assert.equal(

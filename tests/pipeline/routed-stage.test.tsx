@@ -1,24 +1,21 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { CopperGeometryExtractionSolver } from "../../src/board"
-import type { Experiment } from "../../src/model"
-import { RoutedStageSolver } from "../../src/pipeline"
 import {
-  ChannelTransientAnalysisSolver,
-  type RoutedCapture,
-} from "../../src/simulation"
+  type RoutedStageSolver,
+  RoutedTransientStage,
+  routedStage,
+} from "../../src/pipeline"
 import { routedVisualFixture } from "../fixtures/routed-visual"
 
 test("a flat stage drains real TSX channel simulation inputs in order and retains the last drawing", async () => {
   const { root } = await routedVisualFixture(2)
-  const sections = root.getSolver<RoutedStageSolver<Experiment, Experiment>>(
+  const sections = root.getSolver<RoutedStageSolver>(
     "CopperGeometryExtractionSolver",
   )!
-  const [inputs] = sections.getConstructorParams()
-  const stage = new RoutedStageSolver({
-    inputs: [...inputs].reverse(),
-    solverClass: CopperGeometryExtractionSolver,
-  })
+  const [{ experiments }] = sections.getConstructorParams()
+  const Stage = routedStage(CopperGeometryExtractionSolver)
+  const stage = new Stage({ experiments: experiments.toReversed() })
   stage.step()
   assert.equal(
     stage.stats.completedChannelSimulations,
@@ -28,50 +25,41 @@ test("a flat stage drains real TSX channel simulation inputs in order and retain
   assert.throws(() => stage.getOutput(), /incomplete/)
   stage.solve()
   assert.deepEqual(
-    stage.getOutput().value,
-    [...root.stageOutput("CopperGeometryExtractionSolver").value].reverse(),
+    stage.getOutput(),
+    [...root.experimentsAfter("CopperGeometryExtractionSolver")].reverse(),
   )
-  assert.equal(stage.getOutput().artifacts.length, 4)
+  assert.equal(stage.getArtifacts().length, 4)
   assert.equal(stage.stats.completedChannelSimulations, 2)
   assert.equal(stage.progress, 1)
-  const last = new CopperGeometryExtractionSolver(inputs[0])
+  const last = new CopperGeometryExtractionSolver(experiments[0])
   last.solve()
   assert.deepEqual(stage.visualize(), last.visualize())
   assert.equal(stage.activeSubSolver, undefined)
 })
 
 test("an empty transient stage completes synchronously without invoking the runtime", () => {
-  const stage = new RoutedStageSolver({
-    inputs: [],
-    solverClass: ChannelTransientAnalysisSolver,
-  })
+  const stage = new RoutedTransientStage({ experiments: [] })
   stage.solve()
-  assert.deepEqual(stage.getOutput(), { value: [], artifacts: [] })
+  assert.deepEqual(stage.getOutput(), [])
+  assert.deepEqual(stage.getArtifacts(), [])
   assert.equal(stage.progress, 1)
 })
 
 test("a failing channel simulation stops the flat stage before later channel simulations or partial outputs", async () => {
   const { root } = await routedVisualFixture(2)
-  type Input = ReturnType<
-    ChannelTransientAnalysisSolver["getConstructorParams"]
-  >[0]
-  const transient = root.getSolver<RoutedStageSolver<Input, RoutedCapture>>(
-    "ChannelTransientAnalysisSolver",
-  )!
-  const [inputs] = transient.getConstructorParams()
+  const [{ experiments }] = root
+    .getSolver<RoutedStageSolver>("ChannelTransientAnalysisSolver")!
+    .getConstructorParams()
   let calls = 0
-  const stage = new RoutedStageSolver({
-    inputs: inputs.map((input) => ({
-      ...input,
-      context: {
-        progress: (): void => undefined,
-        runSolver: async () => {
-          calls++
-          throw new Error("bounded engine failure")
-        },
+  const stage = new RoutedTransientStage({
+    experiments,
+    context: {
+      progress: (): void => undefined,
+      runSolver: async () => {
+        calls++
+        throw new Error("bounded engine failure")
       },
-    })),
-    solverClass: ChannelTransientAnalysisSolver,
+    },
   })
   await assert.rejects(stage.solveAsync(), /bounded engine failure/)
   assert.equal(calls, 1)

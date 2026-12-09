@@ -1,12 +1,11 @@
 import type { Circle, Line, Point } from "graphics-debug"
-import type { Snapshot } from "../kernel"
 import type { Copper } from "../model"
 import type { WireJoin } from "./copper-geometry-types"
 import type { CopperPoint } from "./geometry/types"
 import { planColors } from "./plan-visual-types"
 
 /** Use the same vertical axis for graphics and PCB coordinates. */
-export function toBoardPoint([x, y]: Snapshot<CopperPoint>): Point {
+export function toBoardPoint([x, y]: Readonly<CopperPoint>): Point {
   return { x, y }
 }
 
@@ -18,7 +17,7 @@ function drawRing({
   color,
   label,
 }: {
-  point: Snapshot<CopperPoint>
+  point: Readonly<CopperPoint>
   radiusMm: number
   borderMm: number
   color: string
@@ -36,7 +35,7 @@ export function drawContacts({
   geometry,
   unitMm,
 }: {
-  geometry: Snapshot<Copper>
+  geometry: Copper
   unitMm: number
 }): Circle[] {
   const borderMm = unitMm * 0.2
@@ -67,7 +66,7 @@ export function drawJoin({
   join,
   unitMm,
 }: {
-  join: Snapshot<WireJoin>
+  join: WireJoin
   unitMm: number
 }): Line[] {
   const points = [join.fromPoint, join.toPoint].map(toBoardPoint)

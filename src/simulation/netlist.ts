@@ -9,7 +9,6 @@ import {
   type SourcePortId,
   selectPort,
 } from "../board"
-import type { Snapshot } from "../kernel"
 import type { Modeling } from "../model"
 import { fail } from "./diagnostics"
 import type { CircuitNodes, ElectricalSources } from "./types"
@@ -372,7 +371,7 @@ export function selectedPassiveShorts({
   modeling,
 }: {
   db: CircuitJsonUtilObjects
-  modeling: Snapshot<Modeling>
+  modeling: Modeling
 }): PassiveBridge[] {
   const components = db.source_component.list()
   return (modeling.passiveComponents ?? []).flatMap(
@@ -399,7 +398,7 @@ export function electricalSources({
   nodes,
 }: {
   circuit: CircuitJson
-  modeling: Snapshot<Modeling>
+  modeling: Modeling
   nodes: CircuitNodes
 }): ElectricalSources {
   const sources: string[] = []

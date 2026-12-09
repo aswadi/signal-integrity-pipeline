@@ -1,4 +1,3 @@
-import type { Snapshot } from "../kernel"
 import type { Copper, Scope } from "../model"
 import {
   findEdgeHandoffsMm,
@@ -46,7 +45,7 @@ function groupSectionReferences({
   geometry: SectionSweepGeometry
   wires: TraceWire[]
   interval: LongitudinalInterval
-  copperScope: Snapshot<Scope>
+  copperScope: Scope
 }): Iterable<SectionProfile> {
   const profiles = new Map<ReferenceProfileKey, SectionProfile>()
   const positionMm = (interval.startMm + interval.endMm) / 2
@@ -189,7 +188,7 @@ function sweepDirection({
 }: {
   geometry: SectionSweepGeometry
   wires: TraceWire[]
-  copperScope: Snapshot<Scope>
+  copperScope: Scope
 }): WireSection[] {
   const positionsMm = wires.flatMap((wire) => [
     wire.longitudinalMinMm,
@@ -262,7 +261,7 @@ export function sweepWireSections({
   copperScope,
 }: {
   geometry: SectionSweepGeometry
-  copperScope: Snapshot<Scope>
+  copperScope: Scope
 }): WireSection[] {
   const directions = new Map<DirectionKey, TraceWire[]>()
   for (const wire of geometry.wires) {

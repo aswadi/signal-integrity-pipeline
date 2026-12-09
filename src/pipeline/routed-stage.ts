@@ -1,103 +1,105 @@
 import { BaseSolver } from "@tscircuit/solver-utils"
 import type { GraphicsObject } from "graphics-debug"
-import type { Artifact, Produced } from "../kernel"
-import { validateMaxConcurrentRuns } from "../solver"
+import type { Artifact } from "../kernel"
+import type { Experiment } from "../model"
+import { ChannelTransientAnalysisSolver } from "../simulation"
+import { type SolverContext, validateMaxConcurrentRuns } from "../solver"
 
-/** A solver that produces one channel simulation’s output and artifacts. */
-type ItemSolver<I, O> = BaseSolver & {
+/** A solver that enriches one experiment and emits its own files. */
+type ItemSolver = BaseSolver & {
+  getOutput(): Experiment
+  getArtifacts(): readonly Artifact[]
   abort?(): void
-  getConstructorParams(): ConstructorParameters<ItemClass<I, O>>
-} & (
-    | { getOutput(): Produced<O>; getArtifacts?: undefined }
-    | { getOutput(): O; getArtifacts(): readonly Artifact[] }
-  )
-/** Build item solvers and release resources shared across the stage. */
-interface ItemFactory<I, O> {
-  create(input: I): ItemSolver<I, O>
+}
+
+/** Construct item solvers with resources shared across a stage. */
+interface ItemFactory {
+  create(experiment: Experiment): ItemSolver
   clear(): void
 }
 
-/** The constructor and optional stage-scoped factory for a single-channel solver. */
-type ItemClass<I, O> = {
-  new (input: I): ItemSolver<I, O>
-  createStageItemFactory?: () => ItemFactory<I, O>
+/** A compile-only algorithm and its optional shared resources. */
+type ItemClass = {
+  new (experiment: Experiment): ItemSolver
+  createStageItemFactory?: () => ItemFactory
 }
 
-/** A flat stage constructor with its domain solver already bound. */
-type RoutedStageClass<I, O> = new (
-  inputs: readonly I[],
-) => RoutedStageSolver<I, O>
-
-/** Ordered stage work and the algorithm that processes each item. */
-interface RoutedStageInput<I, O> {
-  inputs: readonly I[]
-  solverClass: ItemClass<I, O>
-  maxConcurrentRuns?: number
+/** Data and the injected capability needed to replay a routed stage. */
+interface StageReplay {
+  experiments: readonly Experiment[]
+  context?: SolverContext
 }
-
-/** Ordered inputs used to reconstruct a stage whose solver class is bound. */
-type RoutedStageConstructorParams<I> = [readonly I[]]
-
-/** The completed channel outputs and their artifacts. */
-export type RoutedStageOutput<O> = Produced<readonly O[]>
 
 /** A flat stage processes planned channel simulations and publishes them in order. */
-export class RoutedStageSolver<I, O> extends BaseSolver {
+export class RoutedStageSolver extends BaseSolver {
   override MAX_ITERATIONS = Infinity
-  private current?: ItemSolver<I, O>
-  private readonly outputs: Produced<O>[] = []
-  private output?: RoutedStageOutput<O>
+  private current?: ItemSolver
+  private readonly outputs: Experiment[] = []
+  private output?: readonly Experiment[]
+  private pendingArtifacts: Artifact[] = []
+  private artifacts: readonly Artifact[] = []
   private readonly completedStats: Record<string, number> = {}
-  private readonly inputs: readonly I[]
-  private readonly solverClass: ItemClass<I, O>
+  private readonly replay: StageReplay
+  private readonly solverName: string
+  private readonly create: (experiment: Experiment) => ItemSolver
+  private readonly asynchronous: boolean
   private readonly maxConcurrentRuns: number
-  private itemFactory?: ItemFactory<I, O>
-  /** The stage definition owns the algorithm; downloads contain only its ordered input values. */
+  private itemFactory?: ItemFactory
+
+  /** Bind an experiment solver and retain the inputs used by the debugger. */
   constructor({
-    inputs,
-    solverClass,
+    replay,
+    solverName,
+    create,
+    itemFactory,
+    asynchronous = false,
     maxConcurrentRuns = 1,
-  }: RoutedStageInput<I, O>) {
+  }: {
+    replay: StageReplay
+    solverName: string
+    create: (experiment: Experiment) => ItemSolver
+    itemFactory?: ItemFactory
+    asynchronous?: boolean
+    maxConcurrentRuns?: number
+  }) {
     super()
-    this.inputs = inputs
-    this.solverClass = solverClass
+    this.replay = replay
+    this.solverName = solverName
+    this.create = create
+    this.asynchronous = asynchronous
     this.maxConcurrentRuns = validateMaxConcurrentRuns(maxConcurrentRuns)
-    this.itemFactory = solverClass.createStageItemFactory?.()
-    if (inputs.length) this.current = this.createItem(inputs[0])
+    this.itemFactory = itemFactory
+    if (this.replay.experiments.length)
+      this.current = this.createItem(this.replay.experiments[0])
   }
-  /** Use the domain name in debugger breadcrumbs, without creating nested pipeline rows. */
+  /** Use the experiment solver name in debugger breadcrumbs. */
   override getSolverName(): string {
-    return this.solverClass.name
+    return this.solverName
   }
-  /** Only the transient algorithm requires asynchronous stepping. */
+  /** Only a nonempty transient stage requires asynchronous stepping. */
   override assertCanStepSynchronously(): void {
-    if (this.inputs.length === 0) return
-    if (
-      this.solverClass.prototype._stepAsync !== BaseSolver.prototype._stepAsync
-    ) {
+    if (this.replay.experiments.length && this.asynchronous)
       super.assertCanStepSynchronously()
-    }
   }
-  /** Construct the supplied solver with its stage resources when available. */
-  private createItem(input: I): ItemSolver<I, O> {
-    return this.itemFactory?.create(input) ?? new this.solverClass(input)
+  /** Construct the solver with shared field resources when available. */
+  private createItem(input: Experiment): ItemSolver {
+    return this.itemFactory?.create(input) ?? this.create(input)
   }
   /** Release shared resources and outputs already published or discarded. */
   private releaseItems(): void {
     this.itemFactory?.clear()
     this.itemFactory = undefined
     this.outputs.length = 0
+    this.pendingArtifacts = []
   }
   /** Start the next ordered item or publish the completed stage. */
-  private prepare(): ItemSolver<I, O> | undefined {
-    if (this.outputs.length === this.inputs.length) {
-      this.output = {
-        value: Object.freeze(this.outputs.map((output) => output.value)),
-        artifacts: this.outputs.flatMap((output) => output.artifacts),
-      }
+  private prepare(): ItemSolver | undefined {
+    if (this.outputs.length === this.replay.experiments.length) {
+      this.output = Object.freeze([...this.outputs])
+      this.artifacts = Object.freeze(this.pendingArtifacts)
       this.stats = {
         ...this.stats,
-        channelSimulations: this.inputs.length,
+        channelSimulations: this.replay.experiments.length,
         completedChannelSimulations: this.outputs.length,
       }
       this.releaseItems()
@@ -105,7 +107,9 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
       this.solved = true
       return
     }
-    this.current ??= this.createItem(this.inputs[this.outputs.length])
+    this.current ??= this.createItem(
+      this.replay.experiments[this.outputs.length],
+    )
     return this.current
   }
   /** Include the current channel simulation in stage stats even when its step throws. */
@@ -123,7 +127,7 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
     }
     this.stats = {
       ...stats,
-      channelSimulations: this.inputs.length,
+      channelSimulations: this.replay.experiments.length,
       completedChannelSimulations: this.outputs.length + Number(current.solved),
     }
     if (current.solved) Object.assign(this.completedStats, stats)
@@ -135,20 +139,18 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
       throw new Error(current.error ?? `${this.getSolverName()} failed`)
     if (!current.solved) {
       this.progress =
-        (this.outputs.length + current.progress) / this.inputs.length
+        (this.outputs.length + current.progress) /
+        this.replay.experiments.length
       return
     }
-    if (current.getArtifacts)
-      this.outputs.push({
-        value: current.getOutput(),
-        artifacts: current.getArtifacts(),
-      })
-    else this.outputs.push(current.getOutput())
-    if (this.outputs.length === this.inputs.length) {
+    this.outputs.push(current.getOutput())
+    for (const artifact of current.getArtifacts())
+      this.pendingArtifacts.push(artifact)
+    if (this.outputs.length === this.replay.experiments.length) {
       this.prepare()
       return
     }
-    this.progress = this.outputs.length / this.inputs.length
+    this.progress = this.outputs.length / this.replay.experiments.length
   }
   /** Preserve synchronous compile-only stepping through all five non-native stages. */
   override _step(): void {
@@ -169,9 +171,7 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
   }
   /** Run a bounded batch and record its results up to the first failure in planning order. */
   override async _stepAsync(): Promise<void> {
-    if (
-      this.solverClass.prototype._stepAsync === BaseSolver.prototype._stepAsync
-    ) {
+    if (!this.asynchronous) {
       this._step()
       return
     }
@@ -182,7 +182,7 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
       const start = this.outputs.length
       const items = [
         current,
-        ...this.inputs
+        ...this.replay.experiments
           .slice(start + 1, start + this.maxConcurrentRuns)
           .map((input) => this.createItem(input)),
       ]
@@ -221,13 +221,17 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
     }
   }
   /** The immutable stage boundary is an array in planning order. */
-  override getOutput(): RoutedStageOutput<O> {
+  override getOutput(): readonly Experiment[] {
     if (!this.output) throw new Error(`${this.getSolverName()} is incomplete`)
     return this.output
   }
-  /** Retain each original domain input for constructor downloads and focused diagnostics. */
-  override getConstructorParams(): RoutedStageConstructorParams<I> {
-    return [this.inputs]
+  /** Collect this stage's artifacts after every experiment succeeds. */
+  getArtifacts(): readonly Artifact[] {
+    return this.artifacts
+  }
+  /** Retain the experiments and any runtime capability for debugger replay. */
+  override getConstructorParams(): [StageReplay] {
+    return [this.replay]
   }
   /** Retain the last channel simulation's drawing when its stage completes, or a blank drawing when no channel simulations were planned. */
   override visualize(): GraphicsObject {
@@ -235,14 +239,39 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
   }
 }
 
-/** Bind a domain algorithm once in the static stage tuple, with no runtime stage creation. */
-export function routedStage<I, O>(
-  solverClass: ItemClass<I, O>,
-): RoutedStageClass<I, O> {
-  return class extends RoutedStageSolver<I, O> {
-    /** One immutable input per planned channel simulation; the stage owns its ordered work queue. */
-    constructor(inputs: readonly I[]) {
-      super({ inputs, solverClass })
+/** A stage constructor bound to a specific experiment solver. */
+type RoutedStageClass = new (replay: StageReplay) => RoutedStageSolver
+
+/** Bind a compile-only algorithm to a static debugger stage. */
+export function routedStage(solverClass: ItemClass): RoutedStageClass {
+  return class extends RoutedStageSolver {
+    /** Step through the experiments in declaration order. */
+    constructor(replay: StageReplay) {
+      super({
+        replay,
+        solverName: solverClass.name,
+        create: (experiment) => new solverClass(experiment),
+        itemFactory: solverClass.createStageItemFactory?.(),
+      })
     }
+  }
+}
+
+/** Bind the runtime capability and its batch limit to the transient stage. */
+export class RoutedTransientStage extends RoutedStageSolver {
+  /** Keep the engine separate from the domain experiments. */
+  constructor(replay: StageReplay) {
+    const { context, experiments } = replay
+    if (!context && experiments.length)
+      throw new Error("Channel transient analysis requires a solver context")
+    super({
+      replay,
+      solverName: ChannelTransientAnalysisSolver.name,
+      create: (experiment) =>
+        new ChannelTransientAnalysisSolver({ experiment, context: context! }),
+      asynchronous: true,
+      maxConcurrentRuns:
+        context?.maxConcurrentRuns ?? context?.runSolver.maxConcurrentRuns,
+    })
   }
 }

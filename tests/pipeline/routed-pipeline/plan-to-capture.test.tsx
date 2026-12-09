@@ -22,7 +22,7 @@ test.skipIf(
   })
   await solver.solveAsync()
   assert.equal(solver.MAX_ITERATIONS, Infinity)
-  const [netlist] = solver.stageOutput("ChannelNetlistSolver").value
+  const [netlist] = solver.experimentsAfter("ChannelNetlistSolver")
   assert.deepEqual(
     netlist.receiverPaths.map(({ channelName }) => channelName),
     ["DATA", "VICTIM"],

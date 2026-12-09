@@ -7,7 +7,7 @@ import { TwoTraceBoard } from "../../examples/routed/two-trace-board"
 import type { CircuitJson } from "../../src/board"
 import { boardPictureView } from "../../src/board/board-picture"
 import { sha256 } from "../../src/kernel"
-import type { Board, Experiment } from "../../src/model"
+import type { Board } from "../../src/model"
 import { formatSpiceVectors } from "../../src/observation"
 import {
   RoutedPipelineSolver,
@@ -49,10 +49,14 @@ test.skipIf(!process.env.IBIS_MODEL_DIR)(pinnedDeck, async () => {
     fastestEdgeSeconds: 1e-9,
     refinement: 1,
   }
-  const networkStage = solver.getSolver<
-    RoutedStageSolver<Experiment, Experiment>
-  >("ChannelNetworkAssemblySolver")!
-  const [[networkInput]] = networkStage.getConstructorParams()
+  const networkStage = solver.getSolver<RoutedStageSolver>(
+    "ChannelNetworkAssemblySolver",
+  )!
+  const [
+    {
+      experiments: [networkInput],
+    },
+  ] = networkStage.getConstructorParams()
   const network = new ChannelNetworkAssemblySolver({
     ...networkInput,
     timing: {
@@ -294,10 +298,10 @@ testWithInverter("driver lead-in fits the default capture", async () => {
   const solver = new RoutedPipelineSolver({ input, context: synthetic })
   solver.solveUntilStage("ChannelTransientAnalysisSolver")
   assert.equal(
-    solver.stageOutput("ChannelNetlistSolver").value[0].timing.durationSeconds,
+    solver.experimentsAfter("ChannelNetlistSolver")[0].timing.durationSeconds,
     40e-9,
   )
-  const deck = solver.stageOutput("ChannelNetworkAssemblySolver").value[0].deck!
+  const deck = solver.experimentsAfter("ChannelNetworkAssemblySolver")[0].deck!
   assert.equal(
     sha256(withPinnedPackageText(deck.deck)),
     "f4b8cfcc5e8c84885d136ccc6431b887ff3f86175f19b0b4a61b2008df849b2d",
@@ -311,7 +315,7 @@ testWithInverter("driver lead-in fits the default capture", async () => {
   assert.equal(
     sha256(
       withPinnedPackageText(
-        unthinned.stageOutput("ChannelNetworkAssemblySolver").value[0].deck!
+        unthinned.experimentsAfter("ChannelNetworkAssemblySolver")[0].deck!
           .deck,
       ),
     ),
@@ -372,12 +376,15 @@ test("actual two-channel simulation TSX advances every flat stage and runs both 
     },
   })
   root.solveUntilStage("ChannelNetlistSolver")
-  assert.equal(root.plannedExperiments().length, 2)
   assert.equal(
-    root.stageOutput("CopperGeometryExtractionSolver").value.length,
+    root.experimentsAfter("TransientChannelSimulationPlanSolver").length,
     2,
   )
-  assert.equal(root.stageOutput("TransmissionLineRlgcSolver").value.length, 2)
+  assert.equal(
+    root.experimentsAfter("CopperGeometryExtractionSolver").length,
+    2,
+  )
+  assert.equal(root.experimentsAfter("TransmissionLineRlgcSolver").length, 2)
   const sections = root.getSolver("CopperGeometryExtractionSolver")!.visualize()
   assertPlanDrawingSnapshot({
     drawing: root.visualizeStage(3),

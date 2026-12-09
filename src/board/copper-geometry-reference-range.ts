@@ -1,6 +1,5 @@
 import { Line, Point, Vector } from "@flatten-js/core"
 import { getTraceSegmentPolygon } from "@tscircuit/circuit-json-util"
-import type { Snapshot } from "../kernel"
 import type {
   ReferencePour,
   TraceWire,
@@ -22,7 +21,7 @@ export function measurePourGapMm({
   pour,
 }: {
   point: CopperPoint
-  pour: Snapshot<ReferencePour>
+  pour: ReferencePour
 }): number {
   let gapMm = Infinity
   for (const ring of pour.polygon) {
@@ -42,8 +41,8 @@ export function measurePourBoundsGapMm({
   point,
   pour,
 }: {
-  point: Snapshot<CopperPoint>
-  pour: Snapshot<ReferencePour>
+  point: Readonly<CopperPoint>
+  pour: ReferencePour
 }): number {
   const [minX, minY, maxX, maxY] = getRingBounds(pour.polygon[0])
   return Math.hypot(
@@ -64,9 +63,9 @@ function getEdgeInterval({
   lateralLimitMm,
 }: {
   line: Line
-  direction: Snapshot<TraceWire["direction"]>
-  startPoint: Snapshot<CopperPoint>
-  endPoint: Snapshot<CopperPoint>
+  direction: TraceWire["direction"]
+  startPoint: Readonly<CopperPoint>
+  endPoint: Readonly<CopperPoint>
   lateralLimitMm: number
 }): LongitudinalInterval | undefined {
   const capsule = getTraceSegmentPolygon(
@@ -83,8 +82,8 @@ function getEdgeInterval({
 
 /** Coverage depends only on the wire, the pour and their vertical gap, so it is reused across intervals. */
 const edgeCoverageCache = new WeakMap<
-  Snapshot<TraceWire>,
-  WeakMap<Snapshot<ReferencePour>, Map<number, LongitudinalInterval[]>>
+  TraceWire,
+  WeakMap<ReferencePour, Map<number, LongitudinalInterval[]>>
 >()
 
 /** Ranges where a pour's edge is within the combined lateral and vertical limit. */
@@ -93,8 +92,8 @@ export function getEdgeCoverage({
   pour,
   verticalGapMm,
 }: {
-  wire: Snapshot<TraceWire>
-  pour: Snapshot<ReferencePour>
+  wire: TraceWire
+  pour: ReferencePour
   verticalGapMm: number
 }): LongitudinalInterval[] {
   let byPour = edgeCoverageCache.get(wire)
@@ -121,8 +120,8 @@ function computeEdgeCoverage({
   pour,
   verticalGapMm,
 }: {
-  wire: Snapshot<TraceWire>
-  pour: Snapshot<ReferencePour>
+  wire: TraceWire
+  pour: ReferencePour
   verticalGapMm: number
 }): LongitudinalInterval[] {
   if (verticalGapMm >= MAX_REFERENCE_EDGE_DISTANCE_MM) return []

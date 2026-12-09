@@ -7,13 +7,13 @@ import {
 } from "../../src/board"
 import type { IbisSources } from "../../src/buffers"
 import { Diagnostic } from "../../src/kernel"
-import type { Deck } from "../../src/model"
+import type { Capture, Deck } from "../../src/model"
 import {
   RoutedPipelineSolver,
   routedStages,
   TransientChannelSimulationPlanSolver,
 } from "../../src/pipeline"
-import type { ReceiverThreshold, RoutedCapture } from "../../src/simulation"
+import type { ReceiverThreshold } from "../../src/simulation"
 import { receiverThreshold } from "../../src/simulation"
 import { readInlineIbis } from "../channel-inspector/ibis-panel"
 import type {
@@ -49,7 +49,7 @@ export interface SimulationRun {
   name: string
   simulationId: string
   compiled: Deck
-  capture: RoutedCapture
+  capture: Capture
   probes: Record<string, ProbeChannel>
   threshold?: ReceiverThreshold
 }
@@ -297,12 +297,14 @@ export async function runLocalSimulation({
 
     const [result] = solver.getOutput().channelSimulations
     if (!result) throw new Error("The selected simulation produced no capture.")
-    for (const plan of solver.plannedExperiments())
+    for (const plan of solver.experimentsAfter(
+      "TransientChannelSimulationPlanSolver",
+    ))
       for (const warning of plan.warnings)
         log({ stage: "Channel plan", level: "Warning", message: warning })
-    const { netlist, receiverPaths } = solver.stageOutput(
+    const { netlist, receiverPaths } = solver.experimentsAfter(
       "ChannelNetlistSolver",
-    ).value[0]
+    )[0]
     log({
       stage: "Capture",
       level: "OK",

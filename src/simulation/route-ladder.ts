@@ -1,6 +1,6 @@
 import type { CopperPoint, TraceWire } from "../board"
 import { causalLossPoles, causalLossResponse } from "../extraction"
-import { hypotenuse, type Snapshot } from "../kernel"
+import { hypotenuse } from "../kernel"
 import type { Rlgc } from "../model"
 import type { SolvedWireSection } from "../rlgc"
 import { projectAcGroundedSeries } from "./ac-grounded-series"
@@ -110,8 +110,8 @@ function maxCellDelay({
 
 /** A wire and the board coordinates of a point on its route arc. */
 type ArcPoint = {
-  wire: Snapshot<TraceWire>
-  position: Snapshot<CopperPoint>
+  wire: TraceWire
+  position: Readonly<CopperPoint>
 }
 
 /** Locate a physical point along the original (simplified) polyline, including its bends. */
@@ -121,7 +121,7 @@ function arcPoint({
   arc,
 }: {
   distance: number
-  run: Snapshot<TraceWire>[]
+  run: TraceWire[]
   arc: ReadonlyMap<number, ArcWire>
 }): ArcPoint {
   const wire =
@@ -147,7 +147,7 @@ function wirePosition({
   entry,
   distance,
 }: {
-  wire: Snapshot<TraceWire>
+  wire: TraceWire
   entry: ArcWire
   distance: number
 }): number {
@@ -167,7 +167,7 @@ export function routeContactKey({
   point,
 }: {
   layer: TraceWire["layer"]
-  point: Snapshot<CopperPoint>
+  point: Readonly<CopperPoint>
 }): RouteContactKey {
   const coordinates = point
     .map((value) => value.toFixed(CONTACT_PRECISION))

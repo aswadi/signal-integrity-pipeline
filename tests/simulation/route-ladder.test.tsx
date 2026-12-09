@@ -1,7 +1,6 @@
 import { beforeAll, describe, setDefaultTimeout, test } from "bun:test"
 import assert from "node:assert/strict"
 import type { CopperPoint, TraceWire } from "../../src/board"
-import type { Snapshot } from "../../src/kernel"
 import type { CrossSection, Rlgc } from "../../src/model"
 import {
   calculateRlgc,
@@ -38,8 +37,8 @@ function endpoint({
   wire,
   point,
 }: {
-  wire: Snapshot<TraceWire>
-  point: Snapshot<CopperPoint>
+  wire: TraceWire
+  point: Readonly<CopperPoint>
 }): string {
   const coordinates = point
     .map((value) => value.toFixed(COORDINATE_PRECISION))
@@ -135,7 +134,7 @@ function createStraightEndpoint(): RouteEndpoint {
 
 /** Extracted electrical coefficients and emitted ladder for one straight section. */
 interface StraightLine {
-  line: Snapshot<RlgcMatrices>
+  line: RlgcMatrices
   ladder: RouteLadder
 }
 
@@ -148,7 +147,7 @@ function straightLine({
   lossScale: number
 }): StraightLine {
   const solved = calculateRlgc({ crossSection: section })
-  const line: Snapshot<RlgcMatrices> = {
+  const line: RlgcMatrices = {
     ...solved,
     dcResistanceOhmsPerMeter: solved.dcResistanceOhmsPerMeter.map((row) =>
       row.map((resistance) => resistance * lossScale),

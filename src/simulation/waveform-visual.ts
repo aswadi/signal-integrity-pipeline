@@ -19,9 +19,8 @@ import {
 } from "../board"
 import type { IbisSources } from "../buffers"
 import { sha256 } from "../kernel"
-import type { Experiment, Netlist } from "../model"
+import type { Capture, Experiment, Netlist } from "../model"
 
-import type { RoutedCapture } from "./route-inputs"
 import type { StringOffsets } from "./spice-header"
 
 /** A board port and its transient waveform label. */
@@ -42,7 +41,7 @@ export interface ReceiverThreshold {
 export interface WaveformState {
   board?: Pick<Experiment, "circuitJson" | "scope">
   probes: readonly WaveformProbe[]
-  capture?: RoutedCapture
+  capture?: Capture
   durationSeconds: number
   threshold?: ReceiverThreshold
   running: boolean
@@ -343,7 +342,7 @@ const TRANSIENT_LEAD_IN_FRACTION = 0.08
 
 /** A visible voltage curve and its index in the requested probe order. */
 interface WaveformSeries {
-  entry: RoutedCapture["probes"][number]
+  entry: Capture["probes"][number]
   index: number
 }
 

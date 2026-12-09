@@ -1,6 +1,5 @@
 // Planar polygon helpers for copper pours, mm.
-import type { Snapshot } from "../../kernel"
-import type { CopperPoint as Point, CopperPolygon as Polygon } from "./types"
+import type { CopperPoint as Point } from "./types"
 
 /** The minimum and maximum coordinates of a ring. */
 type RingBounds = [minX: number, minY: number, maxX: number, maxY: number]
@@ -33,11 +32,11 @@ function getBand({
   )
 }
 
-const ringBounds = new WeakMap<Snapshot<Point[]>, RingBounds>()
-const ringIndices = new WeakMap<Snapshot<Point[]>, RingIndex>()
+const ringBounds = new WeakMap<readonly Readonly<Point>[], RingBounds>()
+const ringIndices = new WeakMap<readonly Readonly<Point>[], RingIndex>()
 
 /** Cache the bounds without building the containment index. */
-export function getRingBounds(ring: Snapshot<Point[]>): RingBounds {
+export function getRingBounds(ring: readonly Readonly<Point>[]): RingBounds {
   const cached = ringBounds.get(ring)
   if (cached) return cached
   let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity]
@@ -53,7 +52,7 @@ export function getRingBounds(ring: Snapshot<Point[]>): RingBounds {
 }
 
 /** Build the edge bands on the first containment query inside the ring's bounds. */
-function indexRing(ring: Snapshot<Point[]>): RingIndex {
+function indexRing(ring: readonly Readonly<Point>[]): RingIndex {
   const cached = ringIndices.get(ring)
   if (cached) return cached
   const [, minY, , maxY] = getRingBounds(ring)
@@ -77,8 +76,8 @@ function inRing({
   point,
   ring,
 }: {
-  point: Snapshot<Point>
-  ring: Snapshot<Point[]>
+  point: Readonly<Point>
+  ring: readonly Readonly<Point>[]
 }): boolean {
   const [minX, minY, maxX, maxY] = getRingBounds(ring)
   const [x, y] = point
@@ -107,8 +106,8 @@ export function polygonContains({
   point,
   polygon,
 }: {
-  point: Snapshot<Point>
-  polygon: Snapshot<Polygon>
+  point: Readonly<Point>
+  polygon: readonly (readonly Readonly<Point>[])[]
 }): boolean {
   if (!inRing({ point, ring: polygon[0] })) return false
   return !polygon.slice(1).some((ring) => inRing({ point, ring }))
@@ -119,8 +118,8 @@ export function polygonCutoutContains({
   point,
   polygon,
 }: {
-  point: Snapshot<Point>
-  polygon: Snapshot<Polygon>
+  point: Readonly<Point>
+  polygon: readonly (readonly Readonly<Point>[])[]
 }): boolean {
   return (
     inRing({ point, ring: polygon[0] }) &&

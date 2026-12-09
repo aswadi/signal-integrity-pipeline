@@ -1,38 +1,30 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import { RoutedStageSolver } from "../../../src/pipeline"
 import {
-  ChannelTransientAnalysisSolver,
-  type RoutedCapture,
-} from "../../../src/simulation"
+  type RoutedStageSolver,
+  RoutedTransientStage,
+} from "../../../src/pipeline"
 import { routedVisualFixture } from "../../fixtures/routed-visual"
 
 test("reports the first planned failure while a later run is still pending", async () => {
   const { root } = await routedVisualFixture(2)
-  type Input = ConstructorParameters<typeof ChannelTransientAnalysisSolver>[0]
-  const [inputs] = root
-    .getSolver<RoutedStageSolver<Input, RoutedCapture>>(
-      "ChannelTransientAnalysisSolver",
-    )!
+  const [{ experiments }] = root
+    .getSolver<RoutedStageSolver>("ChannelTransientAnalysisSolver")!
     .getConstructorParams()
   const later = Promise.withResolvers<never>()
   let runningSignal: AbortSignal | undefined
-  const stage = new RoutedStageSolver({
-    inputs: inputs.map(
-      (input, index): Input => ({
-        ...input,
-        context: {
-          ...input.context,
-          runSolver: async (_request, signal) => {
-            if (index === 0) throw new Error("first transient failure")
-            runningSignal = signal
-            return later.promise
-          },
-        },
-      }),
-    ),
-    solverClass: ChannelTransientAnalysisSolver,
-    maxConcurrentRuns: 2,
+  let invocations = 0
+  const stage = new RoutedTransientStage({
+    experiments,
+    context: {
+      maxConcurrentRuns: 2,
+      progress: () => undefined,
+      runSolver: async (_request, signal) => {
+        if (invocations++ === 0) throw new Error("first transient failure")
+        runningSignal = signal
+        return later.promise
+      },
+    },
   })
   const error = await Promise.race([
     stage.solveAsync().catch((error: unknown) => error),

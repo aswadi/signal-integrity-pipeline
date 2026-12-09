@@ -28,7 +28,7 @@ export {
   findReceiverPath,
   type ReceiverGraphs,
 } from "./receiver-paths"
-export type { RoutedCapture } from "./route-inputs"
+
 export { type RouteLadder, routeLadder } from "./route-ladder"
 export { routeOblique } from "./route-oblique"
 export {

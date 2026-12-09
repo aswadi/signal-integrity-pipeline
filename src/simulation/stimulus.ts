@@ -1,5 +1,4 @@
 // Was src/stimulus.ts.
-import type { Snapshot } from "../kernel"
 import type { Control } from "../model"
 import { fail, type SimulationCode } from "./diagnostics"
 
@@ -7,9 +6,7 @@ import { fail, type SimulationCode } from "./diagnostics"
 const MILLISECONDS_PER_SECOND = 1000
 
 /** The longest bit run estimates half of the lowest significant cycle. */
-export function lowestStimulusFrequencyHz(
-  stimuli: Snapshot<Control["stimuli"]>,
-): number {
+export function lowestStimulusFrequencyHz(stimuli: Control["stimuli"]): number {
   let lowest = Infinity
   for (const stimulus of stimuli) {
     const { bits, repeat } = stimulus.transmission_pattern

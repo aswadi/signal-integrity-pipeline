@@ -6,7 +6,6 @@ import {
   type DielectricLayer,
   stackupFromCircuitJson,
 } from "../../src/board"
-import type { Snapshot } from "../../src/kernel"
 import type { CopperCategory, InspectorCopper } from "./copper"
 
 export const copperStyles: Record<
@@ -61,7 +60,7 @@ export interface InspectorBoard {
   layers: LayerRef[]
   layerZ: ReadonlyMap<LayerRef, number>
   dielectrics: DielectricLayer[]
-  components: Snapshot<PcbComponent>[]
+  components: Readonly<PcbComponent>[]
   blindViasAllowed: boolean
 }
 
@@ -132,7 +131,7 @@ function rectangle({
 }
 
 /** Use the board's polygon or the dimensioned rectangle. */
-function boardOutline(board: Snapshot<PcbBoard>): readonly Point[] {
+function boardOutline(board: Readonly<PcbBoard>): readonly Point[] {
   if (board.outline && board.outline.length >= 3) return board.outline
   const { center, width, height } = board
   if (!width || !height) throw new Error("The PCB board has no usable outline.")

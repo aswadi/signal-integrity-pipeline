@@ -1,4 +1,4 @@
-import { hypotenuse, type Snapshot } from "../kernel"
+import { hypotenuse } from "../kernel"
 import type { TraceWire, UnitDirection } from "./copper-geometry-types"
 import type { CopperPoint } from "./geometry/types"
 
@@ -17,7 +17,7 @@ export type DirectionKey = string
 
 /** Write rounded components as numbers so signed zeros share a key. */
 export function getDirectionKey(
-  direction: Snapshot<UnitDirection>,
+  direction: Readonly<UnitDirection>,
 ): DirectionKey {
   return direction.map(roundWireCoordinate).join(",")
 }
@@ -28,9 +28,9 @@ export function measureChordDistanceMm({
   startPoint,
   endPoint,
 }: {
-  point: Snapshot<CopperPoint>
-  startPoint: Snapshot<CopperPoint>
-  endPoint: Snapshot<CopperPoint>
+  point: Readonly<CopperPoint>
+  startPoint: Readonly<CopperPoint>
+  endPoint: Readonly<CopperPoint>
 }): number {
   const dx = endPoint[0] - startPoint[0]
   const dy = endPoint[1] - startPoint[1]
@@ -88,7 +88,7 @@ export function getWirePoint({
   wire,
   positionMm,
 }: {
-  wire: Snapshot<Pick<TraceWire, "direction" | "lateralOffsetMm">>
+  wire: Pick<TraceWire, "direction" | "lateralOffsetMm">
   positionMm: number
 }): CopperPoint {
   const [x, y] = wire.direction

@@ -1,6 +1,6 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import { RoutedStageSolver } from "../../../src/pipeline"
+import { routedStage } from "../../../src/pipeline"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
 import { renderTransmissionLineExperiment } from "../../fixtures/transmission-line-rlgc"
 
@@ -22,10 +22,8 @@ test("a failed field stage releases shared matrices and completed outputs while 
   assert.throws(() => standalone.solve(), failure)
 
   for (const asyncStepping of [false, true]) {
-    const stage = new RoutedStageSolver({
-      inputs: [input, invalid, input],
-      solverClass: TransmissionLineRlgcSolver,
-    })
+    const Stage = routedStage(TransmissionLineRlgcSolver)
+    const stage = new Stage({ experiments: [input, invalid, input] })
     const first = stage["current"]
     assert.ok(first instanceof TransmissionLineRlgcSolver)
     const sharedCache = first["cache"]

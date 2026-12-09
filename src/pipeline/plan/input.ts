@@ -1,12 +1,13 @@
 import {
   type SimulationPcbTransientChannelSimulation,
+  type SimulationPcbTransientChannelSimulationId,
   validateCircuitRecords,
 } from "../../board"
 import {
   captureIbisSources,
   validateIbisSwitchingCoefficientTolerance,
 } from "../../buffers"
-import { type SafeId, safeId, snapshot } from "../../kernel"
+import { safeId, snapshot } from "../../kernel"
 import type { Board } from "../../model"
 
 import { listChannelSimulations, validateNearbyGapMm } from "../signals"
@@ -14,7 +15,7 @@ import { listChannelSimulations, validateNearbyGapMm } from "../signals"
 /** A named simulation declaration and its validated artifact ID. */
 export interface ValidatedChannelSimulation {
   channelSimulation: SimulationPcbTransientChannelSimulation
-  simulationPcbTransientChannelSimulationId: SafeId
+  simulationPcbTransientChannelSimulationId: SimulationPcbTransientChannelSimulationId
 }
 
 /** Validated nearby copper gap and ordered declarations after board validation. */
@@ -34,10 +35,9 @@ export function validatePlanningBoard({
   const channelSimulations = listChannelSimulations(circuitJson).map(
     (channelSimulation) => ({
       channelSimulation,
-      simulationPcbTransientChannelSimulationId: safeId({
-        raw: channelSimulation.simulation_pcb_transient_channel_simulation_id,
-        field: "simulationPcbTransientChannelSimulationId",
-      }),
+      simulationPcbTransientChannelSimulationId: safeId(
+        channelSimulation.simulation_pcb_transient_channel_simulation_id,
+      ),
     }),
   )
   return {

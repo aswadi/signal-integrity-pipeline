@@ -190,7 +190,7 @@ async function stages({
       progress = performance.now()
     }
   }
-  const compiled = root.stageOutput("ChannelNetworkAssemblySolver").value[0]
+  const compiled = root.experimentsAfter("ChannelNetworkAssemblySolver")[0]
     .deck!
   await writeFile(
     join(output, `${name}.evidence.json`),

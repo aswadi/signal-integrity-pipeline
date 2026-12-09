@@ -1,4 +1,4 @@
-import { type Snapshot, snapshot } from "../kernel"
+import { snapshot } from "../kernel"
 import type { Dielectric, Rlgc, Stackup } from "../model"
 import type { CrossSectionDielectricLayer } from "./cross-section"
 import { fail } from "./diagnostics"
@@ -62,7 +62,7 @@ export function resolveMaterials({
   return { materials: snapshot(materials), maskThicknessSource }
 }
 
-type LaminateLayer = Snapshot<Stackup["dielectrics"][number]>
+type LaminateLayer = Stackup["dielectrics"][number]
 
 /** Use the adjacent laminate whose center is closer to the interior copper slot. */
 function findNearestLaminate({
@@ -111,7 +111,7 @@ export function buildDielectricLayers({
   stackup,
   materials,
 }: {
-  stackup: Snapshot<Stackup>
+  stackup: Stackup
   materials: Dielectric
 }): CrossSectionDielectricLayer[] {
   const { dielectrics, copperLayers } = stackup

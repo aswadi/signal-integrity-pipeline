@@ -13,7 +13,7 @@ import {
   type IbisSources,
   type InspectedPin,
 } from "../buffers"
-import { type SafeId, safeId } from "../kernel"
+import { safeId } from "../kernel"
 import type { Control } from "../model"
 
 import { planAggressors } from "./aggressors"
@@ -102,10 +102,9 @@ export function prepareChannelSimulationById({
   return prepareChannelSimulation({
     boardCircuitJson: circuit,
     channelSimulation: matches[0],
-    simulationPcbTransientChannelSimulationId: safeId({
-      raw: simulationPcbTransientChannelSimulationId,
-      field: "simulationPcbTransientChannelSimulationId",
-    }),
+    simulationPcbTransientChannelSimulationId: safeId(
+      simulationPcbTransientChannelSimulationId,
+    ),
     sources,
     nearbyGapMm,
   })
@@ -190,7 +189,7 @@ function selectChannelSimulation({
 interface ChannelSimulationOptions {
   boardCircuitJson: CircuitJson
   channelSimulation: SimulationPcbTransientChannelSimulation
-  simulationPcbTransientChannelSimulationId: SafeId
+  simulationPcbTransientChannelSimulationId: SimulationPcbTransientChannelSimulationId
   sources: IbisSources
   nearbyGapMm: number
   captureDrivers?: boolean

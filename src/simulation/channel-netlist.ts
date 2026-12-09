@@ -3,7 +3,6 @@ import { BaseSolver } from "@tscircuit/solver-utils"
 import type { PcbComponent, PcbPort } from "circuit-json"
 import type { GraphicsObject } from "graphics-debug"
 import {
-  type CircuitJson,
   cloneCircuitJson,
   routeBoardDrawing,
   routeBuffers,
@@ -21,7 +20,6 @@ import {
   type CompiledIbisComponent,
   captureIbisSources,
   compileBuffers,
-  type IbisSources,
   ibisAssembly,
   type ValidatedIbisSources,
   validateIbisSources,
@@ -31,7 +29,6 @@ import {
   type ArtifactScope,
   type Produced,
   rootScope,
-  type Snapshot,
   snapshot,
 } from "../kernel"
 import type { Experiment, Netlist } from "../model"
@@ -67,7 +64,7 @@ export class ChannelNetlistSolver extends BaseSolver {
     this.input = Object.freeze({
       id: input.id,
       name: input.name,
-      circuitJson: snapshot(input.circuitJson) as Experiment["circuitJson"],
+      circuitJson: snapshot(input.circuitJson),
       copper: input.copper,
       rlgc: input.rlgc,
       materials: input.materials,
@@ -189,7 +186,7 @@ export class ChannelNetlistSolver extends BaseSolver {
           sourceEvidence,
         }),
       ),
-    }) as Netlist
+    })
     const assembly = ibisAssembly({ models: this.models, experiment: scope })
     const nodeMapArtifact = rootScope("simulation")
       .child(this.input.artifactPrefix)
@@ -343,7 +340,7 @@ interface PortOutlineContext {
   pcbPorts: ReadonlyMap<PcbPort["source_port_id"], PcbPort>
   components: ReadonlyMap<
     PcbComponent["pcb_component_id"],
-    Snapshot<PcbComponent>
+    Readonly<PcbComponent>
   >
   unit: number
 }

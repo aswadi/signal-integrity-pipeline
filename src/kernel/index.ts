@@ -8,7 +8,6 @@
 export {
   type Artifact,
   ArtifactLedger,
-  type ArtifactPath,
   type ArtifactScope,
   artifactPath,
   type FileMap,
@@ -24,8 +23,8 @@ export {
 } from "./diagnostic"
 export { sha256 } from "./hash"
 export { hypotenuse } from "./hypotenuse"
-export { type SafeId, safeId } from "./ids"
+export { safeId } from "./ids"
 
 export { type Matrix, symmetrize } from "./matrix"
 
-export { type Snapshot, snapshot } from "./snapshot"
+export { snapshot } from "./snapshot"

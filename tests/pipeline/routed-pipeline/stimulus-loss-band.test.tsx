@@ -29,9 +29,9 @@ test.skipIf(!vendorAvailable(vendorModels.cmos.file))(
         },
       })
       solver.solveUntilStage("ChannelTransientAnalysisSolver")
-      const [{ deck: result }] = solver.stageOutput(
+      const [{ deck: result }] = solver.experimentsAfter(
         "ChannelNetworkAssemblySolver",
-      ).value
+      )
       assert.ok(result)
       const branch = `RARCQ${expectedPoles - 1}`
       assert.ok(result.deck.includes(`\n${branch}`), `${bitRate}, ${pattern}`)

@@ -17,7 +17,10 @@ export function routedStageDocumentation(): string {
     return `  s${i}["${name}<br/>${step}"]`
   })
   const nextStages = names.slice(1)
-  const edges = nextStages.map((_, i) => `  s${i} --> s${i + 1}`)
+  const handoffs = ["Experiments", "Copper", "Rlgc", "Netlist", "Deck"]
+  const edges = nextStages.map(
+    (_, i) => `  s${i} -->|"${handoffs[i]}"| s${i + 1}`,
+  )
   const lastIndex = names.length - 1
   const nativeEdge = `  s${lastIndex} <-->|"await RunSolver"| engine["local native ngspice"]`
   const flow = [
@@ -26,6 +29,7 @@ export function routedStageDocumentation(): string {
     '  board["Board"] --> s0',
     ...edges,
     nativeEdge,
+    `  s${lastIndex} -->|"Capture"| output["Inspection and sealed artifact ledger"]`,
   ].join("\n")
 
   const transitions = nextStages.map(

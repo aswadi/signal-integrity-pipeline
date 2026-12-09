@@ -1,5 +1,4 @@
 import type { TraceWire, WireSection } from "../board"
-import type { Snapshot } from "../kernel"
 import type { Rlgc } from "../model"
 import type { RlgcMatrices } from "./cross-section"
 
@@ -12,7 +11,7 @@ type WireIndex = TraceWire["wireIndex"]
 export type PairCoupling = Rlgc["pairCouplings"][number]
 
 /** Compute the dimensionless magnitude of the mutual between two conductors. */
-function normalizeMutual(matrix: Snapshot<number[][]>): number {
+function normalizeMutual(matrix: readonly (readonly number[])[]): number {
   return Math.abs(matrix[0][1]) / Math.sqrt(matrix[0][0] * matrix[1][1])
 }
 
@@ -24,7 +23,7 @@ export function screenWirePair({
 }: {
   wireSectionIndex: number
   wireIndices: PairCoupling["wireIndices"]
-  rlgcMatrices: Snapshot<RlgcMatrices>
+  rlgcMatrices: RlgcMatrices
 }): PairCoupling {
   const normalizedMutualCapacitance = normalizeMutual(
     rlgcMatrices.capacitanceFaradsPerMeter,
@@ -65,9 +64,9 @@ export function groupCoupledWires({
   wireSection,
   pairCouplings,
 }: {
-  wireSection: Snapshot<WireSection>
+  wireSection: WireSection
   pairCouplings: readonly PairCoupling[]
-}): Snapshot<WireSection>[] {
+}): WireSection[] {
   const parents = new Map<WireIndex, WireIndex>()
   for (const { wireIndices, isCoupled } of pairCouplings) {
     if (!isCoupled) continue
@@ -75,7 +74,7 @@ export function groupCoupledWires({
     const secondGroup = findGroup({ parents, wireIndex: wireIndices[1] })
     if (firstGroup !== secondGroup) parents.set(secondGroup, firstGroup)
   }
-  const groups = new Map<WireIndex, Snapshot<TraceWire>[]>()
+  const groups = new Map<WireIndex, TraceWire[]>()
   for (const wire of wireSection.wires) {
     const groupIndex = findGroup({ parents, wireIndex: wire.wireIndex })
     const wires = groups.get(groupIndex)

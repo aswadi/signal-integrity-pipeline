@@ -1,7 +1,7 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import type { Experiment } from "../../../src/model"
-import { RoutedStageSolver } from "../../../src/pipeline"
+import { routedStage } from "../../../src/pipeline"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
 import { renderTransmissionLineExperiment } from "../../fixtures/transmission-line-rlgc"
 
@@ -24,13 +24,11 @@ test("the routed field stage constructs and steps the supplied subclass", async 
     }
   }
 
-  const stage = new RoutedStageSolver({
-    inputs: [input, input],
-    solverClass: TrackingSolver,
-  })
+  const Stage = routedStage(TrackingSolver)
+  const stage = new Stage({ experiments: [input, input] })
   stage.solve()
   assert.equal(stage.getSolverName(), TrackingSolver.name)
   assert.equal(constructed, 2)
   assert.equal(stepped, stage.iterations)
-  assert.equal(stage.getOutput().value.length, 2)
+  assert.equal(stage.getOutput().length, 2)
 })

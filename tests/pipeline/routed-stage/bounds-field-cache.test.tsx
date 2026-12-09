@@ -1,6 +1,6 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import { RoutedStageSolver } from "../../../src/pipeline"
+import { routedStage } from "../../../src/pipeline"
 import { TransmissionLineRlgcSolver } from "../../../src/rlgc"
 import { renderTransmissionLineExperiment } from "../../fixtures/transmission-line-rlgc"
 
@@ -24,10 +24,8 @@ test("later channels evict the oldest matrices at the stage-wide cache limit", a
     panelsPerEdge: 6,
     copper: { ...geometry, sections },
   }
-  const stage = new RoutedStageSolver({
-    inputs: [first, second, first],
-    solverClass: TransmissionLineRlgcSolver,
-  })
+  const Stage = routedStage(TransmissionLineRlgcSolver)
+  const stage = new Stage({ experiments: [first, second, first] })
   const current = stage["current"]
   assert.ok(current instanceof TransmissionLineRlgcSolver)
   const sharedCache = current["cache"]
@@ -37,5 +35,5 @@ test("later channels evict the oldest matrices at the stage-wide cache limit", a
   stage.solve()
   assert.equal(stage.stats.uniqueSolveCount, limit + 2)
   assert.equal(sharedCache.size, 0)
-  assert.deepEqual(stage.getOutput().value[2], stage.getOutput().value[0])
+  assert.deepEqual(stage.getOutput()[2], stage.getOutput()[0])
 }, 20_000)

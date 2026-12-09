@@ -7,7 +7,7 @@ import {
   type SourceTraceId,
   selectPort,
 } from "../board"
-import type { DiagnosticSubject, Snapshot } from "../kernel"
+import type { DiagnosticSubject } from "../kernel"
 import type { Channel, Contact, Modeling } from "../model"
 import { findConnectionBridges } from "./connection-paths"
 import { fail } from "./diagnostics"
@@ -34,7 +34,7 @@ export interface CircuitNodesInput {
   circuit: CircuitJson
   receiverPaths: readonly Channel[]
   traceContacts?: readonly Contact[]
-  modeling: Snapshot<Modeling>
+  modeling: Modeling
 }
 
 /** Extract physical contacts from the traces in receiver paths. */

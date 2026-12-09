@@ -24,13 +24,7 @@ import {
   type TraceWire,
   withRouteDrawing,
 } from "../board"
-import {
-  type Artifact,
-  rootScope,
-  type Snapshot,
-  sha256,
-  snapshot,
-} from "../kernel"
+import { type Artifact, rootScope, sha256, snapshot } from "../kernel"
 import type { Deck, Experiment } from "../model"
 import { branchSaves } from "./branch-saves"
 import { routedRequest } from "./channel-transient-analysis"
@@ -489,10 +483,10 @@ export class ChannelNetworkAssemblySolver extends BaseSolver {
     const artifactScope = rootScope("simulation").child(
       this.input.artifactPrefix,
     )
-    this.artifacts = [
+    this.artifacts = Object.freeze([
       artifactScope.text("simulation.cir", deck),
       artifactScope.json("evidence.json", evidence),
-    ]
+    ])
     return compiled
   }
   /** No partial deck can be executed. */
@@ -734,8 +728,8 @@ function routedNode({
 
 /** Resolves a physical point on a routed wire to its electrical node. */
 export type RouteEndpoint = (input: {
-  wire: Snapshot<TraceWire>
-  point: Snapshot<CopperPoint>
+  wire: TraceWire
+  point: Readonly<CopperPoint>
 }) => string
 
 /** Rail wires are explicit ideal AC electrodes; all other route junctions share physical coordinates. */
@@ -764,7 +758,7 @@ function offsetPoint({
   position,
   transverse,
 }: {
-  wire: Snapshot<TraceWire>
+  wire: TraceWire
   position: number
   transverse: number
 }): Point {

@@ -1,14 +1,8 @@
 import { BaseSolver } from "@tscircuit/solver-utils"
 import type { GraphicsObject } from "graphics-debug"
 import { cloneCircuitJson, type PcbTrace, type WireSection } from "../board"
-import { type Artifact, rootScope, type Snapshot, snapshot } from "../kernel"
-import type {
-  Copper,
-  CrossSection,
-  Dielectric,
-  Experiment,
-  Rlgc,
-} from "../model"
+import { type Artifact, rootScope, snapshot } from "../kernel"
+import type { Copper, CrossSection, Dielectric, Experiment } from "../model"
 import {
   calculateRlgc,
   type RlgcMatrices,
@@ -40,12 +34,12 @@ const PARALLEL_COUPLING_WARNING = [
 /** A wire pair or coupled wire group tied to its input section. */
 interface IndexedWireSection {
   wireSectionIndex: number
-  wireSection: Snapshot<WireSection>
+  wireSection: WireSection
 }
 
 /** Enumerate pairs incrementally without allocating an entire work queue. */
 function* enumerateWirePairs(
-  wireSections: readonly Snapshot<WireSection>[],
+  wireSections: readonly WireSection[],
 ): IterableIterator<IndexedWireSection> {
   for (const [wireSectionIndex, wireSection] of wireSections.entries()) {
     for (const [firstPosition, firstWire] of wireSection.wires.entries()) {
@@ -71,7 +65,7 @@ function scoreWireSection({
   wireSection,
   channelPcbTraceIds,
 }: {
-  wireSection: Snapshot<WireSection>
+  wireSection: WireSection
   channelPcbTraceIds: ReadonlySet<PcbTrace["pcb_trace_id"]>
 }): number {
   const channelWireCount = wireSection.wires.filter((wire) =>
@@ -84,12 +78,12 @@ function scoreWireSection({
 const STAGE_CROSS_SECTION_CACHE_LIMIT = 256
 
 /** Immutable matrices indexed by mesh resolution, geometry and materials. */
-type CrossSectionCache = Map<string, Snapshot<RlgcMatrices>>
+type CrossSectionCache = Map<string, RlgcMatrices>
 
 /** Evict the oldest insertion when a new solve fills the shared cache. */
-class StageCrossSectionCache extends Map<string, Snapshot<RlgcMatrices>> {
+class StageCrossSectionCache extends Map<string, RlgcMatrices> {
   /** Only cache misses insert a matrix. */
-  override set(key: string, matrices: Snapshot<RlgcMatrices>): this {
+  override set(key: string, matrices: RlgcMatrices): this {
     if (this.size >= STAGE_CROSS_SECTION_CACHE_LIMIT)
       this.delete(this.keys().next().value!)
     return super.set(key, matrices)
@@ -122,9 +116,9 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
   private uniqueSolveCount = 0
   private cacheHitCount = 0
   private solveMilliseconds = 0
-  private currentWireSection?: Snapshot<WireSection>
+  private currentWireSection?: WireSection
   private currentCrossSection?: CrossSection
-  private currentRlgcMatrices?: Snapshot<RlgcMatrices>
+  private currentRlgcMatrices?: RlgcMatrices
 
   /** Snapshot the board and options and validate the effective settings before stepping. */
   constructor(input: Experiment) {
@@ -162,9 +156,7 @@ export class TransmissionLineRlgcSolver extends BaseSolver {
   }
 
   /** Reuse a calculation only when all relative geometry and materials match exactly. */
-  private solveSection(
-    wireSection: Snapshot<WireSection>,
-  ): CrossSectionSolution {
+  private solveSection(wireSection: WireSection): CrossSectionSolution {
     const crossSection = buildCrossSection({
       geometry: this.copper,
       wireSection,

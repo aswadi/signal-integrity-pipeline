@@ -4,7 +4,6 @@ import type {
   SimulationPcbDriverReceiverChannel,
   SimulationPcbTransientChannelSimulation,
 } from "../../../src/board"
-import type { Snapshot } from "../../../src/kernel"
 import {
   channelSimulationDurationSeconds,
   signalBits,
@@ -40,7 +39,7 @@ export function stimulusRadius({
   defaultMm: number
 }): number {
   return (
-    (simulation as Snapshot<TransientWithRadius> | undefined)
+    (simulation as Readonly<TransientWithRadius> | undefined)
       ?.workbench_scope_distance_mm ?? defaultMm
   )
 }

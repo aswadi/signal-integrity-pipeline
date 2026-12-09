@@ -15,7 +15,7 @@ import {
   type TraceWire,
 } from "../board"
 import { type Matrix, validateMatrix } from "../extraction"
-import { hypotenuse, type Snapshot } from "../kernel"
+import { hypotenuse } from "../kernel"
 import type { Copper, Scope } from "../model"
 import type { RouteEndpoint } from "./channel-network-assembly"
 import { spanAntipad, viaPlaneAntipads } from "./via-antipads"
@@ -170,7 +170,7 @@ export function barrelCapacitance({
 }
 
 /** Actual pad copper area; unsupported custom polygons fail instead of disappearing. */
-function padArea(pad: Snapshot<PcbSmtPad>): number {
+function padArea(pad: Readonly<PcbSmtPad>): number {
   const { pcb_smtpad_id: padId, shape } = pad
   if (pad.shape === "circle") return Math.PI * pad.radius ** 2
   if (pad.shape === "rect" || pad.shape === "rotated_rect")
@@ -195,7 +195,7 @@ function layerHeight({
   layers,
   name,
 }: {
-  layers: Snapshot<Copper["stackup"]["copperLayers"]>
+  layers: Copper["stackup"]["copperLayers"]
   name: ReferenceSurface["layer"]
 }): number {
   const layer = layers.find((layer) => layer.name === name)!
@@ -224,10 +224,10 @@ function adjacentReferences({
   via,
   geometry,
 }: {
-  wire: Snapshot<TraceWire>
+  wire: TraceWire
   layer: LayerRef
   via: Point
-  geometry: Snapshot<Copper>
+  geometry: Copper
 }): readonly ReferenceSurface[] {
   const slices = geometry.sections.filter((slice) => {
     return slice.wires.some(
@@ -272,8 +272,8 @@ export function routeTransitions({
   groundPort,
 }: {
   circuit: CircuitJson
-  scope: Snapshot<Scope>
-  geometry: Snapshot<Copper>
+  scope: Scope
+  geometry: Copper
   endpoint: RouteEndpoint
   groundPort: SourcePortId | SourceNetId
 }): RouteTransitions {

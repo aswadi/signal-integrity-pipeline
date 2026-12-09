@@ -1,6 +1,5 @@
 import type { CircuitJsonUtilObjects } from "@tscircuit/circuit-json-util"
 import { hasBuiltInPassiveModel, type SourcePortId } from "../board"
-import type { Snapshot } from "../kernel"
 import type { Channel, Contact, Modeling } from "../model"
 import { fail } from "./diagnostics"
 import { passiveSelectionComponents, placedSubcircuitPins } from "./netlist"
@@ -51,7 +50,7 @@ export function collectPassiveModelContacts({
   modeling,
 }: {
   db: CircuitJsonUtilObjects
-  modeling: Snapshot<Modeling>
+  modeling: Modeling
 }): PassiveModelSourcePortIds {
   const components = db.source_component.list()
   const contacts = new Set<SourcePortId>()

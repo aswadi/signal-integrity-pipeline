@@ -27,30 +27,23 @@ The internal `ChannelNetlistSolver` uses the planner's lowered experiment for ti
 
 ```mermaid
 flowchart LR
-  source["Board · Circuit JSON and IBIS sources"] --> plan["pipeline: channel planning and declared aggressor states<br/>buffers: package admission, unlisted-pin hierarchy and passivity"]
-  modelSources["IBIS sources"] --> plan
+  source["Board · Circuit JSON and IBIS sources"] --> plan["pipeline: channel planning, package admission and declared aggressor states"]
   plan --> manifest["Transient channel simulation plan manifest"]
-  plan --> experiments["Board with ordered experiments"]
-  experiments --> traceContacts["pipeline: trace contacts"]
-  traceContacts --> sections["board: copper scope, straight sections and reference planes"]
-  traceContacts --> groups["simulation: ideal source groups"]
-  groups --> receiverPaths["pipeline: routed receiver paths"]
-  sections -->|"Experiment with copper"| fields["rlgc: quasi-TEM cross-sections and pair screening"]
-  receiverPaths --> netlist["buffers + simulation: channel netlist, including IBIS models, pin packages, ideal die rails, probes and sources"]
-  modelSources --> netlist
-  sections --> network["simulation: coupled ladders, via and oblique corrections, one deck"]
-  fields --> network
-  netlist -->|"Experiment with netlist"| network
-  network -->|"Experiment with deck"| transient["simulation: independent ngspice transients in bounded batches"]
-  transient --> output["pipeline: planning-order captures and the sealed artifact ledger"]
+  plan -->|"Experiments"| sections["board: scoped copper, straight sections and reference planes"]
+  sections -->|"Copper"| fields["rlgc: quasi-TEM cross-sections and pair screening"]
+  fields -->|"Rlgc"| netlist["simulation + buffers: ideal source groups, electrical nodes, compiled IBIS buffers and probes"]
+  netlist -->|"Netlist"| network["simulation: coupled ladders, via and oblique corrections, one deck"]
+  network -->|"Deck"| transient["simulation: independent ngspice transients in bounded batches"]
+  transient -->|"Capture"| output["pipeline: planning-order captures and the sealed artifact ledger"]
   plan -->|"no channel simulations"| output
 ```
 
 Module boundaries remain enforced by `check:modules`: modules import one another
 through their index, imports are acyclic, and only adapters import
 Node facilities. The type-only `model` module may be imported by any module
-and has no internal dependencies outside its own directory. Domain modules return owned artifacts. The pipeline ledger
-rejects path collisions and seals files in sorted order. Channel simulations have separate
+and has no internal dependencies outside its own directory. Each solver publishes its files separately from the domain record. The root
+collects the files in stage order, rejects path collisions, and seals the ledger
+in sorted order. Channel simulations have separate
 artifact prefixes.
 
 `board` owns board validation, the copper scope, route sections and board drawings;
@@ -102,9 +95,8 @@ flowchart LR
 
 ## Inspectable routed compiler
 
-Stage classes live with their domain knowledge. The plan solver calls
-`prepareChannelSimulationById` once per channel simulation. Each planned
-channel simulation is passed through the same six static top-level stages. The entire
+Stage classes live with their domain knowledge. The plan solver lowers each declared run once. Each later stage reads the
+experiment returned by the previous stage and adds its own result. The entire
 `pipelineDef` exists before planning starts; no step creates stages at runtime.
 `RoutedStageSolver` steps each compile-only algorithm one domain item at a time.
 The transient stage starts up to four independent simulations per async step
@@ -136,12 +128,13 @@ flowchart LR
   s4["ChannelNetworkAssemblySolver<br/>All planned channel simulations, one item per step"]
   s5["ChannelTransientAnalysisSolver<br/>Run a bounded batch per async step"]
   board["Board"] --> s0
-  s0 --> s1
-  s1 --> s2
-  s2 --> s3
-  s3 --> s4
-  s4 --> s5
+  s0 -->|"Experiments"| s1
+  s1 -->|"Copper"| s2
+  s2 -->|"Rlgc"| s3
+  s3 -->|"Netlist"| s4
+  s4 -->|"Deck"| s5
   s5 <-->|"await RunSolver"| engine["local native ngspice"]
+  s5 -->|"Capture"| output["Inspection and sealed artifact ledger"]
 ```
 
 ```mermaid

@@ -4,6 +4,7 @@ import type {
   SourcePort,
 } from "circuit-json"
 import type { Board } from "./board"
+import type { Capture } from "./capture"
 import type { Channel } from "./channel"
 import type { Contact } from "./contact"
 import type { Control } from "./control"
@@ -46,4 +47,5 @@ export interface Experiment {
   readonly rlgc?: Rlgc
   readonly netlist?: Netlist
   readonly deck?: Deck
+  readonly capture?: Capture
 }

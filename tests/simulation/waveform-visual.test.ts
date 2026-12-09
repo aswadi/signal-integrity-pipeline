@@ -1,6 +1,7 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import type { RoutedCapture } from "../../src/simulation"
+import type { Capture } from "../../src/model"
+
 import {
   receiverThreshold,
   roundTicks,
@@ -16,7 +17,7 @@ import {
 } from "../fixtures/routed-visual"
 
 // Synthetic drawing data only: irregular sampling and a negative undershoot.
-const capture: RoutedCapture = {
+const capture: Capture = {
   kind: "completed",
   qualification: "candidate-unqualified",
   timestampsSeconds: [0, 0.2e-9, 0.21e-9, 0.25e-9, 1e-9],
@@ -118,10 +119,10 @@ test("pending, running and failed captures draw status and empty axes", () => {
 
 test("long captures fold into a two-unit-interval eye and crowded plots draw an envelope", async () => {
   const { root } = await routedVisualFixture()
-  const board = root.stageOutput("CopperGeometryExtractionSolver").value[0]
+  const board = root.experimentsAfter("CopperGeometryExtractionSolver")[0]
   const ports = root
-    .stageOutput("ChannelNetlistSolver")
-    .value[0].receiverPaths.map(({ toSourcePortId }) => toSourcePortId)
+    .experimentsAfter("ChannelNetlistSolver")[0]
+    .receiverPaths.map(({ toSourcePortId }) => toSourcePortId)
   const times = Array.from({ length: 4001 }, (_, i) => i * 25e-12)
   const square = times.map((time) => (Math.floor(time / 2.5e-9) % 2) * 3.3)
   const eye = routeWaveformDrawing({
