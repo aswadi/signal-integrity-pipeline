@@ -3,11 +3,9 @@ import type { CircuitJson } from "../../src/board"
 import type { IbisSources } from "../../src/buffers"
 import type { Experiment } from "../../src/model"
 import { RoutedPipelineSolver } from "../../src/pipeline"
-import {
-  listChannelSimulations,
-  type PreparedChannelSimulation,
-  prepareChannelSimulationById,
-} from "../../src/pipeline/signals"
+import { prepareChannelSimulationById } from "../../src/pipeline/prepare-channel-simulation-by-id"
+import type { PreparedChannelSimulation } from "../../src/pipeline/prepared-channel-simulation"
+import { listChannelSimulations } from "../../src/pipeline/signals"
 import { renderCoreSignals } from "../support/core-render"
 
 /** Render through real core, permitting only specifically expected physical diagnostics. */

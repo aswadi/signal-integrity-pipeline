@@ -2,12 +2,10 @@ import { cju } from "@tscircuit/circuit-json-util"
 import {
   type CircuitJson,
   type ConnectivityMap,
-  channelCopperScope,
   endpointPorts,
   getSourcePortConnectivityMapFromCircuitJson,
   type SignalEndpointPortIds,
   type SimulationPcbDriverReceiverChannel,
-  type SimulationPcbTransientChannelSimulation,
   type SourceNetId,
   type SourcePortId,
   sourceNetMembers,
@@ -20,16 +18,9 @@ import {
   pinCapabilities,
 } from "../buffers"
 import { safeId } from "../kernel"
-import type { Scope } from "../model"
 import { collectSignalRailIds, type SignalRailIds } from "../simulation"
-import { signalTopology, validateSignalGraph } from "./topology"
-
-/** Driver pins, named nets and edge times from validated channel endpoints. */
-interface SignalIndex {
-  driven: Map<SourcePortId, SimulationPcbDriverReceiverChannel>
-  topology: Map<SourcePortId | SourceNetId, string>
-  edgeTimesSeconds: number[]
-}
+import type { SignalIndex } from "./signal-index"
+import { signalTopology } from "./topology"
 
 interface SignalIndexOptions {
   driverReceiverChannels: SimulationPcbDriverReceiverChannel[]
@@ -218,68 +209,4 @@ export function inspectSignalPins({
     routedTopology,
     reference,
   }
-}
-
-/** Copper scope, retained source IDs and the pins needed inside the scope. */
-export interface ScopedSignalPins {
-  copperScope: Scope
-  retained: ReadonlySet<SourcePortId | SourceNetId>
-  pins: Map<SourcePortId, InspectedPin>
-}
-
-/** Scope the copper and inspect retained pins in addition to the declared endpoints. */
-export function scopeSignalPins({
-  circuit,
-  sources,
-  nearbyGapMm,
-  signalPins,
-}: {
-  circuit: CircuitJson
-  sources: IbisSources
-  nearbyGapMm: number
-  signalPins: SignalPins
-}): ScopedSignalPins {
-  const { connectivity, topology, reference, rails, endpointIds } = signalPins
-  const copperScope = channelCopperScope({
-    circuit,
-    connectivity,
-    channelSourceIds: new Set(topology.keys()),
-    referenceSourceIds: sourceNetMembers({ connectivity, memberId: reference }),
-    railSourceIds: rails,
-    distanceMm: nearbyGapMm,
-  })
-  const retained = new Set(copperScope.extractedSourceIds)
-  const ports = new Set([...retained].filter((port) => !rails.has(port)))
-  for (const port of endpointIds) ports.add(port)
-  const pins = inspectPins({ circuit, sources, ports })
-  return { copperScope, retained, pins }
-}
-
-/** Reject extra output drivers and check the selected signal graph. */
-export function validateSignalPins({
-  circuit,
-  signalPins,
-  pins,
-  driverReceiverChannels,
-  channelSimulation,
-}: {
-  circuit: CircuitJson
-  signalPins: SignalPins
-  pins: ScopedSignalPins["pins"]
-  driverReceiverChannels: SimulationPcbDriverReceiverChannel[]
-  channelSimulation: SimulationPcbTransientChannelSimulation
-}): void {
-  const { topology, driven, routedTopology } = signalPins
-  for (const [port, name] of topology) {
-    const pin = pins.get(port)
-    if (!pin || driven.has(port) || pin.buffer.type !== "output") continue
-    const drivers = `Signal "${name}" has two drivers: the listed driver and ${port} (IBIS model "${pin.buffer.name}").`
-    throw new Error(`${drivers} Exactly one pin drives a signal.`)
-  }
-  validateSignalGraph({
-    circuit,
-    topology: routedTopology,
-    driverReceiverChannels,
-    allowUnroutedTraces: channelSimulation.allow_unrouted_traces,
-  })
 }

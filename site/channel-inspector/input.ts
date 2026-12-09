@@ -3,10 +3,8 @@ import {
   type SimulationPcbTransientChannelSimulation,
   validateCircuitRecords,
 } from "../../src/board"
-import {
-  listChannelSimulations,
-  validateNearbyGapMm,
-} from "../../src/pipeline/signals"
+import { listChannelSimulations } from "../../src/pipeline/signals"
+import { validateNearbyGapMm } from "../../src/pipeline/validate-nearby-gap-mm"
 import { type InspectorBoard, inspectorBoard } from "./geometry"
 import { isInlineIbis } from "./ibis-panel"
 

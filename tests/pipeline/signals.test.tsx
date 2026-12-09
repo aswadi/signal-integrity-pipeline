@@ -7,12 +7,10 @@ import type { TraceProps } from "@tscircuit/props"
 import React from "react"
 import { TwoTraceBoard } from "../../examples/routed/two-trace-board"
 import { endpointPorts } from "../../src/board"
+import { prepareChannelSimulationById } from "../../src/pipeline/prepare-channel-simulation-by-id"
+import type { PreparedChannelSimulation } from "../../src/pipeline/prepared-channel-simulation"
 import { compareNames } from "../../src/pipeline/signal-names"
-import {
-  listChannelSimulations,
-  type PreparedChannelSimulation,
-  prepareChannelSimulationById,
-} from "../../src/pipeline/signals"
+import { listChannelSimulations } from "../../src/pipeline/signals"
 import { electricalSources, generalDeclarations } from "../../src/simulation"
 import {
   differentialIbis,

@@ -3,14 +3,11 @@ import {
   type SimulationPcbTransientChannelSimulationId,
   validateCircuitRecords,
 } from "../../board"
-import {
-  captureIbisSources,
-  validateIbisSwitchingCoefficientTolerance,
-} from "../../buffers"
-import { safeId, snapshot } from "../../kernel"
+import { validateIbisSwitchingCoefficientTolerance } from "../../buffers"
+import { safeId } from "../../kernel"
 import type { Board } from "../../model"
-
-import { listChannelSimulations, validateNearbyGapMm } from "../signals"
+import { listChannelSimulations } from "../signals"
+import { validateNearbyGapMm } from "../validate-nearby-gap-mm"
 
 /** A named simulation declaration and its validated artifact ID. */
 export interface ValidatedChannelSimulation {
@@ -44,17 +41,4 @@ export function validatePlanningBoard({
     channelSimulations,
     nearbyGapMm: validateNearbyGapMm(nearbyGapMm),
   }
-}
-
-/** Isolate the board while leaving IBIS validation to the referenced model loader. */
-export function captureBoard(input: Board): Board {
-  return Object.freeze({
-    circuitJson: structuredClone(input.circuitJson),
-    nearbyGapMm: input.nearbyGapMm,
-    ibisSwitchingCoefficientTolerance: input.ibisSwitchingCoefficientTolerance,
-    captureDrivers: input.captureDrivers,
-    disabledAggressorPorts: snapshot(input.disabledAggressorPorts),
-    materials: snapshot(input.materials),
-    ibisSources: captureIbisSources(input.ibisSources),
-  })
 }

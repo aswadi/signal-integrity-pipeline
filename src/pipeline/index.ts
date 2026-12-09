@@ -6,9 +6,7 @@ export {
   RoutedPipelineSolver,
   routedStages,
 } from "./routed-pipeline"
-export {
-  RoutedStageSolver,
-  RoutedTransientStage,
-  routedStage,
-} from "./routed-stage"
+export { routedStage } from "./routed-stage"
+export { RoutedStageSolver } from "./routed-stage-solver"
+export { RoutedTransientStage } from "./routed-transient-stage"
 export { TransientChannelSimulationPlanSolver } from "./transient-channel-simulation-plan"

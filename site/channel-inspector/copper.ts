@@ -10,8 +10,8 @@ import {
   type SourcePortId,
   sourceNetMembers,
 } from "../../src/board"
-import { validateNearbyGapMm } from "../../src/pipeline/signals"
 import { signalTopology } from "../../src/pipeline/topology"
+import { validateNearbyGapMm } from "../../src/pipeline/validate-nearby-gap-mm"
 import { collectSignalRailIds } from "../../src/simulation"
 
 export const copperCategories = ["selected", "near", "rail", "far"] as const

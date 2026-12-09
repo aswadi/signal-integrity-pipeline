@@ -8,107 +8,30 @@ import type {
   SourcePortId,
 } from "../board"
 import { isQuiet } from "../board"
-import {
-  edgeDurationSeconds,
-  type IbisSources,
-  type InspectedPin,
-} from "../buffers"
-import { safeId } from "../kernel"
-import type { Control } from "../model"
-
+import { edgeDurationSeconds, type IbisSources } from "../buffers"
 import { planAggressors } from "./aggressors"
-import { listChannelSimulations } from "./channel-simulation-declarations"
+import { channelSimulationDurationSeconds } from "./channel-simulation-duration-seconds"
 import { prepareTraceContacts } from "./channel-traces"
 import type { NumericalSettings } from "./modeling"
+import type { PreparedChannelSimulation } from "./prepared-channel-simulation"
+import { scopeSignalPins } from "./scope-signal-pins"
 import {
   type ChannelSimulationControlOptions,
-  channelSimulationDurationSeconds,
-  signalStepSeconds,
   withChannelSimulationControls,
 } from "./signal-controls"
-import {
-  channelSimulationCircuit,
-  validateComponentModels,
-  withUsedIbisModels,
-} from "./signal-models"
+import { channelSimulationCircuit } from "./signal-models"
 import { compareNames } from "./signal-names"
+import { inspectSignalPins } from "./signal-pins"
 import { prepareSignalSettings } from "./signal-settings"
+import { signalStepSeconds } from "./signal-step-seconds"
+import { validateComponentModels } from "./validate-component-models"
+import { validateSignalPins } from "./validate-signal-pins"
+import { withUsedIbisModels } from "./with-used-ibis-models"
 
 export { listChannelSimulations } from "./channel-simulation-declarations"
 
-import {
-  inspectSignalPins,
-  scopeSignalPins,
-  validateSignalPins,
-} from "./signal-pins"
-
-export { probeEndpoints, signalBits } from "./signal-controls"
-
-/** Default lateral search distance for channel simulation planning, in millimetres. */
-const DEFAULT_NEARBY_GAP_MM = 32
-
-/** The lowered circuit and controls for a single transient channel simulation. */
-export interface PreparedChannelSimulation {
-  warnings?: string[]
-  durationSeconds: number
-  fastestEdgeSeconds: number
-  channelSimulation: SimulationPcbTransientChannelSimulation
-  driverReceiverChannels: SimulationPcbDriverReceiverChannel[]
-  circuit: CircuitJson
-  controls: Record<string, Control>
-  pins: Map<SourcePortId, InspectedPin>
-  settings: NumericalSettings
-}
-
-/** Shared by the search gap error and the plan drawing. */
-export const INVALID_NEARBY_GAP_MESSAGE =
-  "Copper search gap must be finite and positive (mm)."
-
-/** Normalize a caller's nearby copper gap at the preparation boundary. */
-export function validateNearbyGapMm(
-  nearbyGapMm: number = DEFAULT_NEARBY_GAP_MM,
-): number {
-  if (!Number.isFinite(nearbyGapMm) || nearbyGapMm <= 0) {
-    throw new Error(INVALID_NEARBY_GAP_MESSAGE, {
-      cause: "nearbyGapMm",
-    })
-  }
-  return nearbyGapMm
-}
-
-/** Validate one channel simulation and lower its test intent to the private routed declarations. */
-export function prepareChannelSimulationById({
-  circuit,
-  sources,
-  simulationPcbTransientChannelSimulationId,
-  distanceMm,
-}: {
-  circuit: CircuitJson
-  sources: IbisSources
-  simulationPcbTransientChannelSimulationId: SimulationPcbTransientChannelSimulationId
-  distanceMm?: number
-}): PreparedChannelSimulation {
-  const nearbyGapMm = validateNearbyGapMm(distanceMm)
-  const channelSimulations = listChannelSimulations(circuit)
-  const matches = channelSimulations.filter(
-    (channelSimulation) =>
-      channelSimulation.simulation_pcb_transient_channel_simulation_id ===
-      simulationPcbTransientChannelSimulationId,
-  )
-  if (matches.length !== 1)
-    throw new Error(
-      `Expected exactly one transient channel simulation ${simulationPcbTransientChannelSimulationId}`,
-    )
-  return prepareChannelSimulation({
-    boardCircuitJson: circuit,
-    channelSimulation: matches[0],
-    simulationPcbTransientChannelSimulationId: safeId(
-      simulationPcbTransientChannelSimulationId,
-    ),
-    sources,
-    nearbyGapMm,
-  })
-}
+export { probeEndpoints } from "./probe-endpoints"
+export { signalBits } from "./signal-bits"
 
 /** One channel simulation's validated records. */
 interface ChannelSelection {

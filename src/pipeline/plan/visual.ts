@@ -11,10 +11,11 @@ import {
 } from "../../board"
 import { Diagnostic } from "../../kernel"
 import type { Experiment } from "../../model"
+import { buildSceneDiagnostic } from "./build-scene-diagnostic"
 import { buildEndpoints } from "./endpoints"
 import { resolvePlanFault } from "./fault"
 import { buildPathRows } from "./rows"
-import { buildSceneDiagnostic, summarizePlan } from "./summary"
+import { summarizePlan } from "./summary"
 import { type PlanTopology, resolvePlanTopology } from "./visual-topology"
 
 /** The declaration and original diagnostic captured before the solver reports a failure. */

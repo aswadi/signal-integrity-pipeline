@@ -30,12 +30,10 @@ import {
   ChannelNetworkAssemblySolver,
 } from "../simulation"
 import type { SolverContext } from "../solver"
-import { captureBoard } from "./plan/input"
-import {
-  type RoutedStageSolver,
-  RoutedTransientStage,
-  routedStage,
-} from "./routed-stage"
+import { captureBoard } from "./plan/capture-board"
+import { routedStage } from "./routed-stage"
+import type { RoutedStageSolver } from "./routed-stage-solver"
+import { RoutedTransientStage } from "./routed-transient-stage"
 import { TransientChannelSimulationPlanSolver } from "./transient-channel-simulation-plan"
 
 /** All six rows exist before the first step and publish their results in planning order. */

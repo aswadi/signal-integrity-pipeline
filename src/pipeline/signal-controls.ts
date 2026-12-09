@@ -4,7 +4,6 @@ import {
   type DriverPattern,
   endpointPorts,
   isQuiet,
-  type SignalEndpoint,
   type SimulationExperiment,
   type SimulationPcbDriverReceiverChannel,
   type SimulationPcbTransientChannelSimulation,
@@ -12,20 +11,11 @@ import {
   type SourcePortId,
 } from "../board"
 import type { InspectedPin } from "../buffers"
-import { Diagnostic } from "../kernel"
 import type { Control } from "../model"
-
 import type { Aggressors } from "./aggressors"
-import { defaultDurationSeconds, prbsPatterns } from "./timing"
-
-/** Milliseconds in one second. */
-const MILLISECONDS_PER_SECOND = 1000
-
-/** Round bit intervals with the same floating-point tolerance as the IBIS converter. */
-const INTERVAL_ROUNDING_ULPS = 8
-
-/** The bit-string boundary must fit in one string in the supported Node runtime. */
-const MAX_PATTERN_BITS = 2 ** 29 - 24
+import { MILLISECONDS_PER_SECOND } from "./milliseconds-per-second"
+import { probeEndpoints } from "./probe-endpoints"
+import { signalBits } from "./signal-bits"
 
 /** Solver error tolerances for the routed transient (relative, current in amps, voltage in volts). */
 const SPICE_OPTIONS: NonNullable<SimulationExperiment["spice_options"]> = {
@@ -33,15 +23,6 @@ const SPICE_OPTIONS: NonNullable<SimulationExperiment["spice_options"]> = {
   abstol: 1e-12,
   vntol: 1e-8,
 }
-
-/** Set the maximum transient step relative to the shortest bit. */
-const STEPS_PER_BIT = 100
-
-/** Set the maximum transient step relative to the fastest edge. */
-const STEPS_PER_EDGE = 20
-
-/** Ensure the maximum step is strictly shorter than the recording. */
-const MIN_STEPS_PER_RECORDING = 2
 
 /** Circuit, inspected pins and timing used to lower a channel experiment. */
 export interface ChannelSimulationControlOptions {
@@ -55,147 +36,6 @@ export interface ChannelSimulationControlOptions {
   durationSeconds: number
   stepSeconds: number
   captureDrivers?: boolean
-}
-
-/** Limit the step by the shortest bit, fastest edge and recording duration. */
-export function signalStepSeconds({
-  patterns,
-  durationSeconds,
-  fastestEdgeSeconds,
-}: {
-  patterns: readonly DriverPattern[]
-  durationSeconds: number
-  fastestEdgeSeconds: number
-}): number {
-  const rate = Math.max(...patterns.map((signal) => signal.bit_rate_bps))
-  const stepSeconds = Math.min(
-    1 / rate / STEPS_PER_BIT,
-    fastestEdgeSeconds / STEPS_PER_EDGE,
-    durationSeconds / MIN_STEPS_PER_RECORDING,
-  )
-  if (!Number.isFinite(stepSeconds) || stepSeconds <= 0)
-    throw new Diagnostic(
-      "pipeline",
-      "simulation_timing",
-      "Transient timestep must be finite and positive (time_per_step)",
-    )
-  return stepSeconds
-}
-
-/** Choose the capture duration in seconds and check coverage of enabled stimuli. */
-export function channelSimulationDurationSeconds({
-  channelSimulation,
-  patterns,
-}: {
-  channelSimulation: SimulationPcbTransientChannelSimulation
-  patterns: readonly DriverPattern[]
-}): number {
-  let durationSeconds: number
-  if (channelSimulation.duration_ms === undefined)
-    durationSeconds = defaultDurationSeconds(patterns)
-  else durationSeconds = channelSimulation.duration_ms / MILLISECONDS_PER_SECOND
-  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
-    throw new Error("Recording duration must be finite and positive.")
-  }
-  for (const signal of patterns) {
-    if (signal.driver_disabled) continue
-    const startSeconds = signal.offset_ms / MILLISECONDS_PER_SECOND
-    if (!Number.isFinite(startSeconds) || startSeconds < 0)
-      throw new Error(`${signal.name}: invalid stimulus offset.`)
-    // A constant driver holds its level from t=0.
-    if (isQuiet(signal)) continue
-    if (startSeconds >= durationSeconds)
-      throw new Error(
-        `${signal.name}: stimulus starts after the experiment ends.`,
-      )
-  }
-  return durationSeconds
-}
-
-/** Include a quiet driver as the last probe after the receivers. */
-export function probeEndpoints(
-  signal: SimulationPcbDriverReceiverChannel,
-): readonly SignalEndpoint[] {
-  if (isQuiet(signal)) return [...signal.receivers, signal.driver]
-  return signal.receivers
-}
-
-/** Check for a nonempty string of literal binary digits. */
-function isBitPattern(pattern: string): boolean {
-  if (pattern.length === 0) return false
-  for (const bit of pattern) {
-    if (bit !== "0" && bit !== "1") return false
-  }
-  return true
-}
-
-/** Generate only the part of the seeded PRBS needed for the requested recording. */
-export function signalBits({
-  signal,
-  durationSeconds,
-}: {
-  signal: DriverPattern
-  durationSeconds: number
-}): string {
-  const prbs = prbsPatterns.get(signal.pattern)
-  const { seed, pattern } = signal
-  let mask = 0
-  if (prbs) {
-    mask = 2 ** prbs.width - 1
-    if (
-      seed === undefined ||
-      !Number.isInteger(seed) ||
-      seed < 1 ||
-      seed > mask
-    ) {
-      throw new Error(
-        `Signal "${signal.name}": ${pattern} seed must be an integer in 1..${mask}.`,
-      )
-    }
-  }
-
-  if (!prbs && pattern !== "clock" && !isBitPattern(pattern)) {
-    const validPatterns =
-      "a pseudo-random binary sequence (PRBS), clock, or a literal bit string"
-    throw new Error(`${signal.name}: pattern must be ${validPatterns}`)
-  }
-  if (signal.driver_disabled) return "0"
-  if (pattern === "clock") return "01"
-  if (!prbs || seed === undefined) return pattern
-
-  let state = seed
-  const captureSeconds =
-    durationSeconds - signal.offset_ms / MILLISECONDS_PER_SECOND
-  const bitSeconds =
-    MILLISECONDS_PER_SECOND / signal.bit_rate_bps / MILLISECONDS_PER_SECOND
-  const intervals = captureSeconds / bitSeconds
-  const roundingTolerance =
-    Math.max(1, intervals) * Number.EPSILON * INTERVAL_ROUNDING_ULPS
-  const count = Math.min(
-    mask,
-    Math.max(1, Math.ceil(intervals - roundingTolerance)),
-  )
-  if (!Number.isFinite(count)) {
-    throw new Error(
-      `Signal "${signal.name}": ${pattern} pattern length must be finite`,
-    )
-  }
-  if (count > MAX_PATTERN_BITS) {
-    throw new Diagnostic(
-      "pipeline",
-      "simulation_timing",
-      `Signal "${signal.name}": ${pattern} pattern exceeds ${MAX_PATTERN_BITS} bits`,
-    )
-  }
-  const { width, tap } = prbs
-  let bits = ""
-  for (let i = 0; i < count; i++) {
-    const highBit = state >>> (width - 1)
-    const feedback = (highBit ^ (state >>> (tap - 1))) & 1
-    bits = `${bits}${highBit & 1}`
-    state = ((state << 1) | feedback) & mask
-  }
-  return bits
 }
 
 /** Lower a bit pattern to the converter's stimulus for one physical port. */

@@ -3,7 +3,7 @@ import { endpointPorts } from "../board"
 import type { Channel, Contact } from "../model"
 import { buildReceiverGraphs, findReceiverPath } from "../simulation"
 import { fail } from "./diagnostics"
-import type { PreparedChannelSimulation } from "./signals"
+import type { PreparedChannelSimulation } from "./prepared-channel-simulation"
 
 /** Resolve each declared receiver to its ordered routed trace path. */
 export function resolveReceiverTracePaths({

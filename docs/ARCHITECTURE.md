@@ -1,7 +1,7 @@
 # Signal-integrity pipeline architecture
 
 `RoutedPipelineSolver` is the public entry. It consumes Circuit JSON source records
-from RFC #28. `pipeline/signals.ts` (`prepareChannelSimulationById`) groups channel simulations and derives
+from RFC #28. `pipeline/prepare-channel-simulation-by-id.ts` groups channel simulations and derives
 private settings and native declarations, one channel simulation per planning step. The lowered
 transient records are private and never appear in the input Circuit JSON.
 

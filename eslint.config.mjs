@@ -66,7 +66,7 @@ export default tseslint.config(
   },
   {
     files: [
-      "src/{adapters,buffers,extraction,kernel,observation,rlgc,simulation,solver}/**/*.{ts,tsx}",
+      "src/{adapters,buffers,extraction,kernel,observation,pipeline,rlgc,simulation,solver}/**/*.{ts,tsx}",
     ],
     rules: { "local/one-export-per-file": "error" },
   },

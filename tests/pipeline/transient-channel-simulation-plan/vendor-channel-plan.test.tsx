@@ -1,10 +1,8 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { TransientChannelSimulationPlanSolver } from "../../../src/pipeline"
-import {
-  listChannelSimulations,
-  prepareChannelSimulationById,
-} from "../../../src/pipeline/signals"
+import { prepareChannelSimulationById } from "../../../src/pipeline/prepare-channel-simulation-by-id"
+import { listChannelSimulations } from "../../../src/pipeline/signals"
 import { renderTwoTracePlanInput } from "../../fixtures/two-trace-plan-input"
 import { vendorAvailable, vendorModels } from "../../fixtures/vendor-models"
 

@@ -5,8 +5,8 @@ import { hashIbisSource } from "../buffers"
 import { type Artifact, Diagnostic, rootScope, snapshot } from "../kernel"
 import type { Board, Experiment } from "../model"
 
+import { captureBoard } from "./plan/capture-board"
 import {
-  captureBoard,
   type ValidatedBoard,
   type ValidatedChannelSimulation,
   validatePlanningBoard,

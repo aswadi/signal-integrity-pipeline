@@ -1,10 +1,11 @@
 import { type CircuitJson, stackupFromCircuitJson } from "../board"
 import { validateIbisPackageBindings } from "./ibis-package-bindings"
 import type { NumericalSettings } from "./modeling"
+import type { ScopedSignalPins } from "./scoped-signal-pins"
 import { retainedPassiveComponents } from "./signal-loads"
-import type { PrunedIbisModels } from "./signal-models"
-import type { ScopedSignalPins, SignalPins } from "./signal-pins"
+import type { SignalPins } from "./signal-pins"
 import { withChannelSimulationSupplies } from "./supplies"
+import type { PrunedIbisModels } from "./with-used-ibis-models"
 
 /** Numerical settings and the pruned circuit with its supplies. */
 interface SuppliedSignalSettings {

@@ -5,73 +5,20 @@ import {
   type PlanHeaderRow,
   type PlanTrace,
   planColors,
-  type SourcePortId,
   type SourceTraceId,
 } from "../../board"
 import { buildConnectionGraph, findConnectionPath } from "../../simulation"
+import { describeSeriesPart } from "./describe-series-part"
+import { describeTrace } from "./describe-trace"
 import type { PlanFault } from "./fault"
-import {
-  describeTrace,
-  formatTotalLengthMm,
-  measureTraces,
-  type TraceMeasure,
-} from "./measure"
+import { formatCount } from "./format-count"
+import { formatTotalLengthMm } from "./format-total-length-mm"
+import { getSegmentKey } from "./get-segment-key"
+import { measureTraces } from "./measure"
+import { orderExtraTraces } from "./order-extra-traces"
+import type { TraceMeasure } from "./trace-measure"
 import type { PlanPath } from "./visual"
-import type {
-  PlanPathSegment,
-  PlanTopology,
-  ResolvedPlanPath,
-} from "./visual-topology"
-
-/** Group the words for a count by number. */
-export function formatCount({
-  count,
-  noun,
-}: {
-  count: number
-  noun: string
-}): string {
-  if (count === 1) return `1 ${noun}`
-  return `${count} ${noun}s`
-}
-
-/** Get the part record from the source pin, even without a board pad. */
-export function findPinPart({
-  sourcePortId,
-  db,
-}: {
-  sourcePortId: SourcePortId
-  db: CircuitJsonUtilObjects
-}): ReturnType<CircuitJsonUtilObjects["source_component"]["get"]> {
-  return db.source_component.get(
-    db.source_port.get(sourcePortId)?.source_component_id || "",
-  )
-}
-
-/** Name the series part using its component record. */
-export function describeSeriesPart({
-  fromSourcePortId,
-  db,
-}: {
-  fromSourcePortId: SourcePortId
-  db: CircuitJsonUtilObjects
-}): string {
-  const part = findPinPart({ sourcePortId: fromSourcePortId, db })
-  if (!part?.name) return "part"
-  if (part.ftype === "simple_resistor") return `resistor ${part.name}`
-  if (part.ftype === "simple_capacitor") return `capacitor ${part.name}`
-  if (part.ftype === "simple_inductor") return `inductor ${part.name}`
-  return `part ${part.name}`
-}
-
-/** An orientation-independent key for one path segment. */
-export function getSegmentKey(segment: PlanPathSegment): string {
-  if (segment.kind === "trace") return segment.sourceTraceId
-  return [
-    segment.kind,
-    ...[segment.fromSourcePortId, segment.toSourcePortId].sort(),
-  ].join(" ")
-}
+import type { PlanTopology, ResolvedPlanPath } from "./visual-topology"
 
 /** A path segment with its on-board endpoints. */
 function buildPathRow({
@@ -90,62 +37,6 @@ function buildPathRow({
     text: `${legLabel}: ${getPinName({ sourcePortId: fromSourcePortId, db })} → ${getPinName({ sourcePortId: toSourcePortId, db })} (${detail})`,
     color,
   }
-}
-
-/** Orient extra traces away from their connection to a receiver path. */
-export function orderExtraTraces(topology: PlanTopology): readonly PlanTrace[] {
-  const connectedSpiceNodeNames = new Set(
-    topology.paths
-      .flatMap(({ fromSourcePortId, toSourcePortId, pathSegments }) => [
-        fromSourcePortId,
-        toSourcePortId,
-        ...pathSegments.flatMap((segment) => [
-          segment.fromSourcePortId,
-          segment.toSourcePortId,
-        ]),
-      ])
-      .map(
-        (sourcePortId) =>
-          topology.spiceNodeNamesBySourceContactId[sourcePortId],
-      )
-      .filter((node) => node && node !== "0"),
-  )
-  const extras = topology.traces.filter(
-    ({ isOnReceiverPath }) => !isOnReceiverPath,
-  )
-  const ordered: PlanTrace[] = []
-  while (extras.length) {
-    const attached = extras.findIndex(
-      ({ fromSourcePortId, toSourcePortId }) =>
-        connectedSpiceNodeNames.has(
-          topology.spiceNodeNamesBySourceContactId[fromSourcePortId],
-        ) ||
-        connectedSpiceNodeNames.has(
-          topology.spiceNodeNamesBySourceContactId[toSourcePortId],
-        ),
-    )
-    const [trace] = extras.splice(Math.max(0, attached), 1)
-    const { fromSourcePortId, toSourcePortId } = trace
-    if (
-      !connectedSpiceNodeNames.has(
-        topology.spiceNodeNamesBySourceContactId[fromSourcePortId],
-      ) &&
-      connectedSpiceNodeNames.has(
-        topology.spiceNodeNamesBySourceContactId[toSourcePortId],
-      )
-    )
-      ordered.push({
-        ...trace,
-        fromSourcePortId: toSourcePortId,
-        toSourcePortId: fromSourcePortId,
-      })
-    else ordered.push(trace)
-    for (const sourcePortId of [fromSourcePortId, toSourcePortId]) {
-      const node = topology.spiceNodeNamesBySourceContactId[sourcePortId]
-      if (node && node !== "0") connectedSpiceNodeNames.add(node)
-    }
-  }
-  return ordered
 }
 
 /** Descriptive lines for declared legs whose topology could not be built. */

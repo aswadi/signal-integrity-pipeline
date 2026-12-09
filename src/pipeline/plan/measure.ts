@@ -1,12 +1,7 @@
 import type { CircuitJsonUtilObjects } from "@tscircuit/circuit-json-util"
 import type { Point } from "graphics-debug"
 import type { SourceTraceId } from "../../board"
-
-/** Board coordinates and layers for each routed source trace. */
-export interface TraceMeasure {
-  lengthMm: number
-  layers: Set<string>
-}
+import type { TraceMeasure } from "./trace-measure"
 
 /** Measure the routed wire runs, including transitions through pads. */
 export function measureTraces(
@@ -32,29 +27,4 @@ export function measureTraces(
     measures.set(sourceTraceId, traceMeasure)
   }
   return measures
-}
-
-/** Format a board dimension with trimmed decimals. */
-export function formatMillimeters(lengthMm: number): string {
-  return `${Number(lengthMm.toFixed(2))} mm`
-}
-
-/** Join a route's dimensions, falling back to the route state without measurements. */
-export function describeTrace(measure: TraceMeasure | undefined): string {
-  if (!measure?.layers.size) return "routed"
-  return `${[...measure.layers].join("/")}, ${formatMillimeters(measure.lengthMm)}`
-}
-
-/** Measure a set of trace IDs once, including when several receivers share copper. */
-export function formatTotalLengthMm({
-  sourceTraceIds,
-  measures,
-}: {
-  sourceTraceIds: ReadonlySet<SourceTraceId>
-  measures: ReadonlyMap<SourceTraceId, TraceMeasure>
-}): string {
-  let totalLengthMm = 0
-  for (const sourceTraceId of sourceTraceIds)
-    totalLengthMm += measures.get(sourceTraceId)?.lengthMm || 0
-  return formatMillimeters(totalLengthMm)
 }

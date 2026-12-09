@@ -4,12 +4,10 @@ import type {
   SimulationPcbDriverReceiverChannel,
   SimulationPcbTransientChannelSimulation,
 } from "../../../src/board"
-import {
-  channelSimulationDurationSeconds,
-  signalBits,
-} from "../../../src/pipeline/signal-controls"
-import { validateNearbyGapMm } from "../../../src/pipeline/signals"
+import { channelSimulationDurationSeconds } from "../../../src/pipeline/channel-simulation-duration-seconds"
+import { signalBits } from "../../../src/pipeline/signal-bits"
 import { prbsPatterns } from "../../../src/pipeline/timing"
+import { validateNearbyGapMm } from "../../../src/pipeline/validate-nearby-gap-mm"
 
 export type ChannelEdit = Pick<
   SimulationPcbDriverReceiverChannel,
