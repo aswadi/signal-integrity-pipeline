@@ -244,7 +244,8 @@ numerical inputs and native samples remain complete.
 
 `ChannelTransientAnalysisSolver` awaits one `solver.invoke` call in `_stepAsync`. Its
 self-contained `.save` + `.tran` deck keeps KLU and Gear in native batch ngspice.
-Native batch emits ASCII raw vectors (`SPICE_ASCIIRAWFILE=1`). Diagnostics, finite
+Native batch emits ASCII raw vectors (`SPICE_ASCIIRAWFILE=1`). The reader converts
+each sample field directly into its declared vector. Diagnostics, finite
 samples, start and final simulated time are checked before publishing a capture.
 Errors leave the stage failed without partial output. Native adapter instances
 share a process queue and set OMP_NUM_THREADS=1. Large DDR3 transients remain
