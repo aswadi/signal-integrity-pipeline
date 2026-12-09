@@ -166,58 +166,105 @@ function evaluateDirectKernel({
   return (-log(targetPanel.lengthMm) + SELF_LOG_INTEGRAL) / (2 * Math.PI)
 }
 
-/** Grounded half-space or exact two-plane Green function; no meshed planes or vertical truncation.
- * The logarithmic singularity is integrated analytically. Only the smooth two-plane correction
- * needs double quadrature. Dielectric rows request the upward normal electric field instead.
- */
-export function evaluatePanelKernel({
+/** Grounded half-space Green function with an analytic logarithmic singularity. */
+function evaluateHalfSpaceKernel({
   targetPanel,
   sourcePanel,
-  planeSpacingMm,
-}: PanelPair & { planeSpacingMm: number }): number {
+}: PanelPair): number {
   const isNormalField = targetPanel.conductorIndex < 0
-  const self = evaluateDirectKernel({
-    targetPanel,
-    sourcePanel,
-    isNormalField,
-  })
-  if (!planeSpacingMm) {
-    return (
-      self -
-      evaluateFreeKernel({
-        targetPanel,
-        sourcePanel,
-        isMirrored: true,
-        isNormalField,
+  return (
+    evaluateDirectKernel({ targetPanel, sourcePanel, isNormalField }) -
+    evaluateFreeKernel({
+      targetPanel,
+      sourcePanel,
+      isMirrored: true,
+      isNormalField,
+    })
+  )
+}
+
+/** Quadrature terms that depend on only one panel in a two-plane region. */
+interface PanelQuadraturePoint {
+  doubleOffsetXMm: number
+  zMm: number
+  sine: number
+  weight: number
+}
+
+/** A panel and the samples shared by all its two-plane interactions. */
+interface SampledPanel {
+  panel: BoundaryPanel
+  points: PanelQuadraturePoint[]
+}
+
+/** Panel interactions indexed in boundary matrix order. */
+type PanelKernel = (targetIndex: number, sourceIndex: number) => number
+
+/** Precompute panel samples once for the whole two-plane boundary matrix. */
+export function createPanelKernel({
+  panels,
+  planeSpacingMm,
+}: {
+  panels: BoundaryPanel[]
+  planeSpacingMm: number
+}): PanelKernel {
+  if (!planeSpacingMm)
+    return (targetIndex, sourceIndex) =>
+      evaluateHalfSpaceKernel({
+        targetPanel: panels[targetIndex],
+        sourcePanel: panels[sourceIndex],
       })
-    )
-  }
+
+  const samples: SampledPanel[] = panels.map((panel) => ({
+    panel,
+    points: quadrature.map(([t, weight]) => {
+      const zMm = panel.centerZMm + (t * panel.tangentZ * panel.lengthMm) / 2
+      return {
+        doubleOffsetXMm: t * panel.tangentX * panel.lengthMm,
+        zMm,
+        sine: sin((Math.PI * zMm) / planeSpacingMm),
+        weight,
+      }
+    }),
+  }))
+  return (targetIndex, sourceIndex) =>
+    evaluateTwoPlaneKernel({
+      target: samples[targetIndex],
+      source: samples[sourceIndex],
+      planeSpacingMm,
+    })
+}
+
+/** Integrate the exact two-plane Green function, analytically near its singularity. */
+function evaluateTwoPlaneKernel({
+  target,
+  source,
+  planeSpacingMm,
+}: {
+  target: SampledPanel
+  source: SampledPanel
+  planeSpacingMm: number
+}): number {
+  const targetPanel = target.panel
+  const sourcePanel = source.panel
+  const isNormalField = targetPanel.conductorIndex < 0
+  const centerDx = targetPanel.centerXMm - sourcePanel.centerXMm
   const horizontalGap =
-    Math.abs(targetPanel.centerXMm - sourcePanel.centerXMm) -
-    (targetPanel.lengthMm + sourcePanel.lengthMm) / 2
+    Math.abs(centerDx) - (targetPanel.lengthMm + sourcePanel.lengthMm) / 2
   if (horizontalGap > MAX_SEPARATION_IN_PLANE_HEIGHTS * planeSpacingMm) return 0
   const isNear =
-    hypotenuse(
-      targetPanel.centerXMm - sourcePanel.centerXMm,
-      targetPanel.centerZMm - sourcePanel.centerZMm,
-    ) <
+    hypotenuse(centerDx, targetPanel.centerZMm - sourcePanel.centerZMm) <
     NEAR_PANEL_LENGTHS * (targetPanel.lengthMm + sourcePanel.lengthMm)
   let result = 0
-  if (isNear) result = self
-  for (const [ta, wa] of quadrature) {
-    for (const [tb, wb] of quadrature) {
+  if (isNear)
+    result = evaluateDirectKernel({ targetPanel, sourcePanel, isNormalField })
+  for (const targetPoint of target.points) {
+    const { zMm: za, weight: wa } = targetPoint
+    for (const sourcePoint of source.points) {
+      const { zMm: zb, weight: wb } = sourcePoint
       const dx =
-        targetPanel.centerXMm -
-        sourcePanel.centerXMm +
-        (ta * targetPanel.tangentX * targetPanel.lengthMm -
-          tb * sourcePanel.tangentX * sourcePanel.lengthMm) /
-          2
-      const za =
-        targetPanel.centerZMm +
-        (ta * targetPanel.tangentZ * targetPanel.lengthMm) / 2
-      const zb =
-        sourcePanel.centerZMm +
-        (tb * sourcePanel.tangentZ * sourcePanel.lengthMm) / 2
+        centerDx +
+        (targetPoint.doubleOffsetXMm - sourcePoint.doubleOffsetXMm) / 2
       const dz = za - zb
       // Scale the horizontal separation and direct and reflected vertical separations by pi / plane spacing.
       const u = (Math.PI * dx) / planeSpacingMm
@@ -233,10 +280,7 @@ export function evaluatePanelKernel({
         continue
       }
       const denominator = 2 * (sinh(u / 2) ** 2 + sin(v / 2) ** 2)
-      const difference =
-        2 *
-        sin((Math.PI * za) / planeSpacingMm) *
-        sin((Math.PI * zb) / planeSpacingMm)
+      const difference = 2 * targetPoint.sine * sourcePoint.sine
       const numerator = denominator + difference
       const isCoincident = dx === 0 && dz === 0
       if (isCoincident) {

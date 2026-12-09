@@ -29,6 +29,15 @@ const MINIMUM_WAVEFORM_SIZE = 2
 /** SPICE uses node zero as the implicit ground reference. */
 const GROUND_NODE = "0"
 
+/** ASCII whitespace is space or a control character from tab through carriage return. */
+const ASCII_SPACE = 32
+const ASCII_TAB = 9
+const ASCII_CARRIAGE_RETURN = 13
+const ASCII_MAX = 127
+
+const INVALID_SAMPLE_FIELDS =
+  "Expected one finite value per ngspice vector and sample"
+
 /** Read real, ASCII ngspice batch vectors without assuming the engine's variable order. */
 export function parseSpiceVectors(text: string): SpiceVector[] {
   const header = splitSpiceSection({ text, label: "Values:" })
@@ -57,24 +66,22 @@ export function parseSpiceVectors(text: string): SpiceVector[] {
   if (vectors.length !== count || uniqueNames.size !== count) {
     fail("waveform", "Invalid ngspice variable count or duplicate name")
   }
-  const samples = spiceWords(header[1]).map(Number)
-  const fieldsPerPoint = count + 1
-  if (
-    samples.length !== points * fieldsPerPoint ||
-    samples.some((sample) => !Number.isFinite(sample))
-  ) {
-    fail("waveform", "Expected one finite value per ngspice vector and sample")
-  }
+  const nextField = spiceFieldReader(header[1])
+  let indicesMatch = true
   for (let sample = 0; sample < points; sample++) {
-    const offset = sample * fieldsPerPoint
-    if (samples[offset] !== sample)
-      fail("waveform", "Invalid ngspice sample index")
-    const firstValue = offset + 1
-    for (let column = 0; column < count; column++) {
-      vectors[column].values.push(samples[firstValue + column])
-    }
+    if (readSample(nextField) !== sample) indicesMatch = false
+    for (const vector of vectors) vector.values.push(readSample(nextField))
   }
+  if (nextField() !== undefined) fail("waveform", INVALID_SAMPLE_FIELDS)
+  if (!indicesMatch) fail("waveform", "Invalid ngspice sample index")
   return vectors
+}
+
+/** A missing field also converts to NaN and indicates a truncated capture. */
+function readSample(nextField: () => string | undefined): number {
+  const value = Number(nextField())
+  if (!Number.isFinite(value)) fail("waveform", INVALID_SAMPLE_FIELDS)
+  return value
 }
 
 /** Check that the raw header declares a usable integer count. */
@@ -90,9 +97,17 @@ function spiceVariable({
   line: string
   position: number
 }): SpiceVector {
-  const [index, name, type, ...extra] = spiceWords(line)
-  if (Number(index) !== position || !name || !type || extra.length) {
-    fail("waveform", "Invalid ngspice variable declaration")
+  const nextField = spiceFieldReader(line)
+  const index = nextField()
+  const name = nextField()
+  const type = nextField()
+  if (
+    Number(index) !== position ||
+    !name ||
+    !type ||
+    nextField() !== undefined
+  ) {
+    return fail("waveform", "Invalid ngspice variable declaration")
   }
   return { name: name.toLowerCase(), type, values: [] }
 }
@@ -279,17 +294,15 @@ function isLineBreak(character: string): boolean {
   return LINE_ENDINGS.includes(character)
 }
 
-/** Read whitespace-delimited fields, returning one empty field for blank input. */
-function spiceWords(text: string): string[] {
-  const words: string[] = []
-  let start = skipWhitespace({ text, start: 0 })
-  while (start < text.length) {
-    const end = skipWord({ text, start })
-    words.push(text.slice(start, end))
-    start = skipWhitespace({ text, start: end })
+/** Read one whitespace-delimited field at a time from declarations or samples. */
+function spiceFieldReader(text: string): () => string | undefined {
+  let end = 0
+  return () => {
+    const start = skipWhitespace({ text, start: end })
+    if (start === text.length) return undefined
+    end = skipWord({ text, start })
+    return text.slice(start, end)
   }
-  if (words.length) return words
-  return [""]
 }
 
 /** Check that a name or type contains exactly one nonempty field. */
@@ -305,12 +318,22 @@ function skipWhitespace({
   text: string
   start: number
 }): number {
-  while (start < text.length && text[start].trim() === "") start++
+  while (start < text.length && isSpiceWhitespace(text.charCodeAt(start)))
+    start++
   return start
 }
 
 /** Advance past a field's non-whitespace characters. */
 function skipWord({ text, start }: { text: string; start: number }): number {
-  while (start < text.length && text[start].trim() !== "") start++
+  while (start < text.length && !isSpiceWhitespace(text.charCodeAt(start)))
+    start++
   return start
+}
+
+/** Most raw files contain only ASCII. Retain the accepted Unicode whitespace for other inputs. */
+function isSpiceWhitespace(code: number): boolean {
+  if (code > ASCII_MAX) return String.fromCharCode(code).trim() === ""
+  return (
+    code === ASCII_SPACE || (code >= ASCII_TAB && code <= ASCII_CARRIAGE_RETURN)
+  )
 }

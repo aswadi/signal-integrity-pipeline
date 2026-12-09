@@ -12,6 +12,8 @@ export function routedStageDocumentation(): string {
     if (i > 0) step = "All planned channel simulations, one item per step"
     if (name === "ChannelNetlistSolver")
       step = "Compile one IBIS model per step"
+    if (name === "ChannelTransientAnalysisSolver")
+      step = "Run a bounded batch per async step"
     return `  s${i}["${name}<br/>${step}"]`
   })
   const nextStages = names.slice(1)
@@ -26,13 +28,15 @@ export function routedStageDocumentation(): string {
   const failures = names.map((name, i) => {
     if (i === 0)
       return `  ${name} --> failed: invalid channel simulation input, including undeclared aggressors`
+    if (name === "ChannelTransientAnalysisSolver")
+      return `  ${name} --> failed: first planned error, cancel later runs`
     return `  ${name} --> failed`
   })
   const states = [
     "stateDiagram-v2",
     `  [*] --> ${names[0]}`,
     ...transitions,
-    `  ${names[lastIndex]} --> [*]`,
+    `  ${names[lastIndex]} --> [*]: all channel simulations completed`,
     ...failures,
     "  failed --> [*]",
   ].join("\n")

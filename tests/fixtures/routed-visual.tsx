@@ -29,27 +29,32 @@ const FIXTURE_BIT_RATE = "400Mbps"
 const FIXTURE_DURATION_SECONDS = 4e-9
 /** Include both traces in the synthetic field extraction. */
 const FIXTURE_SCOPE_DISTANCE_MM = 1
-/** Swap the board's single simulation declaration for the two-channel simulation fixture. */
-function twoChannelSimulationBoard(
-  board: ReturnType<typeof TwoTraceBoard>,
-): ReturnType<typeof TwoTraceBoard> {
+/** Replace the default simulation with the requested number of independent experiments. */
+function multiChannelSimulationBoard({
+  board,
+  count,
+}: {
+  board: ReturnType<typeof TwoTraceBoard>
+  count: number
+}): ReturnType<typeof TwoTraceBoard> {
   const children = React.Children.toArray(board.props.children).filter(
     (child) =>
       !React.isValidElement(child) ||
       child.type !== simulation.pcbtransientchannelsimulation,
   )
-  const channelSimulations = [0, 1].map((i) => (
+  const names = Array.from({ length: count }, (_, i) => `BLOCK${i}`)
+  const channelSimulations = names.map((name, i) => (
     <simulation.pcbtransientchannelsimulation
-      key={i}
-      name={`BLOCK${i}`}
+      key={name}
+      name={name}
       bitRate={FIXTURE_BIT_RATE}
       duration={FIXTURE_DURATION_SECONDS}
       aggressorPattern="0"
     >
       <simulation.pcbdriverreceiverchannel
         name={`DATA${i}`}
-        driverRef={`.TX${i} > .Y`}
-        receiverRef={`.RX${i} > .A`}
+        driverRef={`.TX${i % 2} > .Y`}
+        receiverRef={`.RX${i % 2} > .A`}
         pattern="01"
       />
     </simulation.pcbtransientchannelsimulation>
@@ -99,7 +104,8 @@ async function solveVisualFixture(
     "duration-seconds": FIXTURE_DURATION_SECONDS,
   })
   let tree = board
-  if (channelSimulations !== 1) tree = twoChannelSimulationBoard(board)
+  if (channelSimulations !== 1)
+    tree = multiChannelSimulationBoard({ board, count: channelSimulations })
   const circuitJson = await renderCoreSignals(tree)
   const root = new RoutedPipelineSolver({
     input: {

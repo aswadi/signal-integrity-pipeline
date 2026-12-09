@@ -59,6 +59,30 @@ test("rejects incomplete, malformed and unsuccessful results", async () => {
   }
 })
 
+test("aborting either the browser or the pipeline cancels its fetch", async () => {
+  const browser = new AbortController()
+  const pipeline = new AbortController()
+  const run = createHttpSolver({
+    signal: browser.signal,
+    fetch: async (_url, { signal }) => {
+      return new Promise<Response>((_resolve, reject) => {
+        signal?.addEventListener("abort", () => reject(signal.reason))
+      })
+    },
+  })
+  const pipelineAbort = assert.rejects(run(request, pipeline.signal), {
+    name: "AbortError",
+  })
+  pipeline.abort()
+  await pipelineAbort
+  const browserAbort = assert.rejects(
+    run(request, new AbortController().signal),
+    { name: "AbortError" },
+  )
+  browser.abort()
+  await browserAbort
+})
+
 test("network and abort failures propagate to the async solver stage", async () => {
   await assert.rejects(
     createHttpSolver({

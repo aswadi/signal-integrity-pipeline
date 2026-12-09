@@ -308,8 +308,22 @@ testWithInverter("driver lead-in fits the default capture", async () => {
   const deck = solver.stageOutput("ChannelNetworkAssemblySolver").value[0]
   assert.equal(
     sha256(withPinnedPackageText(deck.deck)),
+    "1850d7b35a10eac062a34a5619efef47b5be4bc2b0077303ffbfe30c3343f60a",
+    "default two-trace deck pins switching thinning and the skin multiport",
+  )
+  const unthinned = new RoutedPipelineSolver({
+    input: { ...input, ibisSwitchingCoefficientTolerance: 0 },
+    context: synthetic,
+  })
+  unthinned.solveUntilStage("ChannelTransientAnalysisSolver")
+  assert.equal(
+    sha256(
+      withPinnedPackageText(
+        unthinned.stageOutput("ChannelNetworkAssemblySolver").value[0].deck,
+      ),
+    ),
     "1d0ce357b6a997ba24ccc3afc7ba2e3d9fe6904b04777cdb3856868e85248d9b",
-    "default two-trace deck pins the single skin multiport realization",
+    "zero tolerance reproduces the original two-trace deck",
   )
   const values = driverWeights(deck.deck)
   const weights = values
@@ -344,17 +358,19 @@ test("all six static stage definitions exist before the first step", () => {
   )
 })
 
-test("actual two-channel simulation TSX advances every flat stage and invokes transients sequentially", async () => {
+test("actual two-channel simulation TSX advances every flat stage and runs both transients together", async () => {
   const { root: fixture } = await routedVisualFixture(2)
   let active = 0
   let calls = 0
+  let peak = 0
   const root = new RoutedPipelineSolver({
     input: fixture.inputProblem,
     context: {
+      maxConcurrentRuns: 2,
       progress: (): void => undefined,
       runSolver: async (request) => {
         calls++
-        assert.equal(++active, 1, "at most one transient can be in flight")
+        peak = Math.max(peak, ++active)
         await new Promise<void>((resolve) => setImmediate(resolve))
         const result = await synthetic.runSolver(request)
         active--
@@ -384,6 +400,7 @@ test("actual two-channel simulation TSX advances every flat stage and invokes tr
   )
   await root.solveAsync()
   assert.equal(calls, 2)
+  assert.equal(peak, 2)
   assert.equal(root.getOutput().channelSimulations.length, 2)
   const retainedSections = root
     .getSolver("CopperGeometryExtractionSolver")!
@@ -400,7 +417,7 @@ test("actual two-channel simulation TSX advances every flat stage and invokes tr
   for (const stage of root.pipelineDef.slice(1)) {
     const child = root.getSolver(stage.solverName)!
     assert.equal(child.stats.completedChannelSimulations, 2)
-    assert.ok(child.iterations >= 2)
+    assert.ok(child.iterations > 0)
     assert.ok(root.timeSpentOnStage[stage.solverName] >= 0)
   }
 })

@@ -5,9 +5,8 @@ import type { CopperPoint as Point, CopperPolygon as Polygon } from "./types"
 /** The minimum and maximum coordinates of a ring. */
 type RingBounds = [minX: number, minY: number, maxX: number, maxY: number]
 
-/** A ring's bounds and its edges bucketed into horizontal bands by y extent. */
+/** A ring's edges bucketed into horizontal bands by y extent. */
 interface RingIndex {
-  box: RingBounds
   bandHeight: number
   /** Indices i of edges (ring[i], ring[i - 1]) whose y extent touches each band. */
   bands: number[][]
@@ -34,11 +33,12 @@ function getBand({
   )
 }
 
+const ringBounds = new WeakMap<Snapshot<Point[]>, RingBounds>()
 const ringIndices = new WeakMap<Snapshot<Point[]>, RingIndex>()
 
-/** The bounding box of a ring, cached with its band index. */
-function indexRing(ring: Snapshot<Point[]>): RingIndex {
-  const cached = ringIndices.get(ring)
+/** Cache the bounds without building the containment index. */
+export function getRingBounds(ring: Snapshot<Point[]>): RingBounds {
+  const cached = ringBounds.get(ring)
   if (cached) return cached
   let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity]
   for (const [x, y] of ring) {
@@ -47,6 +47,16 @@ function indexRing(ring: Snapshot<Point[]>): RingIndex {
     maxX = Math.max(maxX, x)
     maxY = Math.max(maxY, y)
   }
+  const bounds: RingBounds = [minX, minY, maxX, maxY]
+  ringBounds.set(ring, bounds)
+  return bounds
+}
+
+/** Build the edge bands on the first containment query inside the ring's bounds. */
+function indexRing(ring: Snapshot<Point[]>): RingIndex {
+  const cached = ringIndices.get(ring)
+  if (cached) return cached
+  const [, minY, , maxY] = getRingBounds(ring)
   const bandCount = Math.max(1, Math.floor(ring.length / EDGES_PER_BAND))
   const bandHeight = (maxY - minY) / bandCount || 1
   const bands: number[][] = Array.from({ length: bandCount }, () => [])
@@ -57,18 +67,9 @@ function indexRing(ring: Snapshot<Point[]>): RingIndex {
     const high = getBand({ y: yMax, minY, bandHeight, bandCount })
     for (let band = low; band <= high; band++) bands[band].push(i)
   }
-  const index: RingIndex = {
-    box: [minX, minY, maxX, maxY],
-    bandHeight,
-    bands,
-  }
+  const index: RingIndex = { bandHeight, bands }
   ringIndices.set(ring, index)
   return index
-}
-
-/** The cached bounding box of a ring. */
-export function getRingBounds(ring: Snapshot<Point[]>): RingBounds {
-  return indexRing(ring).box
 }
 
 /** Even-odd point-in-ring test over only the edges whose y extent can cross the point's row. */
@@ -79,12 +80,13 @@ function inRing({
   point: Snapshot<Point>
   ring: Snapshot<Point[]>
 }): boolean {
-  const { box, bandHeight, bands } = indexRing(ring)
+  const [minX, minY, maxX, maxY] = getRingBounds(ring)
   const [x, y] = point
-  if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) return false
+  if (x < minX || y < minY || x > maxX || y > maxY) return false
+  const { bandHeight, bands } = indexRing(ring)
   const band = getBand({
     y,
-    minY: box[1],
+    minY,
     bandHeight,
     bandCount: bands.length,
   })
