@@ -27,8 +27,44 @@ const FIRST_POLE_LOG_FREQUENCY = 6.25
 /** Log10 span of the full pole range in Hz. */
 const POLE_LOG_FREQUENCY_RANGE = 4.25
 
-/** Nine negative real poles, log-uniform from 10^6.25 to 10^10.5 Hz, each with positive branch weights. */
-export function causalLossPoles(): LossPole[] {
+/** Upper frequency of the five-pole fit in Hz. */
+const EDGE_LOSS_BAND_HIGH_HZ = 2.5e9
+/** Lower frequency of the five-pole fit in Hz. */
+const EDGE_LOSS_BAND_LOW_HZ = 20e6
+/** The shifted skin fit is qualified through a 25 MHz crossover. */
+const MAXIMUM_EDGE_CROSSOVER_RATE = 2 * Math.PI * 25e6
+/** Cover twice the estimated edge bandwidth (0.35 / rise time). */
+const MINIMUM_EDGE_RISE_SECONDS = (2 * 0.35) / EDGE_LOSS_BAND_HIGH_HZ
+
+/** Frequency in Hz, skin weight divided by sqrt(rate), and dielectric weight.
+ * Positive-weight fit over 20 MHz–2.5 GHz. Against the nine-pole fit, skin
+ * resistance, reactance and their ratio stay within 5% for shifts up to 25 MHz.
+ */
+const edgeLossCoefficients = [
+  [3697520.06, 0.641841901, 1.801683376],
+  [31891174.05, 0.278956422, 1.065301924],
+  [167889067.06, 0.322488346, 1.041184669],
+  [869391745.88, 0.226009038, 1.083121564],
+  [5875994265.65, 0.664899264, 1.732338943],
+] as const
+
+/** Use five poles only when the stimulus and every conductor shift fit the qualified ranges. */
+export function causalLossPoles(band?: {
+  riseSeconds: number
+  lowestStimulusFrequencyHz: number
+  maximumCrossoverRate: number
+}): LossPole[] {
+  if (
+    band &&
+    band.riseSeconds >= MINIMUM_EDGE_RISE_SECONDS &&
+    band.lowestStimulusFrequencyHz >= EDGE_LOSS_BAND_LOW_HZ &&
+    band.maximumCrossoverRate <= MAXIMUM_EDGE_CROSSOVER_RATE
+  ) {
+    return edgeLossCoefficients.map(([frequency, skin, dielectric]) => {
+      const rate = 2 * Math.PI * frequency
+      return { rate, skin: skin * Math.sqrt(rate), dielectric }
+    })
+  }
   return skinWeights.map((skin, i) => {
     const logFrequency =
       FIRST_POLE_LOG_FREQUENCY +
@@ -85,12 +121,13 @@ type CausalLossResponse = {
 export function causalLossResponse({
   frequency,
   shift = DEFAULT_CAUSAL_LOSS_SHIFT,
+  poles = causalLossPoles(),
 }: {
   frequency: number
   shift?: number
+  poles?: LossPole[]
 }): CausalLossResponse {
   const omega = 2 * Math.PI * frequency
-  const poles = causalLossPoles()
   const skin = crossoverPoles({ poles, shift })
   return {
     skinReal: skin.reduce(
