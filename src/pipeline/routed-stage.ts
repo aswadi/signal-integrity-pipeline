@@ -9,8 +9,17 @@ type ItemSolver<I, O> = BaseSolver & {
   abort?(): void
   getConstructorParams(): ConstructorParameters<ItemClass<I, O>>
 }
-/** The constructor of a single-channel simulation solver. */
-type ItemClass<I, O> = new (input: I) => ItemSolver<I, O>
+/** Build item solvers and release resources shared across the stage. */
+interface ItemFactory<I, O> {
+  create(input: I): ItemSolver<I, O>
+  clear(): void
+}
+
+/** The constructor and optional stage-scoped factory for a single-channel solver. */
+type ItemClass<I, O> = {
+  new (input: I): ItemSolver<I, O>
+  createStageItemFactory?: () => ItemFactory<I, O>
+}
 
 /** A flat stage constructor with its domain solver already bound. */
 type RoutedStageClass<I, O> = new (inputs: I[]) => RoutedStageSolver<I, O>
@@ -38,6 +47,7 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
   private readonly inputs: I[]
   private readonly solverClass: ItemClass<I, O>
   private readonly maxConcurrentRuns: number
+  private itemFactory?: ItemFactory<I, O>
   /** The stage definition owns the algorithm; downloads contain only its ordered input values. */
   constructor({
     inputs,
@@ -48,7 +58,8 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
     this.inputs = inputs
     this.solverClass = solverClass
     this.maxConcurrentRuns = validateMaxConcurrentRuns(maxConcurrentRuns)
-    if (inputs.length) this.current = new solverClass(inputs[0])
+    this.itemFactory = solverClass.createStageItemFactory?.()
+    if (inputs.length) this.current = this.createItem(inputs[0])
   }
   /** Use the domain name in debugger breadcrumbs, without creating nested pipeline rows. */
   override getSolverName(): string {
@@ -63,6 +74,16 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
       super.assertCanStepSynchronously()
     }
   }
+  /** Construct the supplied solver with its stage resources when available. */
+  private createItem(input: I): ItemSolver<I, O> {
+    return this.itemFactory?.create(input) ?? new this.solverClass(input)
+  }
+  /** Release shared resources and outputs already published or discarded. */
+  private releaseItems(): void {
+    this.itemFactory?.clear()
+    this.itemFactory = undefined
+    this.outputs.length = 0
+  }
   /** Start the next ordered item or publish the completed stage. */
   private prepare(): ItemSolver<I, O> | undefined {
     if (this.outputs.length === this.inputs.length) {
@@ -75,11 +96,12 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
         channelSimulations: this.inputs.length,
         completedChannelSimulations: this.outputs.length,
       }
+      this.releaseItems()
       this.progress = 1
       this.solved = true
       return
     }
-    this.current ??= new this.solverClass(this.inputs[this.outputs.length])
+    this.current ??= this.createItem(this.inputs[this.outputs.length])
     return this.current
   }
   /** Include the current channel simulation in stage stats even when its step throws. */
@@ -122,14 +144,19 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
   /** Preserve synchronous compile-only stepping through all five non-native stages. */
   override _step(): void {
     if (this.current?.solved) this.current = undefined
-    const current = this.prepare()
-    if (!current) return
     try {
-      current.step()
-    } finally {
-      this.recordStats()
+      const current = this.prepare()
+      if (!current) return
+      try {
+        current.step()
+      } finally {
+        this.recordStats()
+      }
+      this.finish()
+    } catch (error) {
+      this.releaseItems()
+      throw error
     }
-    this.finish()
   }
   /** Run a bounded batch and record its results up to the first failure in planning order. */
   override async _stepAsync(): Promise<void> {
@@ -140,43 +167,48 @@ export class RoutedStageSolver<I, O> extends BaseSolver {
       return
     }
     if (this.current?.solved) this.current = undefined
-    const current = this.prepare()
-    if (!current) return
-    const start = this.outputs.length
-    const items = [
-      current,
-      ...this.inputs
-        .slice(start + 1, start + this.maxConcurrentRuns)
-        .map((input) => new this.solverClass(input)),
-    ]
-    const results = items.map(
-      async (item): Promise<PromiseSettledResult<void>> => {
+    try {
+      const current = this.prepare()
+      if (!current) return
+      const start = this.outputs.length
+      const items = [
+        current,
+        ...this.inputs
+          .slice(start + 1, start + this.maxConcurrentRuns)
+          .map((input) => this.createItem(input)),
+      ]
+      const results = items.map(
+        async (item): Promise<PromiseSettledResult<void>> => {
+          try {
+            if (items.length === 1) await item.stepAsync()
+            else await item.solveAsync()
+            return { status: "fulfilled", value: undefined }
+          } catch (reason) {
+            return { status: "rejected", reason }
+          }
+        },
+      )
+      for (const [index, pending] of results.entries()) {
+        const result = await pending
+        this.current = items[index]
+        this.recordStats()
         try {
-          if (items.length === 1) await item.stepAsync()
-          else await item.solveAsync()
-          return { status: "fulfilled", value: undefined }
-        } catch (reason) {
-          return { status: "rejected", reason }
+          if (result.status === "rejected") throw result.reason
+          this.finish()
+        } catch (error) {
+          for (const later of items.slice(index + 1)) {
+            const invocations = later.stats.invocations
+            if (typeof invocations === "number")
+              this.stats.invocations =
+                Number(this.stats.invocations ?? 0) + invocations
+            if (!later.solved && !later.failed) later.abort?.()
+          }
+          throw error
         }
-      },
-    )
-    for (const [index, pending] of results.entries()) {
-      const result = await pending
-      this.current = items[index]
-      this.recordStats()
-      try {
-        if (result.status === "rejected") throw result.reason
-        this.finish()
-      } catch (error) {
-        for (const later of items.slice(index + 1)) {
-          const invocations = later.stats.invocations
-          if (typeof invocations === "number")
-            this.stats.invocations =
-              Number(this.stats.invocations ?? 0) + invocations
-          if (!later.solved && !later.failed) later.abort?.()
-        }
-        throw error
       }
+    } catch (error) {
+      this.releaseItems()
+      throw error
     }
   }
   /** The immutable stage boundary is an array in planning order. */
