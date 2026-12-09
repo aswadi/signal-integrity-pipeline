@@ -1,16 +1,21 @@
 import { defaultCopperConductivitySm } from "../board"
-import type { Matrix } from "../kernel"
 import type { CrossSection } from "../model"
+import { assertMatrixPassive } from "./assert-matrix-passive"
+import { calculateSkinCoefficients } from "./calculate-skin-coefficients"
+import { createZeroMatrix } from "./create-zero-matrix"
 import { calculateRegionField } from "./cross-section-field"
-import { assertMatrixPassive, createZeroMatrix } from "./cross-section-matrix"
+import {
+  DEFAULT_INTERFACE_EXTENT,
+  DEFAULT_PANELS_PER_EDGE,
+  MIN_INTERFACE_EXTENT,
+  MIN_PANELS_PER_EDGE,
+} from "./cross-section-mesh-options"
 import { partitionCrossSection } from "./cross-section-regions"
 import type { CrossSectionOptions, RlgcMatrices } from "./cross-section-types"
 import { validateCrossSection } from "./cross-section-validation"
-import {
-  calculateExternalInductance,
-  calculateSkinCoefficients,
-} from "./cross-section-wheeler"
+import { calculateExternalInductance } from "./cross-section-wheeler"
 import { fail } from "./diagnostics"
+import { hasValidMeshOptions } from "./has-valid-mesh-options"
 
 export type {
   CrossSectionConductor,
@@ -20,95 +25,14 @@ export type {
   RlgcMatrices,
 } from "./cross-section-types"
 
-/** Default and minimum counts of panels per conductor edge. */
-const DEFAULT_PANELS_PER_EDGE = 12
-/** Resolve conductor corners with a minimum of six panels per edge. */
-const MIN_PANELS_PER_EDGE = 6
-
-/** Default and minimum horizontal padding measured in cross-section spans. */
-const DEFAULT_INTERFACE_EXTENT = 24
-/** Keep dielectric interface truncation several spans from the conductors. */
-const MIN_INTERFACE_EXTENT = 4
-
 /** Recede conductor walls by a small fraction of their clearance for Wheeler loss. */
 const DEFAULT_RECESSION_FRACTION = 0.01
+
 /** Keep the recession step small relative to nearby features. */
 const MAX_RECESSION_FRACTION = 0.1
 
 /** Cross-sectional area is in square millimeters and DC resistance is computed in SI units. */
 const SQUARE_MILLIMETERS_PER_SQUARE_METER = 1e6
-
-/** Check the panel count supported by the field discretization. */
-function isPanelCountValid(panelsPerEdge: number): boolean {
-  return Number.isInteger(panelsPerEdge) && panelsPerEdge >= MIN_PANELS_PER_EDGE
-}
-
-/** Resolve the default conductor edge resolution before starting a stepped solve. */
-export function resolvePanelsPerEdge(
-  panelsPerEdge: number = DEFAULT_PANELS_PER_EDGE,
-): number {
-  if (!isPanelCountValid(panelsPerEdge))
-    fail({
-      code: "cross_section_options",
-      text: `Use an integer >=${MIN_PANELS_PER_EDGE} panels per edge`,
-    })
-  return panelsPerEdge
-}
-
-/** Check panel resolution and interface padding shared by the capacitance and full RLGC calculation. */
-function hasValidMeshOptions({
-  panelsPerEdge,
-  interfaceExtent,
-}: {
-  panelsPerEdge: number
-  interfaceExtent: number
-}): boolean {
-  return (
-    isPanelCountValid(panelsPerEdge) &&
-    Number.isFinite(interfaceExtent) &&
-    interfaceExtent >= MIN_INTERFACE_EXTENT
-  )
-}
-
-/** Calculate electrostatic capacitance without inductance or loss coefficients. */
-export function calculateCapacitanceMatrix({
-  crossSection,
-  options = {},
-}: {
-  crossSection: CrossSection
-  options?: Pick<CrossSectionOptions, "panelsPerEdge" | "interfaceExtent">
-}): Matrix {
-  validateCrossSection(crossSection)
-  const {
-    panelsPerEdge = DEFAULT_PANELS_PER_EDGE,
-    interfaceExtent = DEFAULT_INTERFACE_EXTENT,
-  } = options
-  if (!hasValidMeshOptions({ panelsPerEdge, interfaceExtent }))
-    fail({
-      code: "cross_section_options",
-      text: `Use >=${MIN_PANELS_PER_EDGE} panels per edge and interface extent >=${MIN_INTERFACE_EXTENT}`,
-    })
-  const capacitanceFaradsPerMeter = createZeroMatrix(
-    crossSection.conductors.length,
-  )
-  for (const { region, conductorIndices } of partitionCrossSection(
-    crossSection,
-  )) {
-    const field = calculateRegionField({
-      region,
-      panelsPerEdge,
-      interfaceExtent,
-      includeDielectricLoss: false,
-    })
-    for (const [i, globalRow] of conductorIndices.entries()) {
-      for (const [j, globalColumn] of conductorIndices.entries())
-        capacitanceFaradsPerMeter[globalRow][globalColumn] =
-          field.capacitanceFaradsPerMeter[i][j]
-    }
-  }
-  assertMatrixPassive({ matrix: capacitanceFaradsPerMeter, isStrict: true })
-  return capacitanceFaradsPerMeter
-}
 
 /** Calculate quasi-TEM matrices with layered dielectrics and Wheeler conductor loss. */
 export function calculateRlgc({

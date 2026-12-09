@@ -1,6 +1,6 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import { pinCapabilities } from "../../../src/buffers/inspect"
+import { pinCapabilities } from "../../../src/buffers/pin-capabilities"
 import {
   convertedReferences,
   ibisInspectionBoard,

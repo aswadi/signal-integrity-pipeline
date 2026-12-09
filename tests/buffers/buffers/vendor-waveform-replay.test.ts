@@ -6,7 +6,7 @@ import {
   type IbisDocument,
   parseIbis,
 } from "@tscircuit/ibis-to-spice"
-import { referenceVoltages } from "../../../src/buffers/inspect"
+import { referenceVoltages } from "../../../src/buffers/reference-voltages"
 import {
   loadVendorModelText,
   vendorAvailable,

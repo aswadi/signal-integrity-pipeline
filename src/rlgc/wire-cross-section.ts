@@ -1,10 +1,9 @@
 import type { LayerRef } from "circuit-json"
 import type { WireSection } from "../board"
 import type { Copper, CrossSection, Dielectric, Stackup } from "../model"
-
+import { buildDielectricLayers } from "./build-dielectric-layers"
 import { DIELECTRIC_BOUNDARY_TOLERANCE_MM } from "./cross-section-regions"
 import { fail } from "./diagnostics"
-import { buildDielectricLayers } from "./dielectric-materials"
 
 type CopperLayer = Stackup["copperLayers"][number]
 

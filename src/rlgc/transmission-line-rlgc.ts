@@ -3,26 +3,21 @@ import type { GraphicsObject } from "graphics-debug"
 import { cloneCircuitJson, type PcbTrace, type WireSection } from "../board"
 import { type Artifact, rootScope, snapshot } from "../kernel"
 import type { Copper, CrossSection, Dielectric, Experiment } from "../model"
-import {
-  calculateRlgc,
-  type RlgcMatrices,
-  resolvePanelsPerEdge,
-} from "./cross-section"
+import { calculateRlgc, type RlgcMatrices } from "./cross-section"
 import {
   type MaskThicknessSource,
   resolveMaterials,
 } from "./dielectric-materials"
+import { groupCoupledWires } from "./group-coupled-wires"
+import type { PairCoupling } from "./pair-coupling"
+import { resolvePanelsPerEdge } from "./resolve-panels-per-edge"
 import type {
   CrossSectionKey,
   CrossSectionSolution,
   SolvedWireSection,
 } from "./transmission-line-rlgc-types"
 import { drawTransmissionLineRlgc } from "./transmission-line-rlgc-visual"
-import {
-  groupCoupledWires,
-  type PairCoupling,
-  screenWirePair,
-} from "./wire-coupling"
+import { screenWirePair } from "./wire-coupling"
 import { buildCrossSection } from "./wire-cross-section"
 
 const PARALLEL_COUPLING_WARNING = [

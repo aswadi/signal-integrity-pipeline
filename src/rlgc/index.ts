@@ -1,10 +1,11 @@
 /** Calculates per-unit-length electrical matrices from 2D cross-sections. */
+
+export { calculateCapacitanceMatrix } from "./calculate-capacitance-matrix"
 export {
   type CrossSectionConductor,
   type CrossSectionDielectricLayer,
   type CrossSectionOptions,
   type CrossSectionPlane,
-  calculateCapacitanceMatrix,
   calculateRlgc,
   type RlgcMatrices,
 } from "./cross-section"

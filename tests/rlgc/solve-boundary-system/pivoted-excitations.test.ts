@@ -1,9 +1,7 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import {
-  factorBoundaryMatrix,
-  solveBoundarySystem,
-} from "../../../src/rlgc/cross-section-matrix"
+import { factorBoundaryMatrix } from "../../../src/rlgc/factor-boundary-matrix"
+import { solveBoundarySystem } from "../../../src/rlgc/solve-boundary-system"
 
 test("pivoted factors solve independent excitations", () => {
   const matrix = [

@@ -1,9 +1,7 @@
 import { test } from "bun:test"
 import assert from "node:assert/strict"
-import {
-  assertMatrixPassive,
-  calculateReciprocityResidual,
-} from "../../../src/rlgc/cross-section-matrix"
+import { assertMatrixPassive } from "../../../src/rlgc/assert-matrix-passive"
+import { calculateReciprocityResidual } from "../../../src/rlgc/calculate-reciprocity-residual"
 
 test("distinguishes zero, nonfinite and nonreciprocal coefficients", () => {
   assert.equal(calculateReciprocityResidual([[0]]), 0)

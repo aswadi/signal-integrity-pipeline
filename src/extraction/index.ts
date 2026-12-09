@@ -3,13 +3,13 @@
  * Imports: kernel, board.
  */
 
-export {
-  causalLossPoles,
-  causalLossResponse,
-  crossoverPoles,
-  type LossPole,
-  skinCrossover,
-} from "./causal-loss"
+export { causalLossPoles } from "./causal-loss"
+export { causalLossResponse } from "./causal-loss-response"
 export { type MatrixCheck, validateMatrix } from "./checks"
+export { crossoverPoles } from "./crossover-poles"
 export type { Matrix } from "./linalg"
-export { multiply, sum, symmetrize, transpose } from "./linalg"
+export { sum, symmetrize } from "./linalg"
+export type { LossPole } from "./loss-pole"
+export { multiply } from "./multiply"
+export { skinCrossover } from "./skin-crossover"
+export { transpose } from "./transpose"

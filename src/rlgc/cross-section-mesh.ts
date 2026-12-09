@@ -1,12 +1,8 @@
-import {
-  type BoundaryEdge,
-  buildEdgePanels,
-  calculateConductorFaceCounts,
-  calculateHorizontalPanelCount,
-  getMaterial,
-  mergeCoordinates,
-  planConductorEdges,
-} from "./cross-section-edges"
+import type { BoundaryEdge } from "./boundary-edge"
+import { buildEdgePanels } from "./build-edge-panels"
+import { calculateConductorFaceCounts } from "./calculate-conductor-face-counts"
+import { calculateHorizontalPanelCount } from "./calculate-horizontal-panel-count"
+import { planConductorEdges } from "./cross-section-edges"
 import { DIELECTRIC_BOUNDARY_TOLERANCE_MM } from "./cross-section-regions"
 import type {
   BoundaryPanel,
@@ -14,6 +10,8 @@ import type {
   RegionMeshInput,
 } from "./cross-section-types"
 import { fail } from "./diagnostics"
+import { getMaterial } from "./get-material"
+import { mergeCoordinates } from "./merge-coordinates"
 
 /** Sample just inside each material relative to the smallest feature in the cross-section. */
 const MATERIAL_PROBE_FRACTION = 1e-7

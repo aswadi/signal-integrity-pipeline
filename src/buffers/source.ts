@@ -1,14 +1,12 @@
-// Was src/model-source.ts. Messages and codes are byte-identical.
-import { sha256 } from "../kernel"
 import { fail } from "./diagnostics"
+import { failInvalidIbisSource } from "./fail-invalid-ibis-source"
+import { hashLoadedIbisSource } from "./hash-loaded-ibis-source"
+import { relativeFile } from "./relative-file"
 import type {
   IbisSources,
   LoadedModelSource,
   ModelSourceRequest,
 } from "./types"
-
-/** NUL is invalid in a file path. */
-const NULL_CHARACTER = "\0"
 
 /** ASCII characters that can continue a word after an HTML tag name. */
 const WORD_CHARACTERS =
@@ -19,18 +17,6 @@ const HTML_OPENING_TAG = "<html"
 
 /** ZIP archive headers begin with the ASCII characters P and K. */
 const ZIP_SIGNATURE = [0x50, 0x4b]
-
-/** Portable relative paths used by the explicit Node adapter as well as file maps. */
-export function relativeFile(path: string): string {
-  const invalidPath =
-    !path ||
-    ["\\", ":", NULL_CHARACTER].some((character) => path.includes(character)) ||
-    path.split("/").some((part) => !part || part === "." || part === "..")
-  if (invalidPath) {
-    fail("file_path", `Expected a safe project-relative file path: ${path}`)
-  }
-  return path
-}
 
 /** Detects common HTML document openings in place of IBIS text. */
 function containsHtmlOpening(text: string): boolean {
@@ -46,88 +32,6 @@ function containsHtmlOpening(text: string): boolean {
     return false
   const next = opening[HTML_OPENING_TAG.length] ?? ""
   return next === "" || !WORD_CHARACTERS.includes(next)
-}
-
-/** Report an asset value whose runtime type cannot contain IBIS text or bytes. */
-function failInvalidIbisSource(path: string): never {
-  return fail("ibis_asset", `${path}: expected a string or Uint8Array`)
-}
-
-/** Model bytes that serialize as exact UTF-8 in exported solver inputs. */
-class IbisModelBytes extends Uint8Array {
-  /** Decode only when exporting captured model bytes as JSON. */
-  toJSON(): string {
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-      this,
-    )
-  }
-}
-
-/** Reuse hashes only for captured maps whose byte getters return isolated copies. */
-const capturedIbisSources = new WeakMap<
-  Readonly<IbisSources>,
-  Map<string, string>
->()
-
-/** Hash the IBIS entry for this path. */
-export function hashIbisSource({
-  sources,
-  path,
-}: {
-  sources: Readonly<IbisSources>
-  path: string
-}): string {
-  return hashLoadedIbisSource({ sources, path })
-}
-
-/** Reuse the loader's private copy of the source bytes when available. */
-function hashLoadedIbisSource({
-  sources,
-  path,
-  bytes,
-}: {
-  sources: Readonly<IbisSources>
-  path: string
-  bytes?: Uint8Array
-}): string {
-  const hashes = capturedIbisSources.get(sources)
-  const cached = hashes?.get(path)
-  if (cached !== undefined) return cached
-  const hash = sha256(bytes ?? sources[path])
-  hashes?.set(path, hash)
-  return hash
-}
-
-/** Capture original bytes without decoding and give readers copies of byte views. */
-export function captureIbisSources(
-  sources: Readonly<IbisSources>,
-): Readonly<IbisSources> {
-  if (capturedIbisSources.has(sources)) return sources
-  const prototype: unknown = sources && Object.getPrototypeOf(sources)
-  if (!sources || (prototype !== Object.prototype && prototype !== null))
-    fail("ibis_asset", "Expected a plain ibisSources dictionary")
-  const ibisSources: IbisSources = Object.create(prototype)
-  for (const assetPath of Object.keys(sources)) {
-    const source = sources[assetPath]
-    if (typeof source === "string") {
-      Object.defineProperty(ibisSources, assetPath, {
-        enumerable: true,
-        value: source,
-      })
-      continue
-    }
-    let capturedBytes: Uint8Array | undefined
-    if (source instanceof Uint8Array) capturedBytes = new Uint8Array(source)
-    Object.defineProperty(ibisSources, assetPath, {
-      enumerable: true,
-      get() {
-        if (!capturedBytes) return failInvalidIbisSource(assetPath)
-        return new IbisModelBytes(capturedBytes)
-      },
-    })
-  }
-  capturedIbisSources.set(ibisSources, new Map())
-  return Object.freeze(ibisSources)
 }
 
 /**

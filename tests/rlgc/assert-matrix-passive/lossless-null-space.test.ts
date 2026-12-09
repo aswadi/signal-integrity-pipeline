@@ -1,5 +1,5 @@
 import { test } from "bun:test"
-import { assertMatrixPassive } from "../../../src/rlgc/cross-section-matrix"
+import { assertMatrixPassive } from "../../../src/rlgc/assert-matrix-passive"
 
 test("loss may have a null space", () => {
   assertMatrixPassive({
