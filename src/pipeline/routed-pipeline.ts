@@ -40,13 +40,36 @@ import {
   capturePlanInput,
   type TransientChannelSimulationPlanInput,
 } from "./plan/input"
-import { type RoutedStageOutput, routedStage } from "./routed-stage"
+import {
+  type RoutedStageOutput,
+  RoutedStageSolver,
+  routedStage,
+} from "./routed-stage"
 import {
   type TransientChannelSimulationPlan,
   TransientChannelSimulationPlanSolver,
 } from "./transient-channel-simulation-plan"
 
-/** All six rows exist before the first step; every stage drains all planned channel simulations in order. */
+/** Bind the transient batch limit without changing the ordered stage inputs. */
+class RoutedTransientStage extends RoutedStageSolver<
+  ConstructorParameters<typeof ChannelTransientAnalysisSolver>[0],
+  RoutedCapture
+> {
+  /** Submit independent transients together, using the runtime's limit when supplied. */
+  constructor(
+    inputs: ConstructorParameters<typeof ChannelTransientAnalysisSolver>[0][],
+  ) {
+    super({
+      inputs,
+      solverClass: ChannelTransientAnalysisSolver,
+      maxConcurrentRuns:
+        inputs[0]?.context.maxConcurrentRuns ??
+        inputs[0]?.context.runSolver.maxConcurrentRuns,
+    })
+  }
+}
+
+/** All six rows exist before the first step and publish their results in planning order. */
 export const routedStages = [
   definePipelineStep(
     "TransientChannelSimulationPlanSolver",
@@ -118,7 +141,7 @@ export const routedStages = [
   ),
   definePipelineStep(
     "ChannelTransientAnalysisSolver",
-    routedStage(ChannelTransientAnalysisSolver),
+    RoutedTransientStage,
     (p: RoutedPipelineSolver) => [
       p
         .stageOutput("ChannelNetworkAssemblySolver")
@@ -179,7 +202,7 @@ interface RoutedPipelineInput {
 /** The arguments used to reconstruct a routed pipeline. */
 type RoutedPipelineConstructorParams = [RoutedPipelineInput]
 
-/** A single static pipeline, from admission through sequential live transients. */
+/** A single static pipeline, from admission through live transients. */
 export class RoutedPipelineSolver extends BasePipelineSolver<TransientChannelSimulationPlanInput> {
   override MAX_ITERATIONS = Infinity
   override pipelineDef: PipelineStep<BaseSolver>[] = [...routedStages]

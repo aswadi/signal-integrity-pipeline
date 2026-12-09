@@ -53,6 +53,7 @@ domain:
   bottom: the outer copper layer on the lower face of the board
   bound: the pipeline state after binding; elsewhere, a lower or upper limit of a range
   branch: a SPICE element current or a connection in a circuit graph
+  breakpoint: a source knot where ngspice may need to end a time step
   brand: a TypeScript type tag that proves a value passed a check (for example a validated id)
   buffer: an IBIS model of a chip's input or output circuit
   bus: an IBIS Pin Mapping label for pins sharing an electrical reference
@@ -72,6 +73,7 @@ domain:
   clamp: a protection circuit that conducts when a signal crosses its reference voltage
   coefficient: a dimensionless multiplier on an IBIS pullup or pulldown current
   component: a part on the board, such as a chip, resistor or capacitor
+  concurrent: solver runs whose execution overlaps in time
   conductivity: how easily a material carries current, in siemens per meter
   conductor: one piece of copper treated as a single electrical body in a cross-section
   constant: a bit pattern that repeats one level, so its driver never switches

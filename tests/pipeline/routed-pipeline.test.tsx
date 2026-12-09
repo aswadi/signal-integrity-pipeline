@@ -73,10 +73,10 @@ test.skipIf(!process.env.IBIS_MODEL_DIR)(pinnedDeck, async () => {
   const result = network.getOutput().value
   assert.equal(result.evidence.geometry_wires, 2)
   assert.equal(result.evidence.sections, 1)
-  assert.equal(Buffer.byteLength(result.deck), 19052)
+  assert.equal(Buffer.byteLength(result.deck), 20610)
   assert.equal(
     sha256(withPinnedPackageText(result.deck)),
-    "cc9b22f345b9f48311212c046857bcb9a106432cc86a6ef07df02676e0009e06",
+    "0f4e6188a64dcc552d9d88f263aae9fc7ca85387881cddc230cc0b5f6ba1a03f",
     "pins vendor compilation and coupling",
   )
 })
@@ -308,8 +308,22 @@ testWithInverter("driver lead-in fits the default capture", async () => {
   const deck = solver.stageOutput("ChannelNetworkAssemblySolver").value[0]
   assert.equal(
     sha256(withPinnedPackageText(deck.deck)),
-    "95240c1ea7e2427afdc745313225fd82d1b37343783c3ba759583f583b381e8c",
-    "default two-trace deck pins the single skin multiport realization",
+    "f4b8cfcc5e8c84885d136ccc6431b887ff3f86175f19b0b4a61b2008df849b2d",
+    "default two-trace deck pins switching thinning, skin loss, and dielectric loss",
+  )
+  const unthinned = new RoutedPipelineSolver({
+    input: { ...input, ibisSwitchingCoefficientTolerance: 0 },
+    context: synthetic,
+  })
+  unthinned.solveUntilStage("ChannelTransientAnalysisSolver")
+  assert.equal(
+    sha256(
+      withPinnedPackageText(
+        unthinned.stageOutput("ChannelNetworkAssemblySolver").value[0].deck,
+      ),
+    ),
+    "15d46941e9ad38e8c303d05a4eeeb279a920cc9f3fd251da1e1d6b44044ced79",
+    "zero tolerance pins the unthinned deck with the combined loss model",
   )
   const values = driverWeights(deck.deck)
   const weights = values
@@ -344,17 +358,19 @@ test("all six static stage definitions exist before the first step", () => {
   )
 })
 
-test("actual two-channel simulation TSX advances every flat stage and invokes transients sequentially", async () => {
+test("actual two-channel simulation TSX advances every flat stage and runs both transients together", async () => {
   const { root: fixture } = await routedVisualFixture(2)
   let active = 0
   let calls = 0
+  let peak = 0
   const root = new RoutedPipelineSolver({
     input: fixture.inputProblem,
     context: {
+      maxConcurrentRuns: 2,
       progress: (): void => undefined,
       runSolver: async (request) => {
         calls++
-        assert.equal(++active, 1, "at most one transient can be in flight")
+        peak = Math.max(peak, ++active)
         await new Promise<void>((resolve) => setImmediate(resolve))
         const result = await synthetic.runSolver(request)
         active--
@@ -384,6 +400,7 @@ test("actual two-channel simulation TSX advances every flat stage and invokes tr
   )
   await root.solveAsync()
   assert.equal(calls, 2)
+  assert.equal(peak, 2)
   assert.equal(root.getOutput().channelSimulations.length, 2)
   const retainedSections = root
     .getSolver("CopperGeometryExtractionSolver")!
@@ -400,7 +417,7 @@ test("actual two-channel simulation TSX advances every flat stage and invokes tr
   for (const stage of root.pipelineDef.slice(1)) {
     const child = root.getSolver(stage.solverName)!
     assert.equal(child.stats.completedChannelSimulations, 2)
-    assert.ok(child.iterations >= 2)
+    assert.ok(child.iterations > 0)
     assert.ok(root.timeSpentOnStage[stage.solverName] >= 0)
   }
 })

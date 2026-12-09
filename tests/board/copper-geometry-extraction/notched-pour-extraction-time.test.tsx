@@ -62,6 +62,7 @@ test(
         const startX = trace % 2 ? -4 : -4.5
         return (
           <CopperTrace
+            // biome-ignore lint/suspicious/noArrayIndexKey: This fixed fixture never reorders traces.
             key={trace}
             name={`T${trace}`}
             startX={startX}

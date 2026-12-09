@@ -62,10 +62,22 @@ model to support high impedance. The selected channels (victims) keep their
 own `pattern` and `driverDisabled` settings. TSX authors need a core build that
 emits the aggressor fields.
 
-ngspice must already be installed; `createNativeSolver({ tools: { ngspice } })`
-accepts an executable path. No package install or solver download happens during
-a solve. Native processes are serialized and run with `OMP_NUM_THREADS=1`.
+Install ngspice before running a solve. `createNativeSolver({ tools: { ngspice } })`
+accepts an executable path. Native processes use `OMP_NUM_THREADS=1` and share a
+default limit of four concurrent runs, leaving one logical CPU free when possible.
+Set `createNativeSolver({ maxConcurrentRuns: 2 })` for a separate adapter queue.
+The built-in native and HTTP adapters opt into up to four submissions per
+transient step by default. Injected runners run sequentially unless configured otherwise. Set
+`context.maxConcurrentRuns` on `RoutedPipelineSolver` to override the runner's limit.
 Vendor IBIS files and user-supplied board JSON stay in local, gitignored paths.
+
+The compiler thins the piecewise-linear IBIS pullup and pulldown switching
+coefficients before ngspice runs. By default the interpolation error is at most
+0.001, or 0.1% of a unit coefficient. This is a dimensionless current multiplier.
+The compiler preserves endpoints, local extrema and the times where a hold starts
+or ends. Physical voltage sources and static IBIS tables are unchanged.
+Set `input.ibisSwitchingCoefficientTolerance` to a finite nonnegative value to
+adjust the bound, or to `0` to keep every original breakpoint.
 
 ### Local fixture site
 
@@ -107,14 +119,18 @@ flowchart LR
   assets --> workbench
   workbench["SI Workbench · routed stages 1–6"] --> transient
   debugger --> transient["ChannelTransientAnalysisSolver · stepAsync"]
-  transient <-->|"POST /api/run-solver · HTTP RunSolver"| queue["Vite middleware · single slot"]
+  transient <-->|"POST /api/run-solver · HTTP RunSolver"| queue["Vite middleware · bounded queue"]
   queue <-->|"isolated temp dir · OMP_NUM_THREADS=1"| native["Local ngspice on PATH"]
+  disconnect["HTTP client disconnects"] --> queue
+  queue --> cancelled["Withdraw queued run or terminate active ngspice"]
   transient --> capture["Actual waveform samples"]
 ```
 
 The backend validates JSON bodies, checks same-origin loopback
-requests, rejects other solvers and executable/cwd options, and serializes native
-runs and version probes. `GET http://127.0.0.1:5050/api/solvers` reports ngspice
+requests, rejects other solvers and executable/cwd options, and caps concurrent
+native runs and version probes. A disconnected client releases a queued request
+or terminates its active ngspice process. Set `maxConcurrentRuns` in the middleware options
+to give the server its own limit. `GET http://127.0.0.1:5050/api/solvers` reports ngspice
 availability and version. A missing binary shows `ngspice not found on PATH`.
 
 ### SI Workbench
@@ -148,23 +164,23 @@ flowchart TD
   s1 --> s2["2. Cut the scoped copper into straight sections over their reference planes<br/><small>board</small>"]
   s2 --> s3["3. Calculate each unique cross-section's coupled RLGC matrices<br/><small>rlgc</small>"]
   chips --> s4
-  s1 --> s4["4. Allocate SPICE nodes and compile one IBIS model per step into the channel netlist<br/><small>buffers, simulation</small>"]
+  s1 --> s4["4. Allocate SPICE nodes and compile one IBIS model per step with fewer switching breakpoints<br/><small>buffers, simulation</small>"]
   s2 --> s5["5. Assemble delay-bounded coupled ladders with via and oblique corrections into one deck<br/><small>simulation</small>"]
   s3 --> s5
   s4 --> s5
-  s5 --> s6["6. Run one transient per channel simulation and admit only complete probe vectors<br/><small>simulation</small>"]
+  s5 --> s6["6. Run transients in bounded batches and admit only complete probe vectors<br/><small>simulation</small>"]
   s6 <-->|"RunSolver"| ng{{"ngspice"}}
   s6 --> out[/"Captures + deck and evidence artifacts"/]
   s1 -->|"no channel simulations"| out
 ```
 
 The pipeline is inspectable with solver-utils. All six stage rows exist before the
-first step. Each stage processes the planned channel simulations in order.
+first step. Each stage publishes results in planning order.
 
 The site's `Step` input starts at 0 for the initial view. Enter 1–6 to inspect a
 retained stage. The next pipeline advance selects the active stage. Stages that
 have yet to run show a status note. You can step synchronously up to stage 6,
-where `ChannelTransientAnalysisSolver` awaits one live ngspice run.
+where each async step awaits a batch of independent ngspice runs.
 
 <!-- routed-stages:start -->
 | # | Stage solver |
@@ -183,7 +199,7 @@ flowchart LR
   s2["TransmissionLineRlgcSolver<br/>All planned channel simulations, one item per step"]
   s3["ChannelNetlistSolver<br/>Compile one IBIS model per step"]
   s4["ChannelNetworkAssemblySolver<br/>All planned channel simulations, one item per step"]
-  s5["ChannelTransientAnalysisSolver<br/>All planned channel simulations, one item per step"]
+  s5["ChannelTransientAnalysisSolver<br/>Run a bounded batch per async step"]
   s0 --> s1
   s1 --> s2
   s2 --> s3
@@ -200,13 +216,13 @@ stateDiagram-v2
   TransmissionLineRlgcSolver --> ChannelNetlistSolver: all channel simulations completed
   ChannelNetlistSolver --> ChannelNetworkAssemblySolver: all channel simulations completed
   ChannelNetworkAssemblySolver --> ChannelTransientAnalysisSolver: all channel simulations completed
-  ChannelTransientAnalysisSolver --> [*]
+  ChannelTransientAnalysisSolver --> [*]: all channel simulations completed
   TransientChannelSimulationPlanSolver --> failed: invalid channel simulation input, including undeclared aggressors
   CopperGeometryExtractionSolver --> failed
   TransmissionLineRlgcSolver --> failed
   ChannelNetlistSolver --> failed
   ChannelNetworkAssemblySolver --> failed
-  ChannelTransientAnalysisSolver --> failed
+  ChannelTransientAnalysisSolver --> failed: first planned error, cancel later runs
   failed --> [*]
 ```
 <!-- routed-stages:end -->
