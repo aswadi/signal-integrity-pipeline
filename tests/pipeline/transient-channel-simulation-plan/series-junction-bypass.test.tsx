@@ -1,0 +1,30 @@
+import { test } from "bun:test"
+import assert from "node:assert/strict"
+import { cloneCircuitJson } from "../../../src/board"
+import { TransientChannelSimulationPlanSolver } from "../../../src/pipeline"
+import { circuitNodes } from "../../../src/simulation"
+import { ChannelFixture } from "../../fixtures/channel-fixture"
+import { routedVisualIbis } from "../../fixtures/routed-visual-fixture"
+import { renderSignals } from "../../fixtures/signal-render"
+
+test("rejects an ideal junction short across a series resistor", async () => {
+  const circuitJson = await renderSignals({
+    tree: <ChannelFixture route="series" short="junction" />,
+    expectedErrors: ["pcb_trace_missing_error", "pcb_port_not_connected_error"],
+  })
+  const solver = new TransientChannelSimulationPlanSolver({
+    circuitJson,
+    ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
+  })
+  solver.solve()
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.traceContacts.length, 2)
+  assert.throws(
+    () =>
+      circuitNodes({
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
+      }),
+    { domain: "simulation", code: "channel_short" },
+  )
+})

@@ -1,11 +1,18 @@
-import { fail } from './fail'
-declare const idBrand: unique symbol
-/** /^[a-zA-Z0-9_-]+$/ — safe as a path segment and a SPICE identifier fragment. */
-export type SafeId = string & { readonly [idBrand]: true }
-/** Boundary parse. Inside the library every id that reaches a path or netlist is a SafeId. */
-export function safeId(raw: unknown, field: string): SafeId {
-  void field // message kept byte-identical to the pre-module pipeline
-  if (typeof raw !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(raw))
-    fail('simulation_id', 'Serialized simulation IDs must be safe stable identifiers')
-  return raw as SafeId
+import { fail } from "./fail"
+
+const ID_CHARACTERS =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
+/** Checks the ASCII characters permitted in a serialized simulation identifier. */
+function isSafeId(id: string): boolean {
+  if (!id.length) return false
+  for (const char of id) if (!ID_CHARACTERS.includes(char)) return false
+  return true
+}
+/** Require a serialized identifier safe for artifact paths and SPICE. */
+export function safeId(raw: unknown): string {
+  if (typeof raw === "string" && isSafeId(raw)) return raw
+  return fail(
+    "simulation_id",
+    "Serialized simulation IDs must be safe stable identifiers",
+  )
 }

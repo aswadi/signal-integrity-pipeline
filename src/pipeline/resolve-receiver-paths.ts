@@ -1,0 +1,68 @@
+import { cju } from "@tscircuit/circuit-json-util"
+import { endpointPorts } from "../board"
+import type { Channel, Contact } from "../model"
+import { buildReceiverGraphs, findReceiverPath } from "../simulation"
+import { fail } from "./diagnostics"
+import type { PreparedChannelSimulation } from "./prepared-channel-simulation"
+
+/** Resolve each declared receiver to its ordered routed trace path. */
+export function resolveReceiverTracePaths({
+  prepared,
+  traceContacts,
+}: {
+  prepared: PreparedChannelSimulation
+  traceContacts: readonly Contact[]
+}): Channel[] {
+  const { circuit, settings, driverReceiverChannels } = prepared
+  const graphs = buildReceiverGraphs({
+    db: cju([...circuit]),
+    circuit,
+    groundSourcePortId: settings.channelReference.sourcePortId,
+    modeling: settings,
+    traceContacts,
+    channels: driverReceiverChannels,
+  })
+  const receiverPaths: Channel[] = []
+  for (const { name, driver, receivers } of prepared.driverReceiverChannels) {
+    const driverPorts = endpointPorts(driver)
+    for (const receiver of receivers) {
+      for (const [leg, toSourcePortId] of endpointPorts(receiver).entries()) {
+        const fromSourcePortId = driverPorts[leg]
+        const path = findReceiverPath({
+          graphs,
+          fromSourcePortId,
+          toSourcePortId,
+          allowUnroutedTraces:
+            prepared.channelSimulation.allow_unrouted_traces === true,
+        })
+        if (!path)
+          return fail(
+            "channel_net",
+            `${name}: no source path from ${fromSourcePortId} to ${toSourcePortId}`,
+            {
+              subjects: [fromSourcePortId, toSourcePortId].map((id) => ({
+                kind: "record",
+                id,
+              })),
+            },
+          )
+        const sourceTraceIds = path.flatMap((edge) => {
+          if (edge.sourceTraceId !== undefined) return [edge.sourceTraceId]
+          return []
+        })
+        const [sourceTraceId] = sourceTraceIds
+        if (sourceTraceId === undefined) continue
+        const receiverPathRecord: Channel = {
+          channelName: name,
+          fromSourcePortId,
+          toSourcePortId,
+          sourceTraceId,
+        }
+        if (sourceTraceIds.length > 1)
+          receiverPaths.push({ ...receiverPathRecord, sourceTraceIds })
+        else receiverPaths.push(receiverPathRecord)
+      }
+    }
+  }
+  return receiverPaths
+}

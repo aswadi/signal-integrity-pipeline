@@ -6,19 +6,15 @@
     "target": "ES2023",
     "esModuleInterop": true,
     "resolveJsonModule": true,
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "strict": true,
     "skipLibCheck": true,
     "allowJs": true,
     "checkJs": false,
     "rootDir": "src",
     "outDir": "dist",
-    "declaration": true
+    "declaration": true,
+    "stripInternal": true
   },
-  "include": [
-    "src/**/*.mjs",
-    "src/**/*.ts"
-  ]
+  "include": ["src/**/*.mjs", "src/**/*.ts"]
 }

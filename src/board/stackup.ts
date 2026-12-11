@@ -1,62 +1,119 @@
-import { pcb_stackup, type CircuitJson } from 'circuit-json'
-import { fail } from './diagnostics'
+import { cju } from "@tscircuit/circuit-json-util"
+import { type LayerRef, type PcbBoard, pcb_stackup } from "circuit-json"
+import type { Stackup } from "../model"
+import { fail } from "./diagnostics"
+import type { CircuitJson } from "./schema"
 
+/** Conductivity used for copper layers without a declared value, in siemens per metre. */
 export const defaultCopperConductivitySm = 5.8e7
-export interface CopperLayer {
-  name: string
-  zMinMm: number
-  zMaxMm: number
-  conductivitySm: number
-}
-export interface DielectricLayer {
-  material?: string
-  zMinMm: number
-  zMaxMm: number
-  relativePermittivity?: number
-}
-export interface BoardStackup {
-  pcbBoardId: string
-  copperLayers: CopperLayer[]
-  dielectrics: DielectricLayer[]
-  relativePermittivity?: number
-  viaPlatingMm?: number
-}
+
+/** Rounding layer positions to 1e-10 mm prevents drift when summing thicknesses. */
+const LAYER_POSITION_SCALE = 1e10
+
+/** Rounds a layer position in millimetres to the stackup precision. */
+const roundLayerPosition = (value: number): number =>
+  Math.round(value * LAYER_POSITION_SCALE) / LAYER_POSITION_SCALE
+/** A copper layer in the extracted stackup. */
+export type CopperLayer = Stackup["copperLayers"][number]
+
+/** A laminate layer in the extracted stackup. */
+export type DielectricLayer = Stackup["dielectrics"][number]
 
 /** Public. Circuit JSON is top→bottom; solver z=0 is the upper face of bottom copper. */
-export function stackupFromCircuitJson(circuit: CircuitJson): BoardStackup {
-  const boards = circuit.filter(record => record.type === 'pcb_board')
-  const records = circuit.filter(record => record.type === 'pcb_stackup')
+export function stackupFromCircuitJson(circuit: CircuitJson): Stackup {
+  const db = cju([...circuit])
+  const boards = db.pcb_board.list()
+  const records = db.pcb_stackup.list()
   // Plain Error (no code), exactly as before the module split.
-  if (!records.length) throw new Error(`Board ${boards[0]?.pcb_board_id ?? '(missing pcb_board)'} has no pcb_stackup. Set fabricatorPreset (e.g. "jlcpcb_standard") on <board> so the JLC stackup template is resolved into Circuit JSON.`)
-  if (records.length !== 1) fail('stackup', 'One pcb_stackup per simulation entry is supported')
+  if (!records.length) {
+    const boardId = boards[0]?.pcb_board_id ?? "(missing pcb_board)"
+    const instruction =
+      'Set fabricatorPreset (e.g. "jlcpcb_standard") on <board>'
+    throw new Error(
+      `Board ${boardId} has no pcb_stackup. ${instruction} so the JLC stackup template is resolved into Circuit JSON.`,
+    )
+  }
+  if (records.length !== 1)
+    fail("stackup", "One pcb_stackup per simulation entry is supported")
   const stackup = pcb_stackup.parse(records[0])
   if (boards.length !== 1 || boards[0].pcb_board_id !== stackup.pcb_board_id)
-    fail('stackup', `Expected one pcb_board referenced by ${stackup.pcb_board_id}`)
-  const layers = stackup.layers.filter(layer => layer.layer_type !== 'soldermask')
-  const copper = layers.filter(layer => layer.layer_type === 'copper')
-  if (copper.length !== boards[0].num_layers || copper[0]?.layer !== 'top' || copper.at(-1)?.layer !== 'bottom' || new Set(copper.map(layer => layer.layer)).size !== copper.length)
-    fail('stackup', 'Copper layers must be distinct, ordered top to bottom, and match pcb_board.num_layers')
-  if (layers[0]?.layer_type !== 'copper' || layers.at(-1)?.layer_type !== 'copper')
-    fail('stackup', 'Physical stack must start and end with copper (outside soldermask is ignored)')
+    fail(
+      "stackup",
+      `Expected one pcb_board referenced by ${stackup.pcb_board_id}`,
+    )
+  const layers = stackup.layers.filter(
+    (layer) => layer.layer_type !== "soldermask",
+  )
+  const copper = layers.filter((layer) => layer.layer_type === "copper")
+  const matchesLayerCount = copper.length === boards[0].num_layers
+  const spansBoard =
+    copper[0]?.layer === "top" && copper.at(-1)?.layer === "bottom"
+  const distinctLayers =
+    new Set(copper.map((layer) => layer.layer)).size === copper.length
+  if (!matchesLayerCount || !spansBoard || !distinctLayers) {
+    fail(
+      "stackup",
+      "Copper layers must be distinct, ordered top to bottom, and match pcb_board.num_layers",
+    )
+  }
+  if (
+    layers[0]?.layer_type !== "copper" ||
+    layers.at(-1)?.layer_type !== "copper"
+  )
+    fail(
+      "stackup",
+      "Physical stack must start and end with copper (outside soldermask is ignored)",
+    )
   const copperLayers: CopperLayer[] = []
   const dielectrics: DielectricLayer[] = []
-  /** Rounds to 1e-10 mm so summed layer thicknesses do not drift by float error. */
-  const round = (value: number): number => Math.round(value * 1e10) / 1e10
   let z = -copper.at(-1)!.thickness
   for (const layer of [...layers].reverse()) {
-    const zMinMm = round(z)
-    const zMaxMm = round(z + layer.thickness)
-    if (layer.layer_type === 'copper') copperLayers.push({ name: layer.layer, zMinMm, zMaxMm,
-      conductivitySm: layer.electrical_conductivity_s_per_m ?? defaultCopperConductivitySm })
-    else dielectrics.push({ material: layer.material_name, zMinMm, zMaxMm, relativePermittivity: layer.relative_permittivity })
+    const zMinMm = roundLayerPosition(z)
+    const zMaxMm = roundLayerPosition(z + layer.thickness)
     z = zMaxMm
+    if (layer.layer_type === "copper") {
+      copperLayers.push({
+        name: layer.layer,
+        zMinMm,
+        zMaxMm,
+        conductivitySm:
+          layer.electrical_conductivity_s_per_m ?? defaultCopperConductivitySm,
+      })
+      continue
+    }
+    dielectrics.push({
+      material: layer.material_name,
+      zMinMm,
+      zMaxMm,
+      relativePermittivity: layer.relative_permittivity,
+    })
   }
-  for (let i = 1; i < copperLayers.length; i++) if (copperLayers[i].zMinMm <= copperLayers[i - 1].zMaxMm)
-    fail('stackup', 'Copper layers require a positive dielectric gap')
-  // Native decks use one homogeneous dielectric. Preserve every layer above,
-  // and expose a thickness-weighted approximation only when all Dk is known.
-  const thickness = dielectrics.reduce((sum, layer) => sum + layer.zMaxMm - layer.zMinMm, 0)
-  const relativePermittivity = thickness > 0 && dielectrics.every(layer => layer.relativePermittivity !== undefined)
-    ? dielectrics.reduce((sum, layer) => sum + (layer.zMaxMm - layer.zMinMm) * layer.relativePermittivity!, 0) / thickness : undefined
-  return { pcbBoardId: stackup.pcb_board_id, copperLayers, dielectrics, relativePermittivity, viaPlatingMm: stackup.plated_hole_copper_thickness }
+  for (let i = 1; i < copperLayers.length; i++)
+    if (copperLayers[i].zMinMm <= copperLayers[i - 1].zMaxMm)
+      fail("stackup", "Copper layers require a positive dielectric gap")
+  // Preserve physical layers for the native dielectric interfaces. The weighted
+  // value is used only to choose initial timing and mesh settings.
+  const thickness = dielectrics.reduce(
+    (sum, layer) => sum + layer.zMaxMm - layer.zMinMm,
+    0,
+  )
+  let relativePermittivity: number | undefined
+  if (
+    thickness > 0 &&
+    dielectrics.every((layer) => layer.relativePermittivity !== undefined)
+  ) {
+    relativePermittivity =
+      dielectrics.reduce(
+        (sum, layer) =>
+          sum + (layer.zMaxMm - layer.zMinMm) * layer.relativePermittivity!,
+        0,
+      ) / thickness
+  }
+  return {
+    pcbBoardId: stackup.pcb_board_id,
+    copperLayers,
+    dielectrics,
+    relativePermittivity,
+    viaPlatingMm: stackup.plated_hole_copper_thickness,
+  }
 }

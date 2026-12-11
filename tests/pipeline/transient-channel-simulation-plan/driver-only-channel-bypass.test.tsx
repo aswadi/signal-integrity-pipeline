@@ -1,0 +1,30 @@
+import { test } from "bun:test"
+import assert from "node:assert/strict"
+import { cloneCircuitJson } from "../../../src/board"
+import { TransientChannelSimulationPlanSolver } from "../../../src/pipeline"
+import { circuitNodes } from "../../../src/simulation"
+import { ChannelFixture } from "../../fixtures/channel-fixture"
+import { routedVisualIbis } from "../../fixtures/routed-visual-fixture"
+import { renderSignals } from "../../fixtures/signal-render"
+
+test("rejects an ideal channel bypass when only the driver leg is routed", async () => {
+  const circuitJson = await renderSignals({
+    tree: <ChannelFixture route="driver-only" short="channel" />,
+    expectedErrors: ["pcb_trace_missing_error", "pcb_port_not_connected_error"],
+  })
+  const solver = new TransientChannelSimulationPlanSolver({
+    circuitJson,
+    ibisSources: { "models/sn74lvc1g04.ibs": routedVisualIbis },
+  })
+  solver.solve()
+  const [plan] = solver.getOutput().experiments!
+  assert.equal(plan.traceContacts.length, 1)
+  assert.throws(
+    () =>
+      circuitNodes({
+        ...plan,
+        circuit: cloneCircuitJson(plan.circuitJson),
+      }),
+    { domain: "simulation", code: "channel_short" },
+  )
+})

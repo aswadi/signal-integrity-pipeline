@@ -1,159 +1,393 @@
-# signal-integrity-pipeline: domain-owned modules, stages as values, verification by types and oracles
+# Signal-integrity pipeline architecture
 
-## Problem
+`RoutedPipelineSolver` is the public entry. It consumes Circuit JSON source records
+from RFC #28. `pipeline/prepare-channel-simulation-by-id.ts` groups channel simulations and derives
+private settings and native declarations, one channel simulation per planning step. The lowered
+transient records are private and never appear in the input Circuit JSON.
 
-`signal-integrity-pipeline` (formerly `pcb-spice-pipeline`) turns Circuit JSON into native-solver extraction, IBIS buffers, ngspice transients, eyes and DDR checks. Today it is ~3.7k LOC in one flat `src/`. `runPipeline` is an 85-line function that owns every stage and the whole artifact layout. `matrices.mjs` mixes errors, math and parsers and is imported nearly everywhere. Three import cycles exist (`geometry↔copper`, `geometry↔ddr`, `modeling↔general-pipeline`). `Modeling` lives in `geometry.ts`, `PipelineResult` is inferred, error codes are ad-hoc strings, legacy and Node-only code is importable from pure code, and artifact paths are string literals in four files.
+The stack retains Circuit JSON validation, physical stackup and stimulus helpers, IBIS asset loading and the ngspice adapter.
+Declare transient channels in Circuit JSON. Signal preparation validates endpoint topology, selected IBIS capabilities,
+timing, pseudo-random binary sequence (PRBS) patterns and declared aggressor states.
+`TransientChannelSimulationPlanSolver` reads the `Board` and attaches one immutable `Experiment` per declared channel simulation. An experiment carries its lowered Circuit JSON, copper scope, receiver paths and controls.
+Ideal wires, named nets and internal pin ties form the source groups used by SPICE.
+A named net can span the extracted traces connecting its own contacts, including multipoint ideal junctions.
+Channel planning and netlist generation use the same receiver graph. Its paths traverse ideal junctions, extracted traces and series passives.
+Rail shunts and differential terminations stay outside those paths, including terminations attached by both copper and ideal wires.
+Each extracted trace keeps both physical contacts. The netlist stage checks their selected models and detects signal contacts tied to ground.
+Removing an extracted trace or series passive from the receiver graph must disconnect its two ends.
+An alternate path reports the physical contacts and distinguishes an entirely routed loop from a bypass through ideal wiring.
+`CopperGeometryExtractionSolver` models scoped traces, vias, reference pours, and pad contacts. It groups wires into sections with consistent nearby copper and reference surfaces.
+`TransmissionLineRlgcSolver` screens nearby wire pairs for coupling and calculates per-unit-length RLGC matrices for each coupled group.
+Planning validates the package matrices for the mapped pins and records any capacitance sign conversion and the source SHA-256. The package converter accepts scalar `[Pin]` and `[Package]` values and local lumped `[Define Package Model]` matrices with pipe comments. External `.pkg` lookup and distributed package sections are unsupported.
 
-Must keep: the public names and signatures (`runPipeline`, `generateReport`, `modelingFromCircuitJson`, `assessDdr`, `resolveDdrAssessments(plans, geometry, configs)`, `stackupFromCircuitJson`, `transmittedBits`, listed types), the `/node` entry with its object-arg signatures, a root entry with no `node:*`, byte-identical output for identical inputs + solver outputs, today's error codes, artifact paths and `geometry.json` shape, and native physics only.
-
-## Usage (caller's view)
-
-Unchanged for callers. Errors become typed.
-
-```ts
-import { runPipeline, generateReport, Diagnostic } from '@tscircuit/signal-integrity-pipeline'
-import { createNativeSolver, loadIbisSources, writePipelineOutput } from '@tscircuit/signal-integrity-pipeline/node'
-
-const result = await runPipeline({
-  circuitJson,
-  ibisSources: await loadIbisSources({ circuitJson, baseDir: projectDir }),
-  runSolver: createNativeSolver({ timeoutMs: 600_000 }),
-  onProgress: console.log,
-})
-await writePipelineOutput({ result, outputDir: 'out/' })
-```
-
-```ts
-try { await runPipeline({ circuitJson, ibisSources, runSolver: cannedSolver(fixtures) }) }
-catch (e) {
-  if (e instanceof Diagnostic && e.code === 'mesh_convergence')   // DiagnosticCode: closed union, same strings as today
-    show(e.domain, e.subjects, e.artifacts)                          // 'extraction', [{kind:'cell',id:'2'}], ['stage-2/fasthenry.stdout.log']
-}
-```
-
-```ts
-// Contributor fixing straightened-stage returns (#49/#53/#54) touches one module and its tests:
-//   src/board/geometry/straightened.ts        the code
-//   tests/board/straightened.oracle.test.ts   fast-check: returns follow pcb_stackup planes; stripline gets both
-//   tests/board/metamorphic.test.ts           translate/mirror the board -> identical cells
-// `pnpm verify` = check:modules + typecheck + test. No JVM.
-```
-
-## Shape
-
-**Modules are directories grouped by what they know.** Each has one public `index.ts`; everything else is unreachable from outside (S2).
-
-| module | owns | artifacts |
-|---|---|---|
-| `kernel` | `Diagnostic` + code registry, `Artifact`/`ArtifactScope`/`ArtifactLedger`, `SafeId`, `sha256` | none (provides the ledger) |
-| `solver` | `RunSolver` port; `invoke()` is the only way to run a solver: result shape, exit code, required outputs, log capture | `<scope>/<solver>.{request.json,stdout.log,stderr.log}` + I/O files |
-| `board` | Circuit JSON admission → `Board`, stackup, port selection, lanes, both reductions as **unmeshed mm copper** | `inputs/circuit.json`, `geometry.json` |
-| `extraction` | meshing (ground mesh, polygon mesh, panel sizing), FastHenry/FasterCap decks, parsers, convergence, reciprocity/passivity/DC-R, linear algebra, RLGC | today's `stage-N/**`, `channel.cir` |
-| `buffers` | IBIS admission, SHA pinning, pinned converter, compiled libs | `vendor-sources.json`, `<exp>/native-ibis-assembly.json`, `<exp>/*.lib` |
-| `simulation` | experiments, node map, probe scope, netlist, ngspice diagnostics, waveform coverage, result records | `electrical-node-map.json`, `experiments/<id>/…` |
-| `observation` | `Signal`, `EyeRequest`, complete-window folding, metrics (leaf) | `<exp>/eyes/**`, `<exp>/eyes.json` |
-| `ddr` | config binding (incl. receiver-pad check against geometry), DQS crossings, capture classification, status rule | none (embedded in eye JSON) |
-| `pipeline` | `PipelineOptions`/`PipelineResult`, composite `Modeling`, `STAGES`, the ledger, `sealResult()` | `inputs/modeling.json`, `circuit-results.json` |
-| `report` | HTML/CSV from a sealed result, bundled client | separate `FileMap` |
-| `adapters` | `/node`: native solver workdir, fs IBIS loading, output writing | disk |
+The package uses one branch for each merged rail pin group. Multiple board pins in a group must already share a board node. Rail branches with zero DC resistance use the board bias. The die clamp biases a rail behind nonzero series resistance. Scalar shunt capacitance uses the buffer’s pulldown reference, and a coupled package with separate ground banks uses circuit ground for its shared matrix reference.
+The internal `ChannelNetlistSolver` uses the planner's lowered experiment for timing, allocates SPICE nodes and compiles one IBIS model per step through `@tscircuit/ibis-to-spice`. It thins the converter's `VKU` and `VKD` piecewise-linear sources before publishing the node map, ideal electrical elements and compiled buffers with the IBIS assembly evidence. Thinning uses the vertical error of linear interpolation between retained knots, in dimensionless coefficient units. On each monotonic segment it splits at the first knot with the largest error until every knot is within tolerance.
+`ChannelNetworkAssemblySolver` uses the copper geometry, extracted RLGC matrices and channel netlist to assemble a coupled ladder with via and oblique corrections and emit a SPICE deck.
+`ChannelTransientAnalysisSolver` invokes ngspice through the injected solver port and publishes complete raw-vector captures.
 
 ```mermaid
-flowchart BT
-  solver["solver<br/>invoke()"]
-  extraction --> solver & board
-  buffers --> board
-  simulation --> solver & board & extraction & buffers & observation
-  ddr --> board & simulation
-  pipeline --> solver & board & extraction & buffers & simulation & observation & ddr
-  report --> pipeline & board & simulation & ddr
-  adapters["adapters (/node)"] --> solver & board & buffers & pipeline & report
+flowchart LR
+  source["Board · Circuit JSON and IBIS sources"] --> plan["pipeline: channel planning, package admission and declared aggressor states"]
+  plan --> manifest["Transient channel simulation plan manifest"]
+  plan -->|"Experiments"| sections["board: scoped copper, straight sections and reference planes"]
+  sections -->|"Copper"| fields["rlgc: quasi-TEM cross-sections and pair screening"]
+  fields -->|"Rlgc"| netlist["simulation + buffers: ideal source groups, electrical nodes, compiled IBIS buffers and probes"]
+  netlist -->|"Netlist"| network["simulation: coupled ladders, via and oblique corrections, one deck"]
+  network -->|"Deck"| transient["simulation: independent ngspice transients in bounded batches"]
+  transient -->|"Capture"| output["pipeline: planning-order captures and the sealed artifact ledger"]
+  plan -->|"no channel simulations"| output
 ```
 
-Arrows are imports, always downward. Every module also imports `kernel` (Diagnostic, ids, sha256, ledger); those edges are omitted. `check:modules` fails the build on any other edge shape: cycles, deep imports, `node:*` outside `adapters`.
+Module boundaries remain enforced by `check:modules`: modules import one another
+through their index, imports are acyclic, and only adapters import
+Node facilities. The type-only `model` module may be imported by any module
+and has no internal dependencies outside its own directory. Each solver publishes its files separately from the domain record. The root
+collects the files in stage order, rejects path collisions, and seals the ledger
+in sorted order. Channel simulations have separate
+artifact prefixes.
 
-Imports are acyclic and computed, not declared: kernel ← solver ← extraction; kernel ← board ← {extraction, buffers, ddr, simulation}; observation ← {simulation, ddr}; all ← pipeline ← report; adapters import public surfaces. `legacy/` and tsx helpers move to `tests/support/`.
+`board` owns board validation, the copper scope, route sections and board drawings;
+`buffers` owns vendor source bytes, pin/model selection and package assembly;
+`extraction` owns cross-section field solves, route lines, pair coupling and matrix
+checks; `simulation` owns declarations, electrical sources, node identity, the routed
+deck and ngspice; `observation` reads native ngspice vectors; `solver` validates
+native runs. `adapters` supplies explicit filesystem/process IO.
+
+`buffers/package-model.ts` parses local IBIS package definitions;
+`package-matrix.ts` validates the complete matrices and reduces unused floating
+pins; `coupled-package.ts` emits the coupled lumped pi circuit. Admission runs
+during channel simulation planning, before extraction. Assembly records selected matrices,
+original self terms, unused pins, merged rail associations and the termination policy.
+Unlisted pins follow the IBIS scalar hierarchy or implicit merged rail bus rules.
+Core only checks declaration/model bindings, capabilities and routing. The converter still
+supplies die buffers with its package omitted; the pipeline must then realize
+the selected vendor package.
+
+Tests use TSX for board reproductions. Synthetic engine responses exercise parsing
+and drawing only; they are never claimed as native solver evidence.
+
+The runtime imports the shared circuit-json schemas. Local validation must build the sibling RFC branch until circuit-json#983 is released. No absolute local dependency links are committed. TSX tests and examples use the built core directly.
+
+Core#5286 emits JLC preset plating (0.018 mm), preserving explicit imported stackup plating; routed vias require it. RFC pours request ground escape routing with `unbroken`; the differential example uses manual paths and retains its original autorouter reproduction. Branched routes and cycles remain unsupported.
+
+## RLGC in the routed pipeline
+
+`TransmissionLineRlgcSolver` calls `calculateRlgc` for each unique routed cross-section. The route network consumes the resulting capacitance, inductance and loss coefficients when distributing electrical energy across cells. The routed root publishes its artifacts once all channel simulation stages complete.
+
+## Routed coupling
+
+`board` admits candidate nets within the scope radius. A simulation's
+`nearby_copper_inclusion_distance` sets it; otherwise the caller's
+`nearbyGapMm` does, which defaults to 32 mm.
+`extraction/route-coupling.ts` solves parallel pairs before assembling final
+cross-sections; either normalized mutual C or L at least 0.5% retains the pair.
+The selected scope and omitted pairs are recorded.
+
+```mermaid
+flowchart LR
+  board[Physical routed copper] --> cap[Board candidate-net admission and reference slicing]
+  cap --> pair[Extraction solved parallel pair screen]
+  pair --> field[Extraction retained 2D cross-sections]
+  field --> ladder[Simulation route-arc energy assembly]
+  ladder --> native[Bounded native transient runs]
+  native --> verdict[Candidate capture, unqualified]
+```
+
+## Inspectable routed compiler
+
+Stage classes live with their domain knowledge. The plan solver lowers each declared run once. Each later stage reads the
+experiment returned by the previous stage and adds its own result. The entire
+`pipelineDef` exists before planning starts; no step creates stages at runtime.
+`RoutedStageSolver` steps each compile-only algorithm one domain item at a time.
+The transient stage starts up to four independent simulations per async step
+by default with the built-in adapters. Injected runners default to one. The pipeline's
+`SolverContext.maxConcurrentRuns` can override either limit. The stage announces
+starts and accepts results in planning order. It counts every started invocation
+and publishes an immutable array when all items succeed. The stage is a
+`BaseSolver` with flat debugger rows.
+The single `routedStages` tuple supplies the debugger order, tests, artifact
+manifest and generated docs below.
+Regenerate with `bun scripts/document-routed-stages.ts`.
+
+<!-- routed-stages:start -->
+| # | Stage solver |
+|---|---|
+| 1 | TransientChannelSimulationPlanSolver |
+| 2 | CopperGeometryExtractionSolver |
+| 3 | TransmissionLineRlgcSolver |
+| 4 | ChannelNetlistSolver |
+| 5 | ChannelNetworkAssemblySolver |
+| 6 | ChannelTransientAnalysisSolver |
+
+```mermaid
+flowchart LR
+  s0["TransientChannelSimulationPlanSolver<br/>Attach one Experiment per declared run"]
+  s1["CopperGeometryExtractionSolver<br/>All planned channel simulations, one item per step"]
+  s2["TransmissionLineRlgcSolver<br/>All planned channel simulations, one item per step"]
+  s3["ChannelNetlistSolver<br/>Compile one IBIS model per step"]
+  s4["ChannelNetworkAssemblySolver<br/>All planned channel simulations, one item per step"]
+  s5["ChannelTransientAnalysisSolver<br/>Run a bounded batch per async step"]
+  board["Board"] --> s0
+  s0 -->|"Experiments"| s1
+  s1 -->|"Copper"| s2
+  s2 -->|"Rlgc"| s3
+  s3 -->|"Netlist"| s4
+  s4 -->|"Deck"| s5
+  s5 <-->|"await RunSolver"| engine["local native ngspice"]
+  s5 -->|"Capture"| output["Inspection and sealed artifact ledger"]
+```
 
 ```mermaid
 stateDiagram-v2
-  direction LR
-  [*] --> input
-  input --> admitted: admit
-  admitted --> declared: declare (build 3D copper model)
-  declared --> bound: bind
-  bound --> extracted: extract (mesh 3D copper, solve R, L, C)
-  extracted --> simulated: simulate
-  simulated --> observed: observe
-  observed --> sealed: seal
-  sealed --> [*]
-  input --> failed
-  admitted --> failed
-  declared --> failed
-  bound --> failed
-  extracted --> failed
-  simulated --> failed
-  observed --> failed
+  [*] --> TransientChannelSimulationPlanSolver
+  TransientChannelSimulationPlanSolver --> CopperGeometryExtractionSolver: all channel simulations completed
+  CopperGeometryExtractionSolver --> TransmissionLineRlgcSolver: all channel simulations completed
+  TransmissionLineRlgcSolver --> ChannelNetlistSolver: all channel simulations completed
+  ChannelNetlistSolver --> ChannelNetworkAssemblySolver: all channel simulations completed
+  ChannelNetworkAssemblySolver --> ChannelTransientAnalysisSolver: all channel simulations completed
+  ChannelTransientAnalysisSolver --> [*]: all channel simulations completed
+  TransientChannelSimulationPlanSolver --> failed: invalid channel simulation input, including undeclared aggressors
+  CopperGeometryExtractionSolver --> failed
+  TransmissionLineRlgcSolver --> failed
+  ChannelNetlistSolver --> failed
+  ChannelNetworkAssemblySolver --> failed
+  ChannelTransientAnalysisSolver --> failed: first planned error, cancel later runs
   failed --> [*]
-  note right of bound
-    validation line: runSolver unreachable
-    before here (PureContext, Omit<..., 'runSolver'>)
-  end note
+```
+<!-- routed-stages:end -->
+
+`TransmissionLineRlgcSolver` owns its geometry-keyed BEM cache; completed snapshots contain
+numeric coefficients without Maps or frequency callbacks. `routedSimulation`,
+its bulk `extractRoutes` loop and caller-owned field cache are deleted. Segmentation
+and ladder generators retain one canonical algorithm, also drained by existing
+numerical primitive callers. Network stepping creates one route run's cells;
+its final step assembles the coupled global matrices, oblique/via terms and deck.
+One BEM solve is atomic. Route-arc energies store the nonzero entries integrated
+from common slices across the R/L/skin/C/dielectric matrices. A non-dominant
+shunt can require a dense modal realization.
+
+Coupled series resistance uses a normalized reciprocal multiport. For
+`S = diag(sqrt(Rii))`, its auxiliary node voltages are `x = S I`, its
+unit-diagonal conductance matrix is `S^-1 R S^-1`, and opposite VCCS stamps
+enforce `V = R I`. This congruence preserves signed mutual resistance and
+passivity without dense inversion. Uncoupled rows use ordinary resistors.
+The former zero-volt sensors and series CCVS chains lost numerical accuracy
+at near-zero Foster voltages on large, weakly anchored neighbour networks.
+Replacing that realization deliberately changes routed deck bytes and their
+pins; field coefficients, loss poles, topology and solver tolerances stay fixed.
+
+Causal skin loss uses one coupled layer. Every Foster pole scales the
+same matrix, so `Z(s) = z(s) S`. Rows without mutual terms keep scalar R || L pole
+stages. Coupled rows share one normalized multiport: a series VCCS carries
+`I = x / sqrt(Sii)`, the auxiliary KCL is `sum_j Sn_ij u_j = V / sqrt(Sii)`, and a
+grounded unit Foster stage sequence gives `u = z(s) x`. The former per-pole multiports
+and `K` layers stacked nine copies of the coupling graph, which caused 8.9M LU fill
+on the DDR3 deck. Those auxiliary rows have no diagonal, so routed decks set
+`pivrel=0.1`. `klu_refactor` reuses the pivots chosen on the first transient
+iteration, and the default `1e-3` lets the first time point fail. The profiling that
+found this is in PR #84.
+
+The ladder uses one pole set for both skin and dielectric loss. The five-pole
+fit spans 20 MHz to 2.5 GHz. It covers edges whose doubled bandwidth estimate
+(`2 × 0.35 / fastest rise time`) is at most 2.5 GHz, switching IBIS patterns
+whose longest bit run estimates a half-cycle of at most 25 ns, and conductor
+skin crossovers of at most 25 MHz. Repeating patterns count runs across the
+pattern boundary. The existing nine-pole fit is used outside these bounds and
+for independent square-wave sources. Both sets have positive Foster branch
+weights and negative real poles. The dielectric correction uses the selected
+set so each fit matches the field capacitance at 1 GHz.
+
+Each dielectric relaxation pole for a diagonally dominant shunt uses one
+series RC branch per terminal. The resistor voltage is the terminal voltage
+filtered by `s / (s + rate)`. The branch carries the self current, and
+voltage-controlled current sources apply the signed mutual coefficients to
+the filtered voltages. In exact arithmetic the admittance is
+`rate * D * s / (s + rate)`. For coupled terminals, the deck writes the
+resistance and capacitance as expressions using a shared time constant and a
+diagonal conductance equal to the sum of the serialized coupling magnitudes
+and nonnegative ground conductance. This preserves diagonal dominance and
+the common time constant in the serialized model.
+
+Completed domain values are copied and frozen. Only the root folds the six stages'
+`Produced` artifacts into `ArtifactLedger`; runtime timings stay in `stats`.
+Original assumptions, coupling decisions, reference omissions, external ports,
+model provenance, node maps, via/oblique policies and deck evidence remain visible.
+
+The site's `Step` input starts at 0 for the initial board, then synchronizes to
+stages 1–6, matching table rows 01–06. Entering a number
+selects that retained stage until the next pipeline advance. Each flat stage
+retains its last completed channel simulation's domain solver and final drawing; selecting
+an earlier stage never recomputes it. Each domain solver draws its physical input
+before its first step. Stage wrappers construct that domain solver when the inputs are ready,
+and root transitions preview the incoming immutable input before the next step.
+Fields preview the first physical cross-section without solving coefficients.
+Pending transients show the board with probe marks and empty plot axes; curves
+appear only after complete samples arrive. Future stages whose inputs are
+incomplete draw the selected copper in neutral grey, and a problem with no planned
+channel simulations shows the whole board with one quiet line. Values outside 0–6 are clamped silently; clicking
+a table row also selects that stage. Selection lives in fixture component state.
+The page starts with this input and the debugger; local asset loading remains,
+while only blocking load, backend and solver errors appear inline.
+
+Every stage draws in board millimetres, y up, inside one fixed camera per problem
+(`routeView`): the selected copper and its endpoint parts (a large package only near
+the copper), plus a pane slot on the side that brings the camera nearest 1.6:1. Every
+stage and every failure shares that camera; failure reasons are written in the pane.
+Nets are coloured by electrical connectivity, one hue per net, and a differential
+channel's two legs are two shades of one hue. Channels, bit periods and pairs come from
+`simulation_pcb_driver_receiver_channel` records. Copper keeps its real width, and its layer is in the stroke: top solid, inner
+layers hollow, bottom dimmed. Each stage draws what it produced:
+
+| Stage | Board | Pane |
+|---|---|---|
+| Transient channel simulation plan | selected nets, drivers as dots, receivers as rings | each net's routed length, to scale |
+| Sections | sections in two tones of the net's hue, the route cut this step cased white, uncut copper grey | the same partition unrolled per net |
+| Fields | solved copper coloured by Z0, an amber cut at the slice on screen | that slice's stack at one mm scale, Z0 of selected conductors, coupling bands sized by k, the Z0 scale |
+| Channel netlist | compiled parts outlined, ▶ at drivers and ◁ at receivers along the trace | each net with its buffer glyphs |
+| Network | coupling bands between parallel sections (width grows with k), cell ticks, modelled vias | cells and coupling unrolled per net |
+| Transient | probe marks | an eye folded every two bit periods when the capture is long, else the window from the first activity; IBIS Vinl–Vinh of single-ended receivers as a band; above six far-end probes an envelope plus the worst curve; amber hatching while ngspice runs |
+
+Only Z0 values, axis ticks, strip names and lengths, and a failure reason are written;
+silkscreen text never reaches the picture. Every net, mark and curve carries its net
+label, so the site can link them on hover.
+
+`src/board/board-picture.ts` puts the real board under that drawing. `circuit-to-svg`
+renders a dimmed top view (soldermask, pads, silkscreen lines) of only the records
+near the camera, through a `viewport` equal to it. The overlay is graphics-debug's own
+SVG, cropped by `viewBox` to the camera frame it finds in that SVG, so objects outside
+the camera never move it. Both layers are letterboxed in the same box. The site
+stacks the two layers; ctrl/⌘ + wheel zooms 1–20× and dragging pans, and after a
+pause the visible region is re-rendered with labels at the same size. Hovering a
+labelled object dims the others and names it. Stage drawings are cached per solver
+state. Only the site, scripts and tests import the module, so `circuit-to-svg` stays a
+development dependency outside the library bundle. Display sampling caps object counts;
+numerical inputs and native samples remain complete.
+
+`ChannelTransientAnalysisSolver` awaits one `solver.invoke` call in `_stepAsync`. Its
+self-contained `.save` + `.tran` deck keeps KLU and Gear in native batch ngspice.
+Native batch emits ASCII raw vectors (`SPICE_ASCIIRAWFILE=1`). The reader converts
+each sample field directly into its declared vector. Diagnostics, finite
+samples, start and final simulated time are checked before publishing a capture.
+If a batch fails, the stage stops at the first error in planning order and signals
+cancellation to later runs. Built-in adapters honor the optional `RunSolver` abort
+signal. The native runner and middleware share a process queue with
+`max(1, min(4, availableParallelism() - 1))` slots when the middleware uses the
+built-in runner. An explicit `maxConcurrentRuns` gives an adapter or middleware
+its own queue. A browser disconnect withdraws queued work or terminates the
+active ngspice process. Each native run has an isolated workdir and sets
+`OMP_NUM_THREADS=1`. Large DDR3 transients remain
+unverified. Completion is candidate evidence without independent convergence
+qualification.
+
+Async stepping uses solver-utils PR #62 at `127f17012c7c391005254993864b26801f418249`
+through an integrity-locked pkg.pr.new URL. Switch to a release after #62 ships.
+
+```mermaid
+flowchart LR
+  subgraph planner["TransientChannelSimulationPlanSolver"]
+    packages["Validate IBIS package matrices"] --> prepare["Prepare channel and aggressor states"]
+    prepare --> traces["Identify extracted trace contacts"]
+    traces --> groups["Group ideal source contacts"]
+    groups --> paths["Map ordered driver-to-receiver paths"]
+  end
+  board["Circuit JSON and channel declarations"] --> planner
+  ibis["IBIS sources"] --> planner
+  planner --> geometry["CopperGeometryExtractionSolver"]
+  geometry --> transmissionLineRlgc["TransmissionLineRlgcSolver"]
+  planner -->|Scoped board, trace contacts, receiver paths, supplies, passives, reference, run controls and IBIS sources| netlist["ChannelNetlistSolver (internal)"]
+  netlist --> checks["Allocate nodes and check channel contacts and paths"]
+  checks --> spice["Compile one IBIS model per step"]
+  spice --> switching["Thin IBIS switching breakpoints"]
+  switching --> netlistOutput["Channel netlist and IBIS assembly"]
+  geometry --> network["ChannelNetworkAssemblySolver"]
+  transmissionLineRlgc --> network
+  netlistOutput --> network
+  network --> deck["SPICE deck"]
+  deck --> transient["ChannelTransientAnalysisSolver · bounded batch"]
+  transient --> capture["Raw-vector captures in planning order"]
+  planner --> manifest["Transient channel simulation plan manifest"]
 ```
 
-**The pipeline is a typed fold over stage values** (`src/pipeline/{state,stages,run}.ts`). `PipelineState` is a discriminated union `input → admitted → declared → bound → extracted → simulated → observed → sealed`. `STAGES: Chain<typeof stages>` fails to compile if a stage is missing, duplicated or out of order. Before `bound`, a stage receives `PureContext` and the state holds `Omit<PipelineOptions,'runSolver'>`; `run.ts` is the only holder of `runSolver`. "Validate everything before spending solver work" is a compile-time fact, not a reviewed convention.
+```mermaid
+stateDiagram-v2
+  [*] --> Ready
+  Ready --> Planned: TransientChannelSimulationPlanSolver
+  Planned --> GeometryReady: CopperGeometryExtractionSolver
+  GeometryReady --> FieldsReady: TransmissionLineRlgcSolver
+  Planned --> NetlistReady: compile the only model and publish in one step
+  Planned --> CompilingModels: initialize a multi-model netlist and compile its first model
+  CompilingModels --> CompilingModels: compile the next IBIS model
+  CompilingModels --> NetlistReady: compile the final model and publish the netlist and IBIS assembly
+  Planned --> Failed: invalid experiment or IBIS sources, missing contacts or reference, unsupported route or soldermask, or model 0 conversion failed
+  CompilingModels --> Failed: IBIS conversion failed
+  GeometryReady --> Failed: invalid cross-section geometry or material options
+  Ready --> Failed: invalid input, conflicting IBIS model selections, invalid package matrices or undeclared aggressors
+  FieldsReady --> NetworkReady: channel netlist and copper geometry available
+  NetlistReady --> NetworkReady: routed RLGC matrices and copper geometry available
+  NetworkReady --> DeckReady: ChannelNetworkAssemblySolver
+  NetworkReady --> Failed: invalid network inputs
+  DeckReady --> CaptureReady: ChannelTransientAnalysisSolver completes ngspice and reads the raw vectors
+  DeckReady --> Failed: first planned run or capture error cancels later runs
+  CaptureReady --> [*]
+  Failed --> [*]
+```
 
-**Artifact ownership.** Domain modules return `Produced<T> = { value, artifacts }` written through an owner-stamped `ArtifactScope`. The pipeline's `ArtifactLedger` is the only writer of the output `FileMap`; a second write to a path fails `artifact_collision`; `seal()` sorts keys (determinism). Report reads files only through paths the result names; a missing one fails `report_missing_artifact` instead of rendering `undefined`.
+## 2D RLGC calculation
 
-**Error model.** One `Diagnostic` class (`domain`, `code`, `subjects`, `artifacts`, `hint`). Each module declares its codes once with `diagnostics('<dir>', [...] as const)`; codes may be shared across modules. `check-modules` generates the `DiagnosticCode` union from those tuples, and a compat test pins the set to today's raised codes. `fail` stays private to each module. Brands encode admitted states: `Board`, `SafeId`, `ArtifactPath`, `AdmittedBuffers`, `BoundExperiments`; `GeometryCell` is a union over `kind`.
+The internal `calculateRlgc` function in `src/rlgc/` calculates the per-unit-length matrices in input conductor order.
+Capacitance (with dielectrics and in vacuum) is in F/m, external inductance is in H/m and DC resistance is in Ω/m.
+For frequency `f` in Hz, multiply the dielectric loss coefficient (F/m) by `2πf` for conductance in S/m.
+Multiply the skin resistance coefficient (Ω/m/√Hz) by `√f` for the high-frequency skin contribution in Ω/m.
+The calculation also returns the conductor-only skin coefficient, obtained with fixed reference planes.
 
-## Verification
+Interfaces in a half-space extend by the requested number of cross-section spans. Between two reference planes, padding is measured in the lateral field decay length (plane spacing divided by π). Each shielded region is limited to 3072 boundary panels before dense matrix allocation.
 
-No TLA+. Nothing in this library is concurrent: stages run in order, experiments run one at a time, and no state is shared. TLA+ earns its cost on interleavings, and there are none. During the earlier pass the specs mostly restated their own guards, and a mutant that silently dropped eye windows passed the Observation spec. Each rule now lives in the cheapest tool that actually catches it being broken.
+```mermaid
+flowchart LR
+  crossSection["Cross-section geometry"] --> panels["Plan and build boundary panels"]
+  panels --> fields["Calculate electrostatic fields and loss coefficients"]
+  fields --> matrices["Check reciprocity and passivity"]
+  matrices --> coefficients["Per-unit-length matrices"]
+```
 
-| What must hold | Enforced by |
-|---|---|
-| Stage order; no solver before validation; admitted-before-use | Types: `Chain<>`, `PureContext`, brands |
-| Module fences: no unowned code, index-only imports, acyclic, `node:*` only in adapters | `check-modules` S1–S6 (from the filesystem and import graph) |
-| Every module tested; every declared code raised by some test | `check-modules` M2–M3 |
-| Single writer, sealed is final, sorted output | `tests/kernel/index.test.ts` |
-| Temp dir always removed; timeout kills; only requested outputs read | `tests/adapters/native-solver.test.ts`: fault injection at each step |
-| Geometry, meshing, extraction numerics (#44 #46 #49 #53 #54) | `fast-check` properties vs exact oracle; metamorphic tests (translate, mirror, mesh halving converges); existing `scripts/verification` audits |
-| Eye folding keeps every complete window | Oracle: brute-force window enumeration vs closed-form fold |
-| DDR status rule | Exhaustive decision-table test (small finite input space) |
-| Public API, codes, artifact paths, byte determinism | `tests/compat/`: export snapshot, code-set equality, path snapshot, golden bytes on canned fixtures run twice |
-| Real solver behaviour | Existing `test:native` suite (optional, env-gated) |
+```mermaid
+stateDiagram-v2
+  [*] --> CrossSectionReady
+  CrossSectionReady --> Meshed: valid geometry and panel budget
+  CrossSectionReady --> CalculationFailed: invalid geometry, options or panel budget
+  Meshed --> CoefficientsReady: finite, reciprocal and passive matrices
+  Meshed --> CalculationFailed: singular, nonfinite, nonreciprocal or nonpassive matrices
+  CoefficientsReady --> [*]
+  CalculationFailed --> [*]
+```
 
-## Synthesis decision
+The native adapter waits for the executable to exit. The legacy caller-specified timeout and its dedicated diagnostic were removed. IBIS source validation continues to check paths and reject non-IBIS data. The previous byte-size limit was removed.
 
-Base: candidate A (domain-owned modules, typed stage chain). Taken from candidate B: derive spec↔code agreement from the source rather than from lists (now applied to code sets and module tests). Rejected from B: the content-addressed result cache (conflicts with "no cached result replaces native physics", and a forgotten version bump means stale extraction); the five-package workspace (the `exports` map plus S2 already fence internals); the generic DAG engine (seven stages and one fan-out fit a typed fold). A counter-review then fixed three blockers: `runSolver` reachable before validation, meshing put in `board`, and invented or renamed error codes. TLA+ was removed after review (see Verification).
+### Cosmos development backend
 
-## Tradeoffs accepted
+`vite.config.ts` installs `createSolverMiddleware` in Cosmos's Vite renderer.
+The Cosmos UI listens on 127.0.0.1:5000; the renderer and API listen on
+127.0.0.1:5050. The plugin's config hook overrides Cosmos 6's inline wildcard
+host. The renderer URL is explicitly IPv4 loopback, matching the API's Host and
+Origin checks. `createHttpSolver` is a browser-safe adapter inside `adapters`;
+it adds no Node imports to the fixture graph.
 
-- We accept no formal model of the pipeline protocol, in exchange for no JVM in CI and no spec-drift machinery. The protocol rules are enforced by types instead, and those are checked on every compile.
-- We accept `simulation` importing `observation` types, in exchange for `observation` staying a leaf with no imports.
-- We accept that the public `Modeling` is an intersection of slices each domain owns, in exchange for no caller churn.
-- We accept writing oracle tests per domain module, in exchange for catching the numeric bug classes the open issues actually report.
+```mermaid
+stateDiagram-v2
+  [*] --> validate: POST /api/run-solver
+  validate --> rejected: invalid JSON / solver / paths / flags / origin
+  validate --> queued: accepted request
+  queued --> running: a solver slot is available
+  running --> completed: result and output files
+  running --> failed: native error
+  completed --> [*]: release slot and clean temp directory
+  failed --> [*]: release slot and clean temp directory
+  rejected --> [*]
+```
 
-## Alternatives considered
-
-- **Stage-per-module layout** (`stages/01-admit.ts` with a shared context): temporal decomposition. The geometry and modeling invariants would be spread across stages. Rejected on interface depth.
-- **Package-fenced dataflow graph** (candidate B): a deeper engine, but it adds a cache the README forbids and four internal packages to maintain.
-- **TLA+ for every module, with trace validation**: built and model-checked, then removed. Most specs restated guards, the trace mapping was computed by the code under test, and it needed a JVM toolchain. It caught nothing the types and oracles don't.
-
-## Open questions and risks
-
-- DDR: today a strobe-gate failure turns the overall status into `not-evaluated`. Is that intended, or should a violation always win? The decision-table test will pin whichever behaviour you choose.
-- PR #22 adds FastHenry retries. Should `solver.invoke` allow N retries with each attempt's logs recorded, or should a retry stay a caller concern?
-- `RoutedCopperMm` must match today's `routedCopper` JSON exactly. Its shape needs to be copied from `copper.ts` before board moves.
-
-## Staged migration (open PRs keep landing)
-
-1. Add `kernel/diagnostic` with the typed `Diagnostic`, and re-export it from the old paths. No moves.
-2. Break the three import cycles.
-3. Land `check-modules` + `tests/compat/` with every module in `tools/exemptions.json` (30-day expiry).
-4. Merge or rebase the meshing PRs (#45, #47, #4) **before** `copper.ts` is split.
-5. Move one module per PR, leaves first: kernel → solver → observation → ddr → buffers → board → extraction → simulation → report → pipeline → adapters. Each PR removes its own exemption and adds its tests.
-6. Delete the re-export shims, and move `legacy/` and the tsx helpers to `tests/support/`.
-
-## Next implementation step
-
-Write `tests/compat/` (export snapshot, code set, artifact-path snapshot, golden bytes) against today's `main`. That suite becomes the safety net for every later move.
+Version probes share the queue with simulations. Middleware with an injected
+runner or probe uses its own queue to admit requests and probes. The request cannot
+override tools or cwd. Local asset reads
+are limited to the four known example IBIS filenames under `IBIS_MODEL_DIR`
+and the AM3352 DDR3 sample board. `SI_DDR3_BOARD` selects an override at startup.
+The backend resolves asset paths and reads the files at runtime.

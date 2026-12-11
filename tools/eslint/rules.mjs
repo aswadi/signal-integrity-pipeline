@@ -1,19 +1,23 @@
 // House lint rules that ESLint and its plugins do not ship. Wired up in eslint.config.mjs.
-import { existsSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { existsSync } from "node:fs"
+import { basename, join, relative, sep } from "node:path"
 
 const MAX_LINES = 500
+const SNAPSHOT_DIRECTORY_SUFFIX = "-snapshots"
 
 /** Warns when a TypeScript file is longer than MAX_LINES lines. */
 const maxFileLines = {
   meta: {
-    type: 'suggestion',
-    docs: { description: `Warn when a TypeScript file is longer than ${MAX_LINES} lines` },
+    type: "suggestion",
+    docs: {
+      description: `Warn when a TypeScript file is longer than ${MAX_LINES} lines`,
+    },
     schema: [],
     messages: {
-      tooLong: 'This file has {{lines}} lines (limit {{max}}). Split it into smaller files. ' +
-        'If it is important to keep it as one file, add this line at the top with the reason: ' +
-        '/* eslint-disable local/max-file-lines -- <why this file stays whole> */',
+      tooLong:
+        "This file has {{lines}} lines (limit {{max}}). Split it into smaller files. " +
+        "If it is important to keep it as one file, add this line at the top with the reason: " +
+        "/* eslint-disable local/max-file-lines -- <why this file stays whole> */",
     },
   },
   create(context) {
@@ -21,48 +25,70 @@ const maxFileLines = {
       Program(node) {
         const all = context.sourceCode.lines
         // A final newline leaves an empty last entry; it is not a line of the file.
-        const lines = all.at(-1) === '' ? all.length - 1 : all.length
-        if (lines > MAX_LINES) context.report({ node, loc: { line: 1, column: 0 }, messageId: 'tooLong', data: { lines, max: MAX_LINES } })
+        const lines = all.at(-1) === "" ? all.length - 1 : all.length
+        if (lines > MAX_LINES)
+          context.report({
+            node,
+            loc: { line: 1, column: 0 },
+            messageId: "tooLong",
+            data: { lines, max: MAX_LINES },
+          })
       },
     }
   },
 }
 
 // Test folders that check the package or the tooling as a whole, not one source file.
-const CROSS_CUTTING = ['tests/compat/', 'tests/tooling/', 'tests/support/']
+const CROSS_CUTTING = ["tests/compat/", "tests/tooling/", "tests/support/"]
 
-/**
- * Each test file is named after the one source file it tests:
- * tests/<module>/<path>.test.<ext> tests src/<module>/<path>.ts (or src/<module>/<path>/index.ts).
- * Because names are unique, every source file then has at most one test file.
- */
+/** Matches direct test files and behaviour directories to their source files. */
 const testFileMatchesSource = {
   meta: {
-    type: 'suggestion',
-    docs: { description: 'A test file is named after the single source file it tests' },
+    type: "suggestion",
+    docs: {
+      description: "A test file maps to the source file it tests",
+    },
     schema: [],
     messages: {
-      noSource: "{{test}} does not match a source file. Name it after the file it tests: '{{expected}}' should exist (or '{{expectedIndex}}').",
-      duplicate: '{{source}} already has a test file ({{other}}). Keep one test file per source file.',
+      noSource: "{{test}} does not match a source file. Expected {{paths}}.",
     },
   },
+  /** @returns {import('eslint').Rule.RuleListener} */
   create(context) {
     const root = context.cwd
-    const test = relative(root, context.filename).split(sep).join('/')
-    const match = /^tests\/(.+)\.test\.(?:ts|tsx|mjs)$/.exec(test)
-    if (!match || CROSS_CUTTING.some(dir => test.startsWith(dir))) return {}
-    const base = match[1]
-    const expected = `src/${base}.ts`
-    const expectedIndex = `src/${base}/index.ts`
+    const test = relative(root, context.filename).split(sep).join("/")
+    if (
+      !test.startsWith("tests/") ||
+      CROSS_CUTTING.some((dir) => test.startsWith(dir))
+    )
+      return {}
+    const suffix = [".test.ts", ".test.tsx", ".test.mjs"].find((ext) =>
+      test.endsWith(ext),
+    )
+    if (!suffix) return {}
+    const base = test.slice("tests/".length, -suffix.length)
+    if (
+      !base ||
+      ["\n", "\r", "\u2028", "\u2029"].some((char) => base.includes(char))
+    )
+      return {}
+    const paths = [`src/${base}.ts`, `src/${base}/index.ts`]
+    const separator = base.lastIndexOf("/")
+    if (suffix !== ".test.mjs" && base.indexOf("/") < separator) {
+      let parent = base.slice(0, separator)
+      if (parent.endsWith(SNAPSHOT_DIRECTORY_SUFFIX))
+        parent = parent.slice(0, -SNAPSHOT_DIRECTORY_SUFFIX.length)
+      paths.push(`src/${parent}.ts`, `src/${parent}/index.ts`)
+    }
+    if (paths.some((path) => existsSync(join(root, path)))) return {}
     return {
       Program(node) {
-        const loc = { line: 1, column: 0 }
-        if (!existsSync(join(root, expected)) && !existsSync(join(root, expectedIndex))) {
-          context.report({ node, loc, messageId: 'noSource', data: { test, expected, expectedIndex } })
-          return
-        }
-        const siblings = ['ts', 'tsx', 'mjs'].map(ext => `tests/${base}.test.${ext}`).filter(f => f !== test && existsSync(join(root, f)))
-        if (siblings.length) context.report({ node, loc, messageId: 'duplicate', data: { source: expected, other: siblings.join(', ') } })
+        context.report({
+          node,
+          loc: { line: 1, column: 0 },
+          messageId: "noSource",
+          data: { test, paths: paths.join(" or ") },
+        })
       },
     }
   },
@@ -71,28 +97,42 @@ const testFileMatchesSource = {
 /** The nodes that count as "a function" for the signature rule: anything with its own name. */
 function namedFunction(node) {
   const parent = node.parent
-  if (node.type === 'FunctionDeclaration') return node.id ? node.id.name : 'default export'
-  if (parent.type === 'VariableDeclarator' && parent.init === node && parent.id.type === 'Identifier') return parent.id.name
-  if (parent.type === 'MethodDefinition' && parent.value === node) return parent.key.name ?? 'method'
-  if (parent.type === 'PropertyDefinition' && parent.value === node) return parent.key.name ?? 'property'
+  if (node.type === "FunctionDeclaration")
+    return node.id ? node.id.name : "default export"
+  if (
+    parent.type === "VariableDeclarator" &&
+    parent.init === node &&
+    parent.id.type === "Identifier"
+  ) {
+    return parent.id.name
+  }
+  if (parent.type === "MethodDefinition" && parent.value === node)
+    return parent.key.name ?? "method"
+  if (parent.type === "PropertyDefinition" && parent.value === node)
+    return parent.key.name ?? "property"
   return undefined
 }
 
 /** True when a parameter carries its own type annotation (`x: T`, `x: T = d`, `...xs: T[]`, `{a}: T`). */
 function paramTyped(param) {
-  if (param.type === 'TSParameterProperty') return paramTyped(param.parameter)
-  if (param.type === 'AssignmentPattern') return Boolean(param.left.typeAnnotation)
+  if (param.type === "TSParameterProperty") return paramTyped(param.parameter)
+  if (param.type === "AssignmentPattern")
+    return Boolean(param.left.typeAnnotation)
   return Boolean(param.typeAnnotation)
 }
 
 /** Named functions spell out every parameter type and the return type in the signature. */
 const typedSignature = {
   meta: {
-    type: 'problem',
-    docs: { description: 'Named functions declare parameter and return types in their signature' },
+    type: "problem",
+    docs: {
+      description:
+        "Named functions declare parameter and return types in their signature",
+    },
     schema: [],
     messages: {
-      param: "Function '{{name}}': give parameter {{index}} a type in the signature.",
+      param:
+        "Function '{{name}}': give parameter {{index}} a type in the signature.",
       returns: "Function '{{name}}': declare the return type in the signature.",
     },
   },
@@ -101,17 +141,206 @@ const typedSignature = {
       const name = namedFunction(node)
       if (name === undefined) return
       node.params.forEach((param, i) => {
-        if (!paramTyped(param)) context.report({ node: param, messageId: 'param', data: { name, index: i + 1 } })
+        if (!paramTyped(param))
+          context.report({
+            node: param,
+            messageId: "param",
+            data: { name, index: i + 1 },
+          })
       })
       const parent = node.parent
-      const noReturnType = parent.type === 'MethodDefinition' && (parent.kind === 'constructor' || parent.kind === 'set')
-      if (!noReturnType && !node.returnType) context.report({ node: node.id ?? node, messageId: 'returns', data: { name } })
+      const noReturnType =
+        parent.type === "MethodDefinition" &&
+        (parent.kind === "constructor" || parent.kind === "set")
+      if (!noReturnType && !node.returnType)
+        context.report({
+          node: node.id ?? node,
+          messageId: "returns",
+          data: { name },
+        })
     }
-    return { FunctionDeclaration: check, FunctionExpression: check, ArrowFunctionExpression: check }
+    return {
+      FunctionDeclaration: check,
+      FunctionExpression: check,
+      ArrowFunctionExpression: check,
+    }
+  },
+}
+
+/** This syntax defines a callable in the enclosing scope. */
+const CALLABLE_DECLARATIONS = new Set([
+  "ClassDeclaration",
+  "FunctionDeclaration",
+  "TSDeclareFunction",
+])
+
+/** These expressions define a callable as a value. */
+const CALLABLE_EXPRESSIONS = new Set([
+  "ArrowFunctionExpression",
+  "ClassExpression",
+  "FunctionExpression",
+])
+
+/** TypeScript expression wrappers leave the underlying callable intact. */
+const EXPRESSION_WRAPPERS = new Set([
+  "TSAsExpression",
+  "TSInstantiationExpression",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion",
+])
+
+/** Finds the expression inside any TypeScript-only wrappers. */
+function unwrapExpression(node) {
+  while (node && EXPRESSION_WRAPPERS.has(node.type)) node = node.expression
+  return node
+}
+
+/** Returns the local identifiers defined with callable syntax by a declaration. */
+function callableBindings(declaration) {
+  if (declaration.type === "VariableDeclaration")
+    return declaration.declarations
+      .filter(
+        ({ id, init }) =>
+          id.type === "Identifier" &&
+          CALLABLE_EXPRESSIONS.has(unwrapExpression(init)?.type),
+      )
+      .map(({ id }) => id)
+  if (CALLABLE_DECLARATIONS.has(declaration.type) && declaration.id)
+    return [declaration.id]
+  return []
+}
+
+/** Returns the names of imported bindings that a barrel may re-export. */
+function importedBindings(body) {
+  return new Set(
+    body.flatMap((statement) =>
+      statement.type === "ImportDeclaration"
+        ? statement.specifiers.map(({ local }) => local.name)
+        : [],
+    ),
+  )
+}
+
+/** Returns local bindings that an index forwards to its consumers. */
+function forwardedBindings(body) {
+  return new Set(
+    body.flatMap((statement) => {
+      if (statement.type === "ExportNamedDeclaration" && !statement.source)
+        return statement.specifiers.map(({ local }) => local.name)
+      if (
+        statement.type === "ExportDefaultDeclaration" &&
+        statement.declaration.type === "Identifier"
+      )
+        return [statement.declaration.name]
+      return []
+    }),
+  )
+}
+
+/** An index may forward exports directly or through an imported binding. */
+function isBarrelStatement({ statement, imported, forwarded }) {
+  if (statement.type === "ImportDeclaration")
+    return (
+      statement.specifiers.length > 0 &&
+      statement.specifiers.every(({ local }) => forwarded.has(local.name))
+    )
+  if (statement.type === "ExportAllDeclaration") return true
+  if (statement.type === "ExportDefaultDeclaration")
+    return (
+      statement.declaration.type === "Identifier" &&
+      imported.has(statement.declaration.name)
+    )
+  return (
+    statement.type === "ExportNamedDeclaration" &&
+    !statement.declaration &&
+    (statement.source ||
+      statement.specifiers.every(({ local }) => imported.has(local.name)))
+  )
+}
+
+/** Resolves value exports to local callables and counts each binding once. */
+function exportedCallables(body) {
+  const definitions = new Map(
+    body
+      .flatMap((statement) =>
+        callableBindings(statement.declaration ?? statement),
+      )
+      .map((id) => [id.name, id]),
+  )
+  const exported = new Set()
+  for (const statement of body) {
+    if (statement.type === "ExportNamedDeclaration") {
+      if (statement.source || statement.exportKind === "type") continue
+      const ids = statement.declaration
+        ? callableBindings(statement.declaration)
+        : statement.specifiers
+            .filter(({ exportKind }) => exportKind !== "type")
+            .map(({ local }) => local)
+      for (const { name } of ids) {
+        const definition = definitions.get(name)
+        if (definition) exported.add(definition)
+      }
+    }
+    if (
+      statement.type === "ExportDefaultDeclaration" ||
+      statement.type === "TSExportAssignment"
+    ) {
+      const value = unwrapExpression(
+        statement.declaration ?? statement.expression,
+      )
+      const [binding] = callableBindings(value)
+      const definition = definitions.get(binding?.name ?? value.name)
+      if (definition) exported.add(definition)
+      else if (
+        CALLABLE_DECLARATIONS.has(value.type) ||
+        CALLABLE_EXPRESSIONS.has(value.type)
+      )
+        exported.add(value)
+    }
+  }
+  return [...exported].sort((a, b) => a.range[0] - b.range[0])
+}
+
+/** Implementation files own at most one exported callable; indices forward exports. */
+const oneExportPerFile = {
+  meta: {
+    type: "suggestion",
+    docs: {
+      description:
+        "Allow one exported callable per file and only re-exports in indices",
+    },
+    schema: [],
+    messages: {
+      extraCallable: "Move this exported callable to its own file.",
+      barrelOnly: "An index.ts barrel may only re-export from other files.",
+    },
+  },
+  create(context) {
+    return {
+      Program({ body }) {
+        if (basename(context.filename) === "index.ts") {
+          const imported = importedBindings(body)
+          const forwarded = forwardedBindings(body)
+          for (const statement of body) {
+            if (!isBarrelStatement({ statement, imported, forwarded }))
+              context.report({ node: statement, messageId: "barrelOnly" })
+          }
+          return
+        }
+        for (const node of exportedCallables(body).slice(1))
+          context.report({ node, messageId: "extraCallable" })
+      },
+    }
   },
 }
 
 export default {
-  meta: { name: 'local' },
-  rules: { 'max-file-lines': maxFileLines, 'test-file-matches-source': testFileMatchesSource, 'typed-signature': typedSignature },
+  meta: { name: "local" },
+  rules: {
+    "max-file-lines": maxFileLines,
+    "one-export-per-file": oneExportPerFile,
+    "test-file-matches-source": testFileMatchesSource,
+    "typed-signature": typedSignature,
+  },
 }

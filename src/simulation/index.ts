@@ -1,22 +1,61 @@
 /**
- * simulation — experiments as declared on the board, and running them in ngspice.
- * Owns: SimulationPlan declaration from simulation_* records (timing, probes, stimuli, pin
- * states, eye requests), electrical node mapping + ideal sources/passives, the converter run
- * definition per model, probe-scope validation, the experiment netlist, ngspice diagnostics,
- * waveform coverage checks, and simulation_transient_voltage_graph result records.
- * Order (today's runPipeline): generalDeclarations -> electricalSources -> safeSimulationPlans
- * -> [buffers compile with modelRunDefinition] -> bindExperiments -> [extraction] -> runExperiment per plan.
- * Artifacts: electrical-node-map.json, experiments/<id>/{experiment.json, <model>.lib, simulation.cir,
- * ngspice.*, waveform.dat, waveform.csv, waveform.json}.
- * Imports: kernel, solver, board, extraction, observation, buffers (types).
- * (Was: declarations.ts, general-spice.ts, stimulus.ts, ngspice part of general-pipeline.ts.)
+ * simulation — experiments as declared on the board, the routed deck, and running it in ngspice.
+ * Owns: Experiment declarations from simulation_* records (timing, probes, stimuli, pin
+ * states), electrical node mapping + ideal sources/passives, the converter run definition per
+ * model, the channel netlist (ChannelNetlistSolver), the routed ladder/network deck
+ * (ChannelNetworkAssemblySolver), and the live transient (ChannelTransientAnalysisSolver).
+ * Artifacts: electrical-node-map.json, simulation.cir, evidence.json and the transient capture.
+ * Imports: kernel, solver, board, extraction, observation, buffers.
  */
+
+export { branchSaves } from "./branch-saves"
+export { ChannelNetlistSolver } from "./channel-netlist"
+export { ChannelNetworkAssemblySolver } from "./channel-network-assembly"
+export { ChannelTransientAnalysisSolver } from "./channel-transient-analysis"
+export { buildConnectionGraph } from "./connections/build-connection-graph"
+export { findConnectionPath } from "./connections/find-connection-path"
+/** @internal */
+export { findReceiverPath } from "./connections/find-receiver-path"
+/** @internal */
+export { numberCircuitNodes } from "./connections/number-circuit-nodes"
+/** @internal */
+export type { ReceiverGraphs } from "./connections/receiver-graphs"
+/** @internal */
+export { validateRoutedNodes } from "./connections/validate-routed-nodes"
+export { generalDeclarations } from "./declarations"
+export { electricalSources } from "./netlist"
+export { modelRunDefinition } from "./netlist/model-run-definition"
+export { namespaceSpice } from "./netlist/namespace-spice"
+export { voltageSourceTerminals } from "./netlist/voltage-source-terminals"
+/** @internal */
+export { buildReceiverGraphs } from "./receiver-paths"
+export { type RouteLadder, routeLadder } from "./route-ladder"
+export { routeOblique } from "./route-oblique"
+export { type RouteTransitions, routeTransitions } from "./route-transitions"
+export { routedControl } from "./routed-control"
+/** @internal */
+export { circuitNodes } from "./routed-nodes"
+/** @internal */
+export { collectSignalRailIds, type SignalRailIds } from "./signal-rails"
+export { transmittedBits } from "./stimulus"
+export { barrelCapacitance } from "./transitions/barrel-capacitance"
+export { barrelInductance } from "./transitions/barrel-inductance"
+export { terminalInductance } from "./transitions/terminal-inductance"
 export type {
-  SimulationModeling, CircuitNodes, PipelineIbisModel, VoltageProbePlan, EyePlan, SimulationPlan, SafeEyePlan, SafeSimulationPlan,
-  Declarations, ElectricalModel, CompiledModel, ExperimentModel, ElectricalSources, SimulationSpiceOptions,
-  Experiments, BoundExperiments, ExperimentRun, ExperimentResult,
-} from './types'
-export { circuitNodes, generalDeclarations, modelRunDefinition } from './declarations'
-export { namespaceSpice, electricalSources, simulationSpiceOptions, generalSimulationSpice, validateProbeScope } from './netlist'
-export { safeSimulationPlans, electricalNodeMap, bindExperiments, runExperiment, simulationResultCircuitJson, experimentResult } from './run'
-export { transmittedBits } from './stimulus'
+  CircuitNodes,
+  Declarations,
+  ElectricalSources,
+  PipelineIbisModel,
+} from "./types"
+
+export {
+  type ReceiverThreshold,
+  receiverThreshold,
+} from "./waveform/receiver-threshold"
+export { roundStep } from "./waveform/round-step"
+export { roundTicks } from "./waveform/round-ticks"
+export {
+  routeWaveformDrawing,
+  type WaveformProbe,
+  type WaveformState,
+} from "./waveform-visual"

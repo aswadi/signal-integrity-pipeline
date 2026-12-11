@@ -1,0 +1,246 @@
+import type { PipelineStep } from "@tscircuit/solver-utils"
+import {
+  BasePipelineSolver,
+  type BaseSolver,
+  definePipelineStep,
+} from "@tscircuit/solver-utils"
+import type { GraphicsObject } from "graphics-debug"
+import {
+  CopperGeometryExtractionStage,
+  getBoardBounds,
+  routeBoardDrawing,
+  routeLengths,
+  routeStrip,
+  routeText,
+  routeTones,
+  routeView,
+  withRouteDrawing,
+} from "../board"
+import {
+  type Artifact,
+  ArtifactLedger,
+  type FileMap,
+  rootScope,
+  snapshot,
+} from "../kernel"
+import type { Board, Capture, Deck, Experiment } from "../model"
+import { TransmissionLineRlgcSolver } from "../rlgc"
+import {
+  ChannelNetlistSolver,
+  ChannelNetworkAssemblySolver,
+} from "../simulation"
+import type { SolverContext } from "../solver"
+import { captureBoard } from "./plan/capture-board"
+import { routedStage } from "./routed-stage"
+import type { RoutedStageSolver } from "./routed-stage-solver"
+import { RoutedTransientStage } from "./routed-transient-stage"
+import { TransientChannelSimulationPlanSolver } from "./transient-channel-simulation-plan"
+
+/** All six rows exist before the first step and publish their results in planning order. */
+export const routedStages = [
+  definePipelineStep(
+    "TransientChannelSimulationPlanSolver",
+    TransientChannelSimulationPlanSolver,
+    (pipeline: RoutedPipelineSolver) => [pipeline.inputProblem],
+  ),
+  definePipelineStep(
+    "CopperGeometryExtractionSolver",
+    routedStage(CopperGeometryExtractionStage),
+    (pipeline: RoutedPipelineSolver) => [
+      {
+        experiments: pipeline.experimentsAfter(
+          "TransientChannelSimulationPlanSolver",
+        ),
+      },
+    ],
+  ),
+  definePipelineStep(
+    "TransmissionLineRlgcSolver",
+    routedStage(TransmissionLineRlgcSolver),
+    (pipeline: RoutedPipelineSolver) => [
+      {
+        experiments: pipeline.experimentsAfter(
+          "CopperGeometryExtractionSolver",
+        ),
+      },
+    ],
+  ),
+  definePipelineStep(
+    "ChannelNetlistSolver",
+    routedStage(ChannelNetlistSolver),
+    (pipeline: RoutedPipelineSolver) => [
+      { experiments: pipeline.experimentsAfter("TransmissionLineRlgcSolver") },
+    ],
+  ),
+  definePipelineStep(
+    "ChannelNetworkAssemblySolver",
+    routedStage(ChannelNetworkAssemblySolver),
+    (pipeline: RoutedPipelineSolver) => [
+      { experiments: pipeline.experimentsAfter("ChannelNetlistSolver") },
+    ],
+  ),
+  definePipelineStep(
+    "ChannelTransientAnalysisSolver",
+    RoutedTransientStage,
+    (pipeline: RoutedPipelineSolver) => [
+      {
+        experiments: pipeline.experimentsAfter("ChannelNetworkAssemblySolver"),
+        context: pipeline.context,
+      },
+    ],
+  ),
+] as const satisfies readonly PipelineStep<BaseSolver>[]
+
+/** A routed channel simulation’s compiled network and transient capture. */
+export interface RoutedChannelSimulationView {
+  readonly id: Experiment["id"]
+  readonly name: string
+  readonly compiled: Deck
+  readonly capture: Capture
+}
+/** Completed channel simulation results and files from every routed stage. */
+export interface RoutedInspection {
+  readonly kind: "routed-inspection"
+  readonly channelSimulations: readonly RoutedChannelSimulationView[]
+  readonly files: Readonly<FileMap>
+}
+
+/** A single static pipeline, from admission through live transients. */
+export class RoutedPipelineSolver extends BasePipelineSolver<Board> {
+  override MAX_ITERATIONS = Infinity
+  override pipelineDef: PipelineStep<BaseSolver>[] = [...routedStages]
+  private output?: RoutedInspection
+  readonly context: SolverContext
+  /** Preserve exact model bytes while keeping runtime capabilities outside immutable input. */
+  constructor({ input, context }: { input: Board; context: SolverContext }) {
+    super(captureBoard(input))
+    this.context = context
+  }
+  /** Read the experiment records from any completed stage in declaration order. */
+  experimentsAfter(name: string): readonly Experiment[] {
+    if (name === "TransientChannelSimulationPlanSolver") {
+      const board = this.getStageOutput<Board>(name)
+      if (board?.experiments) return board.experiments
+    } else {
+      const experiments = this.getStageOutput<readonly Experiment[]>(name)
+      if (experiments) return experiments
+    }
+    throw new Error(`Incomplete stage ${name}`)
+  }
+  /** Read the files written by a completed stage. */
+  artifactsFrom(name: string): readonly Artifact[] {
+    const stage = this.getSolver<
+      TransientChannelSimulationPlanSolver | RoutedStageSolver
+    >(name)
+    if (!stage?.solved) throw new Error(`Incomplete stage ${name}`)
+    return stage.getArtifacts()
+  }
+  /** Project the completed experiments and seal the artifact ledger once. */
+  override getOutput(): RoutedInspection {
+    if (!this.solved) throw new Error("Routed pipeline is incomplete")
+    if (this.output) return this.output
+    const channelSimulations = this.experimentsAfter(
+      "ChannelTransientAnalysisSolver",
+    ).map(({ id, name, deck, capture }): RoutedChannelSimulationView => {
+      if (!deck) throw new Error(`Experiment ${id} is missing deck`)
+      if (!capture) throw new Error(`Experiment ${id} is missing capture`)
+      return { id, name, compiled: deck, capture }
+    })
+    const artifacts = this.pipelineDef.flatMap(({ solverName }) =>
+      this.artifactsFrom(solverName),
+    )
+    const files = ArtifactLedger.empty()
+      .add([
+        ...artifacts,
+        rootScope("pipeline").json(
+          "stages.json",
+          routedStages.map(({ solverName }) => solverName),
+        ),
+      ])
+      .seal()
+    this.output = snapshot({
+      kind: "routed-inspection",
+      channelSimulations,
+      files,
+    })
+    return this.output
+  }
+  /** Exact source inputs plus the injected execution capability. */
+  override getConstructorParams(): ConstructorParameters<
+    typeof RoutedPipelineSolver
+  > {
+    return [{ input: this.inputProblem, context: this.context }]
+  }
+  /** Inspect retained output or the incoming stage's immutable input, without executing work. */
+  visualizeStage(number: number): GraphicsObject {
+    if (number === 0) return this.initialVisualize()
+    const definition = this.pipelineDef[number - 1]
+    let solver = this.getSolver(definition.solverName)
+    if (!solver && number - 1 <= this.currentPipelineStageIndex) {
+      solver = new definition.solverClass(
+        ...definition.getConstructorParams(this),
+      )
+    }
+    const plans = this.getStageOutput<Board>(
+      "TransientChannelSimulationPlanSolver",
+    )?.experiments
+    const circuit = this.inputProblem.circuitJson
+    if (plans && !plans.length) {
+      // No channels were planned: the whole board with one quiet line, the same in every stage.
+      const drawing = routeBoardDrawing({ circuit, scope: undefined })
+      const board = getBoardBounds(circuit)
+      drawing.texts!.push(
+        routeText({
+          x: (board.minX + board.maxX) / 2,
+          y: (board.minY + board.maxY) / 2,
+          text: "No transient channel simulations admitted",
+          color: routeTones.quiet,
+          size: (board.maxX - board.minX) / 40,
+        }),
+      )
+      return drawing
+    }
+    if (solver) return solver.visualize()
+    // A stage that cannot be built yet shows the selected copper and its unrolled lengths in neutral grey.
+    const scope = plans?.[0]?.scope
+    let drawing = routeBoardDrawing({
+      circuit,
+      scope,
+      color: () => routeTones.copper,
+    })
+    if (!scope) return drawing
+    const view = routeView({ circuit, scope })
+    drawing = withRouteDrawing({
+      drawing: drawing,
+      overlay: routeStrip({
+        pane: view.pane,
+        rows: routeLengths({ circuit, view }).map((row) => ({
+          ...row,
+          parts: [{ from: 0, to: row.length, color: routeTones.copper }],
+        })),
+      }),
+    })
+    return drawing
+  }
+  /** Stage boundaries show the incoming input immediately, before its first step. */
+  override visualize(): GraphicsObject {
+    if (this.iterations === 0) return this.visualizeStage(0)
+    return this.visualizeStage(
+      Math.min(this.currentPipelineStageIndex + 1, this.pipelineDef.length),
+    )
+  }
+  /** Before any stage has run there is nothing to overlay, so the whole board shows. */
+  override initialVisualize(): GraphicsObject {
+    return routeBoardDrawing({
+      circuit: this.inputProblem.circuitJson,
+      scope: undefined,
+    })
+  }
+  /** A completed pipeline follows the final transient; earlier stages keep their own drawings. */
+  override finalVisualize(): GraphicsObject {
+    return (
+      this.getSolver("ChannelTransientAnalysisSolver")?.visualize() ??
+      this.initialVisualize()
+    )
+  }
+}

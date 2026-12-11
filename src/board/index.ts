@@ -1,25 +1,130 @@
 /**
  * board — everything known about the physical board, read from Circuit JSON.
  * Owns: Circuit JSON admission (zod record schemas, subcircuit scope), stackup, port selection,
- * lane -> route resolution, and channel geometry for BOTH reductions (straightened stages +
- * stackup-derived returns; routed copper as UNMESHED mm polygons/paths). Never writes a deck:
- * meshing and decks are extraction's (they depend on ExtractionSettings and refinement).
- * Artifacts: inputs/circuit.json, geometry.json (today's `Geometry` bytes).
- * Imports: kernel. (Was: schema.ts, circuit-schema.mjs, stackup.ts, subcircuit-scope.ts,
- * geometry.ts minus decks, copper.ts minus meshing/decks, stage-returns.ts.)
+ * the channel copper scope, routed section geometry (CopperGeometryExtractionSolver) and board drawings.
+ * Imports: kernel.
  */
-export type { CircuitJson, SimulationExperiment, SimulationIbisModel, SimulationIbisPinState, SimulationDigitalStimulus } from './schema'
-export { parseRecord, recordSchema, validateCircuitRecords } from './schema'
-export { type Board, admitBoard, circuitArtifact } from './model'
-export { type BoardStackup, type CopperLayer, type DielectricLayer, stackupFromCircuitJson, defaultCopperConductivitySm } from './stackup'
-export { subcircuitTree, type SubcircuitTree } from './subcircuit'
-export { connectedSourceIds } from './connectivity'
+
+export { cloneCircuitJson } from "./clone-circuit-json"
+/** @internal */
+export {
+  type ConnectivityMap,
+  getSourcePortConnectivityMapFromCircuitJson,
+  sourceConnections,
+} from "./connectivity"
+/** @internal */
+export { crossesDifferentialLegs } from "./connectivity/crosses-differential-legs"
+/** @internal */
+export { hasBuiltInPassiveModel } from "./connectivity/has-built-in-passive-model"
+/** @internal */
+export {
+  type PassiveBridge,
+  passiveBridges,
+} from "./connectivity/passive-bridges"
+/** @internal */
+export { sourceNetMembers } from "./connectivity/source-net-members"
+/** @internal */
+export { sourcePinTies } from "./connectivity/source-pin-ties"
+export { findViaAntipads } from "./copper/find-via-antipads"
+export { getWirePoint } from "./copper/get-wire-point"
+export { CopperGeometryExtractionSolver } from "./copper-geometry-extraction"
+export { CopperGeometryExtractionStage } from "./copper-geometry-extraction-stage"
+export { stepCopperGeometryExtraction } from "./copper-geometry-extraction-steps"
+export { findPadContactWire } from "./copper-geometry-pad-contact"
+export { findWireReferences } from "./copper-geometry-references"
 export type {
-  PortSelector, ExtractionSettings, ReturnProfile, LaneModeling, BoardModeling, Modeling, ResolvedModeling,
-  RouteStage, SourcePort, PcbTrace, RoutePoint, RoutedPoint, LaneMapping, Conductor, GeometryCell, Geometry, ChannelGeometry,
-  RoutedCopper, CopperPoint, CopperXYZ, CopperPolygon, CopperSolid, CopperSegment, CopperPath, CopperPour,
-} from './geometry/types'
-export { selectPort, resolveRouteVias } from './geometry/ports'
-export { polygonContains, ringArea, closeRing } from './geometry/polygon'
-export { derivedReturnWidthMm, groundPourLayers, stackupStageReturn, measuredLaneSpacingMm, type StageReturn, type StageReturnPart } from './geometry/returns'
-export { validateModeling, geometryFromCircuitJson, channelGeometry } from './geometry'
+  ReferenceSurface,
+  TraceWire,
+  WireSection,
+} from "./copper-geometry-types"
+export { extractCopperGeometry } from "./extract-copper-geometry"
+export { polygonContains } from "./geometry/polygon"
+export { resolveRouteVias } from "./geometry/resolve-route-vias"
+export { channelCopperScope } from "./geometry/scope"
+export { selectPort } from "./geometry/select-port"
+export type {
+  CopperPoint,
+  CopperPolygon,
+  LaneModeling,
+  PcbTrace,
+  PortSelector,
+  RoutedPoint,
+  RoutePoint,
+  SourcePort,
+} from "./geometry/types"
+export type {
+  SignalEndpointPortIds,
+  SimulationPcbTransientChannelSimulationId,
+  SourceNetId,
+  SourcePortId,
+  SourceTraceId,
+} from "./ids"
+export { type DriverPattern, isQuiet } from "./is-quiet"
+/** @internal */
+export { getPinName } from "./plan/get-pin-name"
+/** @internal */
+export { indexPlanPorts } from "./plan/index-plan-ports"
+/** @internal */
+export type { PlanHeaderRow } from "./plan-header"
+/** @internal */
+export { renderPlanDrawing } from "./plan-visual"
+/** @internal */
+export {
+  getTraceColor,
+  type PlanOverlay,
+  type PlanTrace,
+  type PlanVisualEndpoint,
+  type PlanVisualScene,
+  planColors,
+} from "./plan-visual-types"
+export { recordSchema } from "./record-schema"
+export {
+  getPointBounds,
+  type RouteFrame,
+  type RouteNet,
+  type RouteView,
+  routeBoardDrawing,
+  routeCanvas,
+  routeDisplayItems,
+  routeFailure,
+  routeFrame,
+  routeHue,
+  routeMarks,
+  routeOutline,
+  routeStroke,
+  routeText,
+  routeTones,
+  routeView,
+} from "./route-visual"
+export { getBoardBounds } from "./route-visual/get-board-bounds"
+export { routeBuffers } from "./route-visual/route-buffers"
+export { routeLengths } from "./route-visual/route-lengths"
+export { routeNets } from "./route-visual/route-nets"
+export { routePane } from "./route-visual/route-pane"
+export { routePinDirection } from "./route-visual/route-pin-direction"
+export { routePortPoint } from "./route-visual/route-port-point"
+export type { RouteStripRow } from "./route-visual/route-strip-row"
+export { routeUnrolled } from "./route-visual/route-unrolled"
+export { routeVia } from "./route-visual/route-via"
+export { withRouteDrawing } from "./route-visual/with-route-drawing"
+export { routeStrip } from "./route-visual-strip"
+export type {
+  CircuitJson,
+  Point,
+  SimulationExperiment,
+  SimulationIbisModel,
+} from "./schema"
+export { validateCircuitRecords } from "./schema"
+export {
+  endpointPorts,
+  type SignalEndpoint,
+  type SimulationPcbDriverReceiverChannel,
+  type SimulationPcbTransientChannelSimulation,
+} from "./signals"
+export {
+  type CopperLayer,
+  type DielectricLayer,
+  defaultCopperConductivitySm,
+  stackupFromCircuitJson,
+} from "./stackup"
+export { type SubcircuitTree, subcircuitTree } from "./subcircuit"

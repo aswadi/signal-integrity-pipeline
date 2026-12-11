@@ -1,13 +1,12 @@
 // Root entry: pure (no node:*). Re-exports module surfaces only (check-modules S5).
-export { modelingFromCircuitJson, runPipeline } from './pipeline'
-export type { PipelineOptions, PipelineModeling, PipelineResult, Modeling } from './pipeline'
-export type { Solver, SolverRequest, SolverResult, RunSolver } from './solver'
-export type { FileMap, Diagnostic, DiagnosticSubject } from './kernel'
-export type { DiagnosticCode } from './modules.generated'
-export type { IbisSources } from './buffers'
-export { generateReport } from './report'
-export { assessDdr, resolveDdrAssessments } from './ddr'
-export type { DdrAssessmentConfig, DdrAssessment, DdrCapture, ResolvedDdrAssessment } from './ddr'
-export type { CircuitJson } from './board'
-export { stackupFromCircuitJson } from './board'
-export { transmittedBits } from './simulation'
+
+export type { CircuitJson } from "./board"
+export { stackupFromCircuitJson } from "./board"
+export type { IbisSources } from "./buffers"
+export type { Diagnostic, DiagnosticSubject, FileMap } from "./kernel"
+export type { Board, Experiment } from "./model"
+export type { DiagnosticCode } from "./modules.generated"
+export type { RoutedInspection } from "./pipeline"
+export { RoutedPipelineSolver } from "./pipeline"
+export { ChannelTransientAnalysisSolver, transmittedBits } from "./simulation"
+export type { RunSolver, Solver, SolverRequest, SolverResult } from "./solver"

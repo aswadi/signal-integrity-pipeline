@@ -1,0 +1,16 @@
+import type { CircuitJson, SourcePort } from "circuit-json"
+import type { Dielectric } from "./dielectric"
+import type { Experiment } from "./experiment"
+
+/** The circuit board, its IBIS assets and the transient runs declared on it. */
+export interface Board {
+  readonly circuitJson: CircuitJson
+  readonly ibisSources: Readonly<Record<string, Uint8Array | string>>
+  /** Maximum absolute IBIS switching-coefficient interpolation error. Defaults to 0.001. Use 0 to retain all knots. */
+  readonly ibisSwitchingCoefficientTolerance?: number
+  readonly nearbyGapMm?: number
+  readonly captureDrivers?: boolean
+  readonly disabledAggressorPorts?: readonly SourcePort["source_port_id"][]
+  readonly materials?: Dielectric
+  readonly experiments?: readonly Experiment[]
+}

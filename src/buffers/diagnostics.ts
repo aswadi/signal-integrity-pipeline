@@ -1,9 +1,29 @@
-import { diagnostics, type DiagnosticInit } from '../kernel'
+import { type DiagnosticInit, diagnostics } from "../kernel"
 
-/** Codes today's model-source.ts and the IBIS part of general-pipeline.ts raise. */
-const raise = diagnostics('buffers', ['converter_version', 'vendor_hash', 'ibis_asset', 'ibis_asset_missing', 'file_path'] as const)
+/** Diagnostics for IBIS inspection, source validation and conversion. */
+const raise = diagnostics("buffers", [
+  "converter_version",
+  "vendor_hash",
+  "ibis_asset",
+  "ibis_asset_missing",
+  "ibis_capability_unsupported",
+  "ibis_component_missing",
+  "ibis_edge_duration_missing",
+  "ibis_edge_not_driving",
+  "ibis_model_choice",
+  "ibis_pin_bound_twice",
+  "ibis_pin_missing",
+  "ibis_reference_ambiguous",
+  "ibis_reference_short",
+  "ibis_reference_voltage_missing",
+  "file_path",
+] as const)
 export type BuffersCode = Parameters<typeof raise>[0]
 /** Declared as a function so `never` narrows control flow at call sites. */
-export function fail(code: BuffersCode, text: string, init?: DiagnosticInit): never {
+export function fail(
+  code: BuffersCode,
+  text: string,
+  init?: DiagnosticInit,
+): never {
   return raise(code, text, init)
 }

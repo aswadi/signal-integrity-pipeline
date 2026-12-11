@@ -1,14 +1,34 @@
 /**
- * buffers — IBIS driver/receiver models as SPICE.
- * Owns: IbisSources admission (path safety, size, ZIP/HTML rejection, UTF-8), SHA-256 pinning
- * (modeling.ibisModelAssetSha256), the pinned @tscircuit/ibis-to-spice converter, compiled
- * libraries and their evidence.
- * Order (today's runPipeline): assertConverter -> admitBuffers (pure checks, no solver work) ->
- * compileBuffers -> per experiment ibisAssembly. compileBuffers takes AdmittedBuffers, so it cannot run on unchecked bytes.
- * Artifacts: inputs/ibis/<id>.ibs, vendor-sources.json, experiments/<id>/native-ibis-assembly.json.
- * The `<id>.lib` bytes are CompiledBuffer.source; simulation hands them to ngspice (solver records them).
- * Imports: kernel, board (types). (Was: model-source.ts, IBIS parts of general-pipeline.ts.)
+ * Load and validate IBIS sources, inspect pin references, and convert components to SPICE.
+ * Evidence includes the source hash, package matrices and switching waveform truncations.
  */
-export type { IbisSources, BufferModeling, ModelSourceRequest, ModelRunDefinition, SourceEvidence, LoadedModelSource, AdmittedBuffers, CompiledBuffer, AssemblyEntry } from './types'
-export { relativeFile, loadModelSource } from './source'
-export { assertConverter, admitBuffers, compileBuffers, ibisAssembly } from './buffers'
+
+export { assertConverter } from "./assert-converter"
+export { compileBuffers } from "./buffers"
+export { captureIbisSources } from "./capture-ibis-sources"
+export { edgeDurationSeconds } from "./edge-duration"
+export { hashIbisSource } from "./hash-ibis-source"
+export { ibisAssembly } from "./ibis-assembly"
+export type { InspectedPins } from "./inspect"
+export { inspectPins } from "./inspect"
+export type { InspectedPin } from "./inspected-pin"
+export type { PinCapabilities } from "./pin-capabilities"
+export { pinCapabilities } from "./pin-capabilities"
+export type { ReferencePorts } from "./reference-ports"
+export type { ReferenceVoltages } from "./reference-voltages"
+export { referenceVoltages } from "./reference-voltages"
+export { relativeFile } from "./relative-file"
+export { loadModelSource } from "./source"
+export type {
+  AssemblyEntry,
+  BufferModeling,
+  CompiledIbisComponent,
+  IbisSources,
+  LoadedModelSource,
+  ModelRunDefinition,
+  ModelSourceRequest,
+  SourceEvidence,
+  ValidatedIbisSources,
+} from "./types"
+export { validateIbisSources } from "./validate-ibis-sources"
+export { validateIbisSwitchingCoefficientTolerance } from "./validate-ibis-switching-coefficient-tolerance"
