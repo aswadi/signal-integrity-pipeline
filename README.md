@@ -75,7 +75,8 @@ ngspice tolerances, the nine-pole loss fit and finite reference-foil loss
 when the reference layers in each coupled group share a diffusion time. Refined and checked runs solve all scoped wires in each parallel section together.
 Standard can miss weak neighbors within its 0.5% per-wire budget. Both run once. Set `accuracy: "checked"` for three
 runs and read `channelSimulations[i].resolutionCheck` for the maximum voltage
-change from halving the step and refining the mesh separately. Check
+change from halving the step and refining the mesh separately.
+`resolutionCheck.probes[i].maxSpreadV` includes differences between the two trials. Check
 `resolutionCheck.probes[i].decisionChanged` even for sub-10 mV deviations.
 Checked sweeps intersect timing openings and take the lowest center and
 quiet margins over all nine simulations. A sensitive or undersampled
@@ -102,7 +103,8 @@ corner summaries, suppressing combined timing. Missing ranges are untested.
 A stable numerical result can still exceed the modeled voltages.
 
 Read `measurements` for voltage extrema, swing and optional scalar threshold
-entries. Inspect `margin.missedCenters` on driven receivers. A differential
+entries. Inspect `margin.missedCenters` and the zero-based bit indices in
+`margin.missedCenterBits` on driven receivers. A differential
 pair needs an ordered IBIS `[Diff Pin]` match with a positive `vdiff`
 for logic margins. Check [the 800 Mbps strobe example](docs/simulation-accuracy.md#differential-strobe)
 for its limits.
