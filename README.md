@@ -77,6 +77,8 @@ solve time grows cubically. Inspect `returnStitches[].vacuumTransitSeconds`
 against the edge time. The field assumes instantaneous current sharing.
 The magnetic calculation assumes infinite planes and round barrels.
 
+See the [loss equations, regeneration and assumption audit](docs/loss-fit.md).
+
 Use `standard` for quick comparisons. Set `input.accuracy` to `"refined"` for
 a denser field mesh and route ladder, half the maximum time step, tighter
 ngspice tolerances, the nine-pole loss fit and finite reference-foil loss

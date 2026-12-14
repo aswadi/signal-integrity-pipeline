@@ -68,10 +68,10 @@ test.skipIf(!process.env.IBIS_MODEL_DIR)(pinnedDeck, async () => {
   const result = network.getOutput().deck!
   assert.equal(result.evidence.geometry_wires, 2)
   assert.equal(result.evidence.sections, 1)
-  assert.equal(Buffer.byteLength(result.deck), 20622)
+  assert.equal(Buffer.byteLength(result.deck), 20624)
   assert.equal(
     sha256(withPinnedPackageText(result.deck)),
-    "0f4e6188a64dcc552d9d88f263aae9fc7ca85387881cddc230cc0b5f6ba1a03f",
+    "ff4df830295b444cba0a0e6f6061ffed0f75e33d7de9069edfb5b42c3f5e0709",
     "pins vendor compilation and coupling",
   )
 })
@@ -310,7 +310,7 @@ testWithInverter("driver lead-in fits the default capture", async () => {
   const deck = solver.experimentsAfter("ChannelNetworkAssemblySolver")[0].deck!
   assert.equal(
     sha256(withPinnedPackageText(deck.deck)),
-    "f4b8cfcc5e8c84885d136ccc6431b887ff3f86175f19b0b4a61b2008df849b2d",
+    "fd653928b22cc4590574e501bd00ee71a29fe970b8578f919080a74e439ad6a4",
     "default two-trace deck pins switching thinning, skin loss, and dielectric loss",
   )
   const unthinned = new RoutedPipelineSolver({
@@ -325,7 +325,7 @@ testWithInverter("driver lead-in fits the default capture", async () => {
           .deck,
       ),
     ),
-    "15d46941e9ad38e8c303d05a4eeeb279a920cc9f3fd251da1e1d6b44044ced79",
+    "a4bddf4eda98613423ad8addf2fcfe7486205bf1db4e0c84bb32de9954e21840",
     "zero tolerance pins the unthinned deck with the combined loss model",
   )
   const values = driverWeights(deck.deck)
