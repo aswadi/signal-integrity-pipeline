@@ -67,7 +67,14 @@ check](docs/simulation-accuracy.md#via-aperture-reference) found a 61%
 capacitance overestimate for a 0.3 mm opening in the old coax model.
 All modes now solve the field for through vias with round, centered
 plane openings. The discrepancy on that layered example falls to 2.0% in
-standard and 1.0% in refined. Shared slots retain a flagged approximation.
+standard and 1.0% in refined. For a missing or irregular
+opening, assembly requires an explicit [equivalent coax diameter](docs/simulation-accuracy.md#required-via-geometry)
+for that span. For example, `input.viaCoaxDiameterMm = { pcb_via_0: { barrel: diameterMm } }`
+uses a diameter you supply for the connected barrel. The error identifies
+the exact via and span. No value is needed for measured round openings.
+
+See the [loss equations, regeneration and assumption audit](docs/loss-fit.md).
+
 For [ground returns](docs/simulation-accuracy.md#which-vias-carry-return-current),
 a single stitch uses the exact round-cylinder gap solution. With multiple returns,
 the solver includes all eligible stitches in the extracted geometry and
@@ -76,8 +83,6 @@ via fences cost more because storage grows quadratically and worst-case
 solve time grows cubically. Inspect `returnStitches[].vacuumTransitSeconds`
 against the edge time. The field assumes instantaneous current sharing.
 The magnetic calculation assumes infinite planes and round barrels.
-
-See the [loss equations, regeneration and assumption audit](docs/loss-fit.md).
 
 Use `standard` for quick comparisons. Set `input.accuracy` to `"refined"` for
 a denser field mesh and route ladder, half the maximum time step, tighter
@@ -112,6 +117,10 @@ vendor pullup-minus-pulldown voltage range sets `outsideRailRange` on the resolu
 corner summaries, suppressing combined timing. Missing ranges are untested.
 A stable numerical result can still exceed the modeled voltages.
 
+A missing return path stops deck assembly. Check the named via, both
+reference pours and the ground stitch connecting them. A ground stitch
+cannot model transfer to a power plane. Such paths are unsupported.
+
 Read `measurements` for voltage extrema, swing and optional scalar threshold
 entries. Inspect `margin.missedCenters` and the zero-based bit indices in
 `margin.missedCenterBits` on driven receivers. A differential
@@ -144,7 +153,7 @@ Each inferred rail and identified DC supply gets the same feed and a
 `SUPPLY_i` board-side probe. Square-wave sources keep their specified waveform. Set `input.ibisCorner` to `"minimum"`, `"typical"` (default)
 or `"maximum"` for one vendor model column across the board. Ground returns use an
 infinite-plane spreading estimate over the shared vertical span. A ground-to-power reference
-change has no solved return path and uses a flagged distance estimate. Slots, finite plane edges
+change has no solved return path and blocks receiver margins. Slots, finite plane edges
 and cavity modes remain outside the model. A completed capture alone cannot establish timing compliance.
 
 Set only known material values, for example `materials: { copperRoughnessRmsUm: 2 }`
@@ -320,9 +329,11 @@ flowchart TD
   s2 -->|"Copper"| s3["3. Calculate coupled RLGC matrices"]
   s3 -->|"Rlgc"| s4["4. Allocate SPICE nodes, group supply pins, check edge overlap and compile IBIS package rails"]
   s4 -->|"Netlist"| s5["5. Solve one return analytically or multiple stitches together, group return losses, assemble coupled ladders and emit the SPICE deck"]
+  s5 -->|"Missing or irregular opening without a declared equivalent"| stop["Stop with via ID and required span"]
+  s5 -->|"Unresolved reference transfer"| unsupported["Stop with via ID"]
   s5 -->|"Deck"| s6["6. Run bounded batches and admit complete probe vectors"]
   s6 <-->|"RunSolver"| ng{{"ngspice"}}
-  s6 -->|"Capture, die rail range checks, receiver margins, edge alignment and optional decision sensitivity check"| out[/"Inspection and sealed artifact ledger"/]
+  s6 -->|"Capture and rail checks, optional sensitivity check"| out[/"Inspection and sealed artifact ledger"/]
   s1 -->|"no channel simulations"| out
   out -->|"After all three sweep runs"| compare["Compare common probes and check resolution and rail ranges before combining margins"]
 ```
@@ -358,9 +369,10 @@ flowchart LR
   s1 -->|"Copper"| s2
   s2 -->|"Rlgc"| s3
   s3 -->|"Netlist"| s4
+  s4 -->|"Unresolved reference transfer"| unsupported["Stop with via ID"]
   s4 -->|"Deck"| s5
   s5 <-->|"await RunSolver"| engine["local native ngspice"]
-  s5 -->|"Capture, die rail range checks, receiver margins, edge alignment and optional decision sensitivity check"| output["Inspection and sealed artifact ledger"]
+  s5 -->|"Capture and rail checks, optional sensitivity check"| output["Inspection and sealed artifact ledger"]
 ```
 
 ```mermaid
